@@ -7,13 +7,13 @@ export default function Header() {
 
   const menuItems = [
     {
-      label: "Dashboard",
+      label: "Dashboard", 
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
           <path d="M3 13l2-2m0 0l7-7 7 7m-9 2v6h6" />
         </svg>
       ),
-      href: "/",
+      href: "/dashboard",
     },
     {
       label: "Dealership",

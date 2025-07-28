@@ -2,6 +2,8 @@
 import React, { useState } from "react";
 import Swal from "sweetalert2";
 import { jsPDF } from "jspdf";
+import Image from 'next/image';
+
 
 const dealership = {
   fullName: "Shivraj Khinchi",
@@ -195,7 +197,8 @@ export default function DealershipDetailsView() {
 
                   <div className="relative w-full h-40 overflow-hidden rounded-md border bg-white">
                     {isImage ? (
-                      <img
+                      <Image
+                      fill
                         src={fileUrl}
                         alt={doc.label}
                         className="w-full h-full object-cover hover:scale-105 transition-transform duration-200"

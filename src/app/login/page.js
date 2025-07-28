@@ -1,63 +1,129 @@
-'use client';
-import { useState } from 'react';
+"use client";
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import Image from 'next/image';
 
-export default function LoginPage() {
+export default function Login() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    checkExistingAuth();
+  }, [router]);
+
+  const checkExistingAuth = async () => {
+    const token = localStorage.getItem('adminToken');
+    if (token) {
+      try {
+        const response = await fetch('/api/auth', {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        const result = await response.json();
+
+        if (result.success) {
+          router.push('/admin');
+        } else {
+          // Token is invalid, clear it
+          localStorage.removeItem('adminToken');
+        }
+      } catch (error) {
+        // Network error, clear token
+        localStorage.removeItem('adminToken');
+      }
+    }
+  };
+
+  const handleLogin = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+      if (data.success && data.token) {
+        localStorage.setItem('adminToken', data.token);
+        router.push('/admin');
+      } else {
+        setError(data.message || 'Invalid credentials');
+      }
+    } catch (err) {
+      setError('Server error. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-tr from-indigo-600 via-purple-500 to-pink-500 animate-gradient">
-      <div className="w-full max-w-md bg-white/10 backdrop-blur-lg p-8 rounded-2xl shadow-2xl border border-white/20">
-        <h2 className="text-white text-3xl font-bold text-center mb-8">Welcome Back</h2>
+    <div className="flex flex-col md:flex-row h-screen w-full">
+      {/* Volume 1 - Left Side (hidden on small screens) */}
+      <div className="hidden md:flex md:w-1/2 bg-cover bg-[url(/images/login-bg.jpg)] from-blue-700 to-indigo-900 items-center justify-center text-white p-8">
+        <div className="text-center">
+          <h1 className="text-4xl font-extrabold mb-4">Smart Solutions for Smart Farming!</h1>
+          <p className="text-lg">Login to access your dashboard</p>
 
-        <form className="space-y-6">
-          <div className="relative">
+        </div>
+      </div>
+
+      {/* Volume 2 - Right Side (always visible) */}
+      <div className="w-full md:w-1/2 bg-gray-100 flex items-center justify-center p-6 md:p-0">
+        <div className="bg-white p-8 md:p-10 rounded-3xl shadow-2xl w-full max-w-md transition-all duration-300">
+          <div className="flex items-center justify-center mb-6">
+            <div className="relative w-32 h-12">
+              <Image
+                fill
+                src="/images/logo.png"
+                alt="Logo"
+                sizes="128px"
+                className="object-contain"
+                priority
+              />
+            </div>
+          </div>
+          <h2 className="text-xl md:text-2xl font-bold mb-6 text-center">Login</h2>
+
+          {error && (
+            <div className="mb-4 text-red-600 text-center text-sm font-medium">{error}</div>
+          )}
+
+          <div className="mb-4">
+            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
             <input
-              id="email"
               type="email"
               value={email}
-              onChange={e => setEmail(e.target.value)}
-              required
-              className="peer w-full px-4 pt-6 pb-2 rounded-lg bg-white/20 text-white placeholder-transparent focus:outline-none focus:ring-2 focus:ring-purple-400"
-              placeholder="Email"
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Enter your email id"
+              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-orange-300 focus:outline-none"
             />
-            <label
-              htmlFor="email"
-              className="absolute left-4 top-2 text-sm text-white transition-all peer-placeholder-shown:top-4 peer-placeholder-shown:text-base peer-placeholder-shown:text-gray-300 peer-focus:top-2 peer-focus:text-sm peer-focus:text-white"
-            >
-              Email
-            </label>
           </div>
 
-          <div className="relative">
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
             <input
-              id="password"
               type="password"
               value={password}
-              onChange={e => setPassword(e.target.value)}
-              required
-              className="peer w-full px-4 pt-6 pb-2 rounded-lg bg-white/20 text-white placeholder-transparent focus:outline-none focus:ring-2 focus:ring-purple-400"
-              placeholder="Password"
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="********"
+              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-orange-300 focus:outline-none"
             />
-            <label
-              htmlFor="password"
-              className="absolute left-4 top-2 text-sm text-white transition-all peer-placeholder-shown:top-4 peer-placeholder-shown:text-base peer-placeholder-shown:text-gray-300 peer-focus:top-2 peer-focus:text-sm peer-focus:text-white"
-            >
-              Password
-            </label>
           </div>
 
           <button
-            type="submit"
-            className="w-full py-3 bg-white text-indigo-700 font-semibold rounded-lg shadow-md hover:bg-indigo-100 transition duration-300"
+            onClick={handleLogin}
+            className="w-full bg-orange-600 hover:bg-orange-700 text-white py-3 rounded-full font-semibold transition"
+            disabled={loading}
           >
-            Log In
+            {loading ? 'Logging in...' : 'Login'}
           </button>
-
-          <p className="text-center text-sm text-white/80">
-            Don't have an account? <a href="#" className="underline hover:text-white">Sign up</a>
-          </p>
-        </form>
+          <a href='./dealership-resignation'>Resignation</a>
+        </div>
       </div>
     </div>
   );
