@@ -1,19 +1,31 @@
 "use client";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
+import { CiSearch } from "react-icons/ci";
+
 
 export default function Header() {
   const pathname = usePathname();
 
   const menuItems = [
+
     {
-      label: "Dashboard", 
+      label: "Dashboard",
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
           <path d="M3 13l2-2m0 0l7-7 7 7m-9 2v6h6" />
         </svg>
       ),
       href: "/dashboard",
+    },
+    {
+      label: "Dealership Dashboard",
+      icon: (
+        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+          <path d="M3 13l2-2m0 0l7-7 7 7m-9 2v6h6" />
+        </svg>
+      ),
+      href: "/dealership-dashboard",
     },
     {
       label: "Dealership",
@@ -56,6 +68,28 @@ export default function Header() {
         { label: "Manage Parts Stock", href: "/Stock/ManagePartsStock" },
       ],
     },
+    {
+      label: "Customer",
+      icon: (
+        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      ),
+      dropdown: true,
+      children: [
+        { label: "Customer Registration", href: "/customer/customer-registration" },
+        { label: "All Customer ", href: "/customer/all-customers" },
+      ],
+    },
+    
+    {
+      label: "Search Details",
+      icon: (
+        <CiSearch className="w-5 h-5 " />
+
+      ),
+      href: "/search",
+    },
     // {
     //   label: "Devices",
     //   icon: (
@@ -87,7 +121,7 @@ export default function Header() {
   return (
     <div>
       {/* Mobile topbar */}
-      <div className="lg:hidden flex justify-between items-center bg-indigo-900 text-white px-4 py-3">
+      <div className="lg:hidden flex justify-between items-center bg-gray-900 text-white px-4 py-3">
         <div className="font-semibold text-lg">Smart Home</div>
         <button onClick={toggleSidebar} aria-label="Toggle sidebar">
           <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -102,7 +136,7 @@ export default function Header() {
 
       {/* Sidebar */}
       <div
-        className={`fixed lg:static top-0 left-0 h-screen z-40 bg-indigo-900 text-white transform 
+        className={`fixed lg:static top-0 left-0 h-screen z-40 bg-gray-900 text-white transform 
         ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"} 
         lg:translate-x-0 transition-transform duration-300 ease-in-out 
         w-64 p-6 rounded-r-3xl lg:rounded-3xl flex flex-col`}
@@ -137,9 +171,8 @@ export default function Header() {
                           {item.label}
                         </span>
                         <svg
-                          className={`w-4 h-4 ml-auto transform transition-transform ${
-                            activeDropdown === item.label ? "rotate-180" : ""
-                          }`}
+                          className={`w-4 h-4 ml-auto transform transition-transform ${activeDropdown === item.label ? "rotate-180" : ""
+                            }`}
                           fill="none"
                           stroke="currentColor"
                           strokeWidth="2"
@@ -150,18 +183,16 @@ export default function Header() {
                       </button>
 
                       <div
-                        className={`ml-8 overflow-hidden transition-all duration-300 ease-in-out ${
-                          activeDropdown === item.label ? "max-h-40 opacity-100 mt-2" : "max-h-0 opacity-0"
-                        }`}
+                        className={`ml-8 overflow-hidden transition-all duration-300 ease-in-out ${activeDropdown === item.label ? "max-h-40 opacity-100 mt-2" : "max-h-0 opacity-0"
+                          }`}
                       >
-                        <div className="flex flex-col gap-2 text-sm">
+                        <div className="flex flex-col gap-3 text-sm">
                           {item.children.map((child, childIdx) => (
                             <a
                               key={childIdx}
                               href={child.href}
-                              className={`hover:text-orange-400 ${
-                                pathname === child.href ? "text-orange-400 font-semibold" : ""
-                              }`}
+                              className={`hover:text-orange-400 ${pathname === child.href ? "text-orange-400 font-semibold" : ""
+                                }`}
                             >
                               {child.label}
                             </a>
@@ -172,9 +203,8 @@ export default function Header() {
                   ) : (
                     <a
                       href={item.href}
-                      className={`hover:text-orange-400 flex items-center gap-3 ${
-                        isActive ? "text-orange-400 font-semibold" : ""
-                      }`}
+                      className={`hover:text-orange-400 flex items-center gap-3 ${isActive ? "text-orange-400 font-semibold" : ""
+                        }`}
                     >
                       {item.icon}
                       <span className={`${isSidebarOpen ? "inline" : "hidden"} lg:inline`}>
