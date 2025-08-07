@@ -11,15 +11,23 @@ export default function DealershipPage() {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
+    const productOptions = [
+        "Agricultural Equipment",
+        "Tractor Attachments",
+        "Sprayers",
+        "Rotavators",
+        "Harvesters",
+        "Seeders",
+        "Ploughs",
+        "Irrigation Systems",
+    ];
+
     const [formData, setFormData] = useState({
         name: "", phone: "", email: "", city: "", state: "",
         pincode: "", address: "", company: "", gst: "", pan: "", aadhar: "",
-        role: "", country: "",
-        gstCertificate: null,
-        panCardFile: null,
-        aadharCardFile: null,
-        password: "",
-        confirmPassword: "",
+        role: "", country: "", productRange: [],
+        gstCertificate: null, panCardFile: null, aadharCardFile: null,
+        password: "", confirmPassword: ""
     });
 
     const stepsLabel = ["Your Details", "Business Info", "Documents", "Create Password"];
@@ -43,13 +51,13 @@ export default function DealershipPage() {
 
         const {
             name, phone, email, city, state, pincode, address,
-            company, gst, pan, aadhar, role, country,
+            company, gst, pan, aadhar, role, country, productRange,
             gstCertificate, panCardFile, aadharCardFile,
             password, confirmPassword
         } = formData;
 
         if (!name || !phone || !email || !city || !state || !pincode || !address ||
-            !company || !gst || !pan || !aadhar || !role || !country ||
+            !company || !gst || !pan || !aadhar || !role || !country || !productRange.length ||
             !gstCertificate || !panCardFile || !aadharCardFile ||
             !password || !confirmPassword) {
             Swal.fire({
@@ -83,7 +91,7 @@ export default function DealershipPage() {
             setFormData({
                 name: "", phone: "", email: "", city: "", state: "",
                 pincode: "", address: "", company: "", gst: "", pan: "", aadhar: "",
-                role: "", country: "",
+                role: "", country: "", productRange: [],
                 gstCertificate: null, panCardFile: null, aadharCardFile: null,
                 password: "", confirmPassword: ""
             });
@@ -164,6 +172,12 @@ export default function DealershipPage() {
                     {step === 2 && (
                         <div className="space-y-4">
                             <h3 className="text-xl font-semibold text-gray-800 mb-2">Business Information</h3>
+
+                            <Input label="Company / Shop Name" name="company" value={formData.company} onChange={handleChange} />
+                            <Input label="GST Number" name="gst" value={formData.gst} onChange={handleChange} />
+                            <Input label="PAN Card Number" name="pan" value={formData.pan} onChange={handleChange} />
+                            <Input label="Aadhar Card Number" name="aadhar" value={formData.aadhar} onChange={handleChange} />
+
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Apply As</label>
                                 <select
@@ -179,10 +193,30 @@ export default function DealershipPage() {
                                     <option value="Retail Partner">Retail Partner</option>
                                 </select>
                             </div>
-                            <Input label="Company / Shop Name" name="company" value={formData.company} onChange={handleChange} />
-                            <Input label="GST Number" name="gst" value={formData.gst} onChange={handleChange} />
-                            <Input label="PAN Card Number" name="pan" value={formData.pan} onChange={handleChange} />
-                            <Input label="Aadhar Card Number" name="aadhar" value={formData.aadhar} onChange={handleChange} />
+
+                            {/* Product Range with Checkboxes */}
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Product Range</label>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    {productOptions.map((product, idx) => (
+                                        <label key={idx} className="flex items-center space-x-2">
+                                            <input
+                                                type="checkbox"
+                                                value={product}
+                                                checked={formData.productRange.includes(product)}
+                                                onChange={() => {
+                                                    const isSelected = formData.productRange.includes(product);
+                                                    const updatedRange = isSelected
+                                                        ? formData.productRange.filter((item) => item !== product)
+                                                        : [...formData.productRange, product];
+                                                    setFormData({ ...formData, productRange: updatedRange });
+                                                }}
+                                            />
+                                            <span className="text-gray-700 text-sm">{product}</span>
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
                         </div>
                     )}
 

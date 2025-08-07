@@ -77,14 +77,14 @@ export default function Login() {
         <div className="bg-white p-8 md:p-10 rounded-3xl shadow-2xl w-full max-w-md transition-all duration-300">
           <div className="flex items-center justify-center mb-6">
             <div className="relative w-32 h-12">
-              <Image
+              {/* <Image
                 fill
                 src="/images/logo.png"
                 alt="Logo"
                 sizes="128px"
                 className="object-contain"
                 priority
-              />
+              /> */}
             </div>
           </div>
           <h2 className="text-xl md:text-2xl font-bold mb-6 text-center">Login</h2>
@@ -117,7 +117,7 @@ export default function Login() {
 
           <button
             onClick={handleLogin}
-            className="w-full bg-orange-600 hover:bg-orange-700 text-white py-3 rounded-full font-semibold transition"
+            className="w-full bg-orange-600 hover:bg-orange-700 text-white py-3 rounded-full font-semibold transition mb-5"
             disabled={loading}
           >
             {loading ? 'Logging in...' : 'Login'}
