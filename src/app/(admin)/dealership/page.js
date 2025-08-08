@@ -39,14 +39,14 @@ export default function DealershipsPage() {
     <div className="min-h-screen ">
       <div className="max-w-7xl mx-auto bg-white rounded-3xl shadow-2xl p-8 overflow-hidden">
         <div className="mb-8 ">
-          <h4 className="text-2xl font-extrabold text-indigo-700">Registered Dealerships</h4>
+          <h4 className="text-2xl font-extrabold text-orange-700">Registered Dealerships</h4>
           <p className="text-sm text-gray-500 mt-2">List of all verified and pending dealership applications.</p>
         </div>
 
         <div className="overflow-x-auto rounded-xl shadow-inner">
           <table className="min-w-full text-sm text-gray-800">
             <thead>
-              <tr className="bg-indigo-100 text-indigo-700 text-xs uppercase tracking-wider">
+              <tr className="bg-orange-100 text-orange-700 text-xs uppercase tracking-wider">
                 <th className="px-4 py-3 text-left">Reg. No.</th>
                 <th className="px-4 py-3 text-left">Name</th>
                 <th className="px-4 py-3 text-left">Company</th>
@@ -61,9 +61,9 @@ export default function DealershipsPage() {
               {dealerships.map((dealer) => (
                 <tr
                   key={dealer.id}
-                  className="hover:bg-indigo-50 transition duration-200"
+                  className="hover:bg-orange-50 transition duration-200"
                 >
-                  <td className="px-4 py-3 font-bold text-indigo-600">{dealer.regNo}</td>
+                  <td className="px-4 py-3 font-bold text-orange-600">{dealer.regNo}</td>
                   <td className="px-4 py-3">{dealer.fullName}</td>
                   <td className="px-4 py-3">{dealer.companyName}</td>
                   <td className="px-4 py-3">{dealer.email}</td>
@@ -83,7 +83,7 @@ export default function DealershipsPage() {
                   <td className="px-4 py-3 text-center">
                     <button
                       onClick={handleViewClick}
-                      className="text-sm bg-indigo-600 text-white px-4 py-1 rounded-full hover:bg-indigo-700 transition font-medium shadow"
+                      className="text-sm bg-orange-600 text-white px-4 py-1 rounded-full hover:bg-orange-700 transition font-medium shadow"
                     >
                       View
                     </button>

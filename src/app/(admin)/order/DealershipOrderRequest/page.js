@@ -35,11 +35,11 @@ export default function DealershipOrderRequest() {
 
   return (
     <div className="max-w-5xl mx-auto px-6 py-10 bg-white rounded-2xl shadow-md mt-6">
-      <h1 className="text-2xl font-bold text-indigo-700 mb-4">Dealership Order Request</h1>
+      <h1 className="text-2xl font-bold text-orange-700 mb-4">Dealership Order Request</h1>
 
       {/* Dealer Info */}
-      <section className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 mb-6">
-        <h2 className="text-lg font-semibold text-indigo-600 mb-2">Dealer Information</h2>
+      <section className="bg-orange-50 border border-orange-200 rounded-xl p-4 mb-6">
+        <h2 className="text-lg font-semibold text-orange-600 mb-2">Dealer Information</h2>
         <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4 text-sm text-gray-700">
           <div><strong>Name:</strong> {dealerInfo.name}</div>
           <div><strong>Dealership ID:</strong> {dealerInfo.dealershipId}</div>
@@ -49,7 +49,7 @@ export default function DealershipOrderRequest() {
 
       {/* Order Form */}
       <form onSubmit={handleSubmit} className="space-y-6">
-        <h2 className="text-lg font-semibold text-indigo-600">Product Order</h2>
+        <h2 className="text-lg font-semibold text-orange-600">Product Order</h2>
 
         {orderItems.map((item, index) => (
           <div key={index} className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
@@ -85,7 +85,7 @@ export default function DealershipOrderRequest() {
                 <button
                   type="button"
                   onClick={addNewItem}
-                  className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700 text-sm"
+                  className="px-4 py-2 bg-orange-600 text-white rounded hover:bg-orange-700 text-sm"
                 >
                   + Add Item
                 </button>

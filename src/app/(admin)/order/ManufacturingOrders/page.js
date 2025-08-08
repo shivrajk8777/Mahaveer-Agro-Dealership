@@ -36,16 +36,16 @@ export default function ManufacturingOrders() {
 
   return (
     <div className="max-w-6xl mx-auto p-6 py-10">
-      <h1 className="text-2xl font-bold text-indigo-700 mb-6">Manufacturing Order Requests</h1>
+      <h1 className="text-2xl font-bold text-orange-700 mb-6">Manufacturing Order Requests</h1>
 
       {orders.map((order) => (
         <div
           key={order.id}
-          className="bg-white border border-indigo-100 rounded-xl p-6 mb-6 shadow-sm"
+          className="bg-white border border-orange-100 rounded-xl p-6 mb-6 shadow-sm"
         >
           <div className="flex flex-col md:flex-row md:items-center justify-between mb-4">
             <div>
-              <h2 className="text-lg font-semibold text-indigo-800">Order ID: {order.id}</h2>
+              <h2 className="text-lg font-semibold text-orange-800">Order ID: {order.id}</h2>
               <p className="text-sm text-gray-600">
                 Dealer: {order.dealerName} | {order.location}
               </p>

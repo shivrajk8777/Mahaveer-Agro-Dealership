@@ -105,18 +105,18 @@ export default function DealershipDetailsView() {
     <div className="min-h-screen">
       <div className="max-w-7xl mx-auto bg-white shadow-xl rounded-2xl p-8 space-y-12">
         <div>
-          <h1 className="text-2xl font-extrabold text-indigo-700">Dealership Details</h1>
+          <h1 className="text-2xl font-extrabold text-orange-700">Dealership Details</h1>
           <p className="text-sm text-gray-500 mt-1">Submitted dealership registration</p>
         </div>
 
-        <section className="bg-white border border-indigo-100 p-8 rounded-3xl shadow-lg transition hover:shadow-xl">
+        <section className="bg-white border border-orange-100 p-8 rounded-3xl shadow-lg transition hover:shadow-xl">
           <div className="flex items-center gap-4 mb-8">
-            <div className="bg-indigo-100 text-indigo-700 p-3 rounded-full">
+            <div className="bg-orange-100 text-orange-700 p-3 rounded-full">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5.121 17.804A13.937 13.937 0 0112 15c2.137 0 4.15.498 5.879 1.379M15 10a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
             </div>
-            <h2 className="text-1xl font-bold text-indigo-700 tracking-wide">Personal Details</h2>
+            <h2 className="text-1xl font-bold text-orange-700 tracking-wide">Personal Details</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -132,8 +132,8 @@ export default function DealershipDetailsView() {
               { label: "Address", value: dealership.address, span: true },
             ].map((detail, idx) => (
               <div key={idx} className={`${detail.span ? "sm:col-span-2" : ""}`}>
-                <div className="p-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 transition border border-indigo-200">
-                  <label className="block text-sm font-semibold text-indigo-600 mb-1">{detail.label}</label>
+                <div className="p-4 rounded-xl bg-orange-50 hover:bg-orange-100 transition border border-orange-200">
+                  <label className="block text-sm font-semibold text-orange-600 mb-1">{detail.label}</label>
                   <p className="text-gray-800 text-base font-medium">{detail.value}</p>
                 </div>
               </div>
@@ -142,14 +142,14 @@ export default function DealershipDetailsView() {
         </section>
 
 
-        <section className="bg-white border border-indigo-100 p-8 rounded-3xl shadow-lg transition hover:shadow-xl">
+        <section className="bg-white border border-orange-100 p-8 rounded-3xl shadow-lg transition hover:shadow-xl">
           <div className="flex items-center gap-4 mb-8">
-            <div className="bg-indigo-100 text-indigo-700 p-3 rounded-full">
+            <div className="bg-orange-100 text-orange-700 p-3 rounded-full">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 7h18M3 12h18M3 17h18" />
               </svg>
             </div>
-            <h2 className="text-1xl font-bold text-indigo-700 tracking-wide">Business Details</h2>
+            <h2 className="text-1xl font-bold text-orange-700 tracking-wide">Business Details</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
@@ -160,8 +160,8 @@ export default function DealershipDetailsView() {
               { label: "Aadhar Card Number", value: dealership.aadharNumber },
             ].map((detail, idx) => (
               <div key={idx} className="col-span-1">
-                <div className="p-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 transition border border-indigo-200">
-                  <label className="block text-sm font-semibold text-indigo-600 mb-1">{detail.label}</label>
+                <div className="p-4 rounded-xl bg-orange-50 hover:bg-orange-100 transition border border-orange-200">
+                  <label className="block text-sm font-semibold text-orange-600 mb-1">{detail.label}</label>
                   <p className="text-gray-800 text-base font-medium">{detail.value}</p>
                 </div>
               </div>
@@ -169,14 +169,14 @@ export default function DealershipDetailsView() {
           </div>
         </section>
 
-        <section className="bg-white border border-indigo-100 p-8 rounded-3xl shadow-lg transition hover:shadow-xl">
+        <section className="bg-white border border-orange-100 p-8 rounded-3xl shadow-lg transition hover:shadow-xl">
           <div className="flex items-center gap-4 mb-8">
-            <div className="bg-indigo-100 text-indigo-700 p-3 rounded-full">
+            <div className="bg-orange-100 text-orange-700 p-3 rounded-full">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M7 16V4a1 1 0 011-1h8a1 1 0 011 1v12M7 16l-2 2m0 0l2 2m-2-2h12" />
               </svg>
             </div>
-            <h2 className="text-1xl font-bold text-indigo-700 tracking-wide">Uploaded Documents</h2>
+            <h2 className="text-1xl font-bold text-orange-700 tracking-wide">Uploaded Documents</h2>
           </div>
 
           <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-6">
@@ -188,10 +188,10 @@ export default function DealershipDetailsView() {
                 <div
                   key={idx}
                   onClick={() => handlePreview({ ...doc, url: fileUrl })}
-                  className="cursor-pointer bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl p-4 shadow-md transition flex flex-col gap-2"
+                  className="cursor-pointer bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl p-4 shadow-md transition flex flex-col gap-2"
                 >
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-indigo-700">{doc.label}</h3>
+                    <h3 className="text-sm font-semibold text-orange-700">{doc.label}</h3>
                     <span className="text-xs text-gray-500">{isImage ? "Image" : "PDF"}</span>
                   </div>
 
@@ -228,7 +228,7 @@ export default function DealershipDetailsView() {
         <div className="fixed inset-0 bg-black bg-opacity-60 z-50 flex items-center justify-center p-6">
           <div className="bg-white rounded-xl p-6 max-w-3xl w-full relative shadow-lg">
             <button onClick={closePreview} className="absolute top-2 right-2 text-gray-600 hover:text-red-500 text-xl">&times;</button>
-            <h2 className="text-xl font-semibold mb-4 text-indigo-700">{previewFile.label}</h2>
+            <h2 className="text-xl font-semibold mb-4 text-orange-700">{previewFile.label}</h2>
             {previewFile.url.match(/\.(jpg|jpeg|png|gif)$/i) ? (
               <img src={previewFile.url} alt={previewFile.label} className="w-full max-h-[70vh] object-contain rounded" />
             ) : (
@@ -242,10 +242,10 @@ export default function DealershipDetailsView() {
         <div className="fixed inset-0 bg-black bg-opacity-60 z-50 flex items-center justify-center p-6">
           <div className="bg-white rounded-xl p-6 max-w-4xl w-full relative shadow-lg">
             <button onClick={closeCertificate} className="absolute top-2 right-2 text-gray-600 hover:text-red-500 text-xl">&times;</button>
-            <h2 className="text-xl font-semibold mb-4 text-indigo-700">Generated Letterhead</h2>
+            <h2 className="text-xl font-semibold mb-4 text-orange-700">Generated Letterhead</h2>
             <iframe src={certificateURL} className="w-full h-[70vh] border rounded mb-4" />
             <div className="flex justify-end">
-              <button className="px-6 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700" onClick={() => {
+              <button className="px-6 py-2 bg-orange-600 text-white rounded hover:bg-orange-700" onClick={() => {
                 Swal.fire("Submitted!", "Dealership has been verified.", "success");
                 closeCertificate();
               }}>

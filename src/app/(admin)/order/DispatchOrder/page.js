@@ -107,16 +107,16 @@ export default function DispatchOrders() {
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-10">
-      <h1 className="text-2xl font-bold text-indigo-700 mb-6">Dispatch Orders</h1>
+      <h1 className="text-2xl font-bold text-orange-700 mb-6">Dispatch Orders</h1>
 
       {orders.map((order) => (
         <div
           key={order.id}
-          className="bg-white border border-indigo-100 rounded-xl p-6 mb-6 shadow-sm"
+          className="bg-white border border-orange-100 rounded-xl p-6 mb-6 shadow-sm"
         >
           <div className="flex flex-col md:flex-row md:items-center justify-between mb-4">
             <div>
-              <h2 className="text-lg font-semibold text-indigo-800">
+              <h2 className="text-lg font-semibold text-orange-800">
                 Order ID: {order.id}
               </h2>
               <p className="text-sm text-gray-600">
@@ -155,10 +155,10 @@ export default function DispatchOrders() {
           </div>
 
           {order.dispatched && order.dispatchDetails && (
-            <div className="bg-indigo-50 p-6 rounded-xl border border-indigo-200 mb-6 shadow-sm">
-              <h3 className="text-lg font-bold text-indigo-700 mb-4 flex items-center gap-2">
+            <div className="bg-orange-50 p-6 rounded-xl border border-orange-200 mb-6 shadow-sm">
+              <h3 className="text-lg font-bold text-orange-700 mb-4 flex items-center gap-2">
                 <svg
-                  className="w-6 h-6 text-indigo-500"
+                  className="w-6 h-6 text-orange-500"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth={2}
@@ -214,7 +214,7 @@ export default function DispatchOrders() {
                       key={i}
                       className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm"
                     >
-                      <p className="text-sm font-medium text-indigo-600">
+                      <p className="text-sm font-medium text-orange-600">
                         {item.product} — Qty: {item.quantity}
                       </p>
                       <p className="text-xs text-gray-600 mt-1">
@@ -232,7 +232,7 @@ export default function DispatchOrders() {
             <div className="flex justify-end">
               <button
                 onClick={() => handleDispatch(order.id)}
-                className="px-5 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700"
+                className="px-5 py-2 bg-orange-600 text-white rounded hover:bg-orange-700"
               >
                 Dispatch Now
               </button>

@@ -53,14 +53,14 @@ export default function AcceptOrderRequests() {
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-10 bg-white rounded-2xl shadow mt-6">
-      <h1 className="text-2xl font-bold text-indigo-700 mb-6">Accept Order Requests</h1>
+      <h1 className="text-2xl font-bold text-orange-700 mb-6">Accept Order Requests</h1>
 
       {orders.map((order) => (
         <div
           key={order.id}
           className={`border rounded-xl p-6 mb-6 ${
             order.status === "Pending"
-              ? "bg-indigo-50 border-indigo-100"
+              ? "bg-orange-50 border-orange-100"
               : order.status === "Approved"
               ? "bg-green-50 border-green-200"
               : order.status === "Forwarded"
@@ -70,8 +70,8 @@ export default function AcceptOrderRequests() {
         >
           <div className="flex flex-col md:flex-row md:items-center justify-between mb-4">
             <div>
-              <h2 className="text-lg font-semibold text-indigo-800">
-                Order ID: <span className="text-indigo-600">{order.id}</span>
+              <h2 className="text-lg font-semibold text-orange-800">
+                Order ID: <span className="text-orange-600">{order.id}</span>
               </h2>
               <p className="text-sm text-gray-600">
                 Dealer: {order.dealerName} | {order.location}

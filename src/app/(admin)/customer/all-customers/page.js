@@ -62,7 +62,7 @@ export default function AllCustomersList() {
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <div className="text-center">
-          <h1 className="text-3xl font-bold text-indigo-700">All Customers</h1>
+          <h1 className="text-3xl font-bold text-orange-700">All Customers</h1>
           <p className="text-gray-500 text-sm">List of all registered customers</p>
         </div>
 
@@ -73,14 +73,14 @@ export default function AllCustomersList() {
             placeholder="Search by name or mobile"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full max-w-lg px-4 py-2 border rounded-lg shadow-sm focus:outline-none focus:ring focus:border-indigo-400"
+            className="w-full max-w-lg px-4 py-2 border rounded-lg shadow-sm focus:outline-none focus:ring focus:border-orange-400"
           />
         </div>
 
         {/* Table */}
         <div className="overflow-x-auto bg-white shadow rounded-2xl">
           <table className="min-w-full divide-y divide-gray-200 text-sm">
-            <thead className="bg-indigo-600 text-white">
+            <thead className="bg-orange-600 text-white">
               <tr>
                 <th className="px-6 py-3 text-left font-semibold">Name</th>
                 <th className="px-6 py-3 text-left font-semibold">Mobile</th>
@@ -93,7 +93,7 @@ export default function AllCustomersList() {
             <tbody className="divide-y divide-gray-100">
               {filtered.length > 0 ? (
                 filtered.map((cust, idx) => (
-                  <tr key={idx} className="hover:bg-indigo-50 transition">
+                  <tr key={idx} className="hover:bg-orange-50 transition">
                     <td className="px-6 py-4 font-medium text-gray-800">{cust.fullName}</td>
                     <td className="px-6 py-4 text-gray-600">{cust.mobile}</td>
                     <td className="px-6 py-4 text-gray-600">{cust.email || "-"}</td>
@@ -102,7 +102,7 @@ export default function AllCustomersList() {
                     <td className="px-6 py-4 text-center">
                       <button
                         onClick={() => handleViewDetails(cust)}
-                        className="bg-indigo-600 text-white px-4 py-1.5 rounded-lg hover:bg-indigo-700 transition"
+                        className="bg-orange-600 text-white px-4 py-1.5 rounded-lg hover:bg-orange-700 transition"
                       >
                         View Details
                       </button>

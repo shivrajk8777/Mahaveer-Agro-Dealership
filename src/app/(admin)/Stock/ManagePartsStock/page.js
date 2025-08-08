@@ -86,10 +86,10 @@ export default function ManagePartsStock() {
         <div className="max-w-7xl mx-auto bg-white shadow-xl rounded-2xl p-8 space-y-12">
             <div className="max-w-5xl mx-auto p-6 py-10">
                 <div className="flex justify-between items-center mb-6">
-                    <h1 className="text-2xl font-bold text-indigo-700">Manage Parts Stock</h1>
+                    <h1 className="text-2xl font-bold text-orange-700">Manage Parts Stock</h1>
                     <button
                         onClick={handleAddNewPart}
-                        className="bg-indigo-600 text-white px-4 py-2 text-sm rounded hover:bg-indigo-700"
+                        className="bg-green-600 text-white px-4 py-2 text-sm rounded hover:bg-orange-700"
                     >
                         + Add New Part
                     </button>
@@ -97,7 +97,7 @@ export default function ManagePartsStock() {
 
                 <div className="overflow-x-auto bg-white rounded-xl shadow">
                     <table className="min-w-full text-sm text-left">
-                        <thead className="bg-indigo-100 text-indigo-700 uppercase text-xs">
+                        <thead className="bg-orange-100 text-orange-700 uppercase text-xs">
                             <tr>
                                 <th className="p-4">Part Name</th>
                                 <th className="p-4">Quantity</th>
