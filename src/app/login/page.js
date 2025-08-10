@@ -122,7 +122,7 @@ export default function Login() {
           >
             {loading ? 'Logging in...' : 'Login'}
           </button>
-          <a href='./dealership-resignation'>Resignation</a>
+          <a href='./dealership-registration'>Register</a>
         </div>
       </div>
     </div>

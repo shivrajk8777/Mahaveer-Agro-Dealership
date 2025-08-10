@@ -1,10 +1,31 @@
 "use client";
 import Image from 'next/image';
+import { useEffect, useState } from 'react';
 
 
 const Dashboard = () => {
+  const [dealerStatus, setDealerStatus] = useState(null);
+
+  useEffect(() => {
+    const run = async () => {
+      try {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
+        if (!token) return;
+        const res = await fetch('/api/dealers/status', { headers: { Authorization: `Bearer ${token}` } });
+        const data = await res.json();
+        if (res.ok && data.success) setDealerStatus(data.status);
+      } catch {}
+    };
+    run();
+  }, []);
+
   return (
     <div className="flex-1 flex flex-col p-4 sm:p-6 md:p-8 gap-8">
+      {dealerStatus && dealerStatus !== 'approved' && (
+        <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg">
+          Your dealership application is <strong>pending approval</strong>. You will be notified once approved.
+        </div>
+      )}
       {/* Search & Date Row */}
       <div className="flex flex-wrap justify-between gap-4 items-center">
         {/* Search */}

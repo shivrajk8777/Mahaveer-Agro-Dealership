@@ -1,5 +1,6 @@
 "use client";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai";
 
@@ -7,9 +8,18 @@ export default function DealershipPage() {
     const [step, setStep] = useState(1);
     const [loading, setLoading] = useState(false);
     const formRef = useRef();
+    const router = useRouter();
 
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const [previews, setPreviews] = useState({ aadhar: null, pan: null, gst: null });
+
+    // Revoke object URLs on unmount or when replaced to prevent memory leaks
+    useEffect(() => {
+        return () => {
+            Object.values(previews).forEach((u) => u && URL.revokeObjectURL(u));
+        };
+    }, []);
 
     const productOptions = [
         "Agricultural Equipment",
@@ -38,13 +48,132 @@ export default function DealershipPage() {
 
     const handleFileUpload = (e) => {
         const { name, files } = e.target;
-        setFormData((prev) => ({ ...prev, [name]: files[0] }));
+        const file = files && files[0];
+        if (!file) return;
+        // Only allow image files
+        if (!/(png|jpg|jpeg)$/i.test(file.type)) {
+            Swal.fire({ icon: "error", title: "Invalid File", text: "Please select an image (JPG/PNG).", confirmButtonColor: "#ea580c" });
+            return;
+        }
+        setFormData((prev) => ({ ...prev, [name]: file }));
+        const url = URL.createObjectURL(file);
+        setPreviews((p) => {
+            // Revoke previous if exists
+            const copy = { ...p };
+            if (name === 'aadharCardFile' && copy.aadhar && copy.aadhar !== url) URL.revokeObjectURL(copy.aadhar);
+            if (name === 'panCardFile' && copy.pan && copy.pan !== url) URL.revokeObjectURL(copy.pan);
+            if (name === 'gstCertificate' && copy.gst && copy.gst !== url) URL.revokeObjectURL(copy.gst);
+            if (name === 'aadharCardFile') copy.aadhar = url;
+            if (name === 'panCardFile') copy.pan = url;
+            if (name === 'gstCertificate') copy.gst = url;
+            return copy;
+        });
+    };
+
+    const removePreview = (key) => {
+        setPreviews((p) => {
+            const url = p[key];
+            if (url) URL.revokeObjectURL(url);
+            return { ...p, [key]: null };
+        });
+        setFormData((prev) => {
+            const copy = { ...prev };
+            if (key === 'aadhar') copy.aadharCardFile = null;
+            if (key === 'pan') copy.panCardFile = null;
+            if (key === 'gst') copy.gstCertificate = null;
+            return copy;
+        });
+    };
+
+    const validateEmail = (email) => /@/.test(email) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    // Indian mobile: starts with 6-9 and 10 digits total
+    const validatePhone = (phone) => /^[6-9]\d{9}$/.test(phone);
+    const validatePincode = (pin) => /^[0-9]{6}$/.test(pin);
+    // GSTIN: 2 digits + 5 letters + 4 digits + 1 letter + 1 alnum + 'Z' + 1 alnum
+    const validateGST = (gst) => /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/.test(gst);
+    // PAN: 5 letters + 4 digits + 1 letter
+    const validatePAN = (pan) => /^[A-Z]{5}\d{4}[A-Z]$/.test(pan);
+    // Aadhaar: 12 digits
+    const validateAadhaar = (a) => /^\d{12}$/.test(a);
+    // Strong password: 8+ chars, upper, lower, digit, special
+    const validateStrongPassword = (pw) => /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(pw);
+
+    const validateStep = (s) => {
+        const {
+            name, phone, email, state, pincode, address,
+            company, gst, pan, aadhar, role, country, productRange,
+            gstCertificate, panCardFile, aadharCardFile,
+            password, confirmPassword
+        } = formData;
+        if (s === 1) {
+            if (!name || !phone || !email || !country || !state || !pincode || !address) {
+                Swal.fire({ icon: "error", title: "Missing Fields", text: "Please complete your personal details.", confirmButtonColor: "#ea580c" });
+                return false;
+            }
+            if (!validatePhone(phone)) {
+                Swal.fire({ icon: "error", title: "Invalid Phone", text: "Enter a valid 10-digit Indian mobile starting 6-9.", confirmButtonColor: "#ea580c" });
+                return false;
+            }
+            if (!validateEmail(email)) {
+                Swal.fire({ icon: "error", title: "Invalid Email", text: "Please enter a valid email with @.", confirmButtonColor: "#ea580c" });
+                return false;
+            }
+            if (!validatePincode(pincode)) {
+                Swal.fire({ icon: "error", title: "Invalid Pincode", text: "Pincode must be 6 digits.", confirmButtonColor: "#ea580c" });
+                return false;
+            }
+            return true;
+        }
+        if (s === 2) {
+            if (!company || !gst || !pan || !aadhar || !role || !productRange.length) {
+                Swal.fire({ icon: "error", title: "Missing Fields", text: "Please complete business info and select product range.", confirmButtonColor: "#ea580c" });
+                return false;
+            }
+            if (!validateGST(gst)) {
+                Swal.fire({ icon: "error", title: "Invalid GSTIN", text: "GSTIN must be 15 characters: 2 digits + 10-digit PAN + 1 entity + 1 check (Z + alnum).", confirmButtonColor: "#ea580c" });
+                return false;
+            }
+            if (!validatePAN(pan)) {
+                Swal.fire({ icon: "error", title: "Invalid PAN", text: "PAN must be AAAAA9999A (5 letters, 4 digits, 1 letter).", confirmButtonColor: "#ea580c" });
+                return false;
+            }
+            if (!validateAadhaar(aadhar)) {
+                Swal.fire({ icon: "error", title: "Invalid Aadhaar", text: "Aadhaar must be 12 digits.", confirmButtonColor: "#ea580c" });
+                return false;
+            }
+            return true;
+        }
+        if (s === 3) {
+            if (!aadharCardFile || !panCardFile || !gstCertificate) {
+                Swal.fire({ icon: "error", title: "Documents Required", text: "Please upload Aadhar, PAN and GST certificate images.", confirmButtonColor: "#ea580c" });
+                return false;
+            }
+            return true;
+        }
+        if (s === 4) {
+            if (!password || !confirmPassword) {
+                Swal.fire({ icon: "error", title: "Missing Password", text: "Please set and confirm your password.", confirmButtonColor: "#ea580c" });
+                return false;
+            }
+            if (!validateStrongPassword(password)) {
+                Swal.fire({ icon: "error", title: "Weak Password", text: "Password must be 8+ chars and include upper, lower, digit and special.", confirmButtonColor: "#ea580c" });
+                return false;
+            }
+            if (password !== confirmPassword) {
+                Swal.fire({ icon: "error", title: "Password Mismatch", text: "Passwords do not match.", confirmButtonColor: "#ea580c" });
+                return false;
+            }
+            return true;
+        }
+        return true;
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
 
         if (step < 4) {
+            const ok = validateStep(step);
+            if (!ok) return;
             setStep((prev) => prev + 1);
             return;
         }
@@ -56,7 +185,7 @@ export default function DealershipPage() {
             password, confirmPassword
         } = formData;
 
-        if (!name || !phone || !email || !city || !state || !pincode || !address ||
+        if (!name || !phone || !email || !state || !pincode || !address ||
             !company || !gst || !pan || !aadhar || !role || !country || !productRange.length ||
             !gstCertificate || !panCardFile || !aadharCardFile ||
             !password || !confirmPassword) {
@@ -66,6 +195,23 @@ export default function DealershipPage() {
                 text: "Please fill all required fields.",
                 confirmButtonColor: "#ea580c",
             });
+            return;
+        }
+
+        if (!validateEmail(email)) {
+            Swal.fire({ icon: "error", title: "Invalid Email", text: "Please enter a valid email address.", confirmButtonColor: "#ea580c" });
+            return;
+        }
+        if (!validatePhone(phone)) {
+            Swal.fire({ icon: "error", title: "Invalid Phone", text: "Mobile number must be 10 digits.", confirmButtonColor: "#ea580c" });
+            return;
+        }
+        if (!validatePincode(pincode)) {
+            Swal.fire({ icon: "error", title: "Invalid Pincode", text: "Pincode must be 6 digits.", confirmButtonColor: "#ea580c" });
+            return;
+        }
+        if (!validateGST(gst)) {
+            Swal.fire({ icon: "error", title: "Invalid GST", text: "GST must be 15 characters (A-Z, 0-9).", confirmButtonColor: "#ea580c" });
             return;
         }
 
@@ -81,27 +227,55 @@ export default function DealershipPage() {
 
         try {
             setLoading(true);
+            const fd = new FormData();
+            fd.append('name', name);
+            fd.append('phone', phone);
+            fd.append('email', email);
+            fd.append('country', country);
+            fd.append('state', state);
+            fd.append('pincode', pincode);
+            fd.append('address', address);
+            fd.append('company', company);
+            fd.append('gst', gst);
+            fd.append('pan', pan);
+            fd.append('aadhar', aadhar);
+            fd.append('role', role);
+            fd.append('password', password);
+            fd.append('confirmPassword', confirmPassword);
+            productOptions.forEach((opt) => {
+                if (productRange.includes(opt)) fd.append('productRange', opt);
+            });
+            if (aadharCardFile) fd.append('aadharCardFile', aadharCardFile);
+            if (panCardFile) fd.append('panCardFile', panCardFile);
+            if (gstCertificate) fd.append('gstCertificate', gstCertificate);
+
+            const res = await fetch('/api/dealers/register', {
+                method: 'POST',
+                body: fd,
+            });
+
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.message || 'Registration failed');
+            }
+
+            if (typeof window !== 'undefined' && data.token) {
+                localStorage.setItem('adminToken', data.token);
+            }
+
             Swal.fire({
                 icon: "success",
-                title: "Form Submitted!",
-                text: "Thank you! Our team will contact you shortly.",
+                title: "Registration Submitted",
+                text: "Your application is submitted and pending approval.",
                 confirmButtonColor: "#ea580c",
             });
 
-            setFormData({
-                name: "", phone: "", email: "", city: "", state: "",
-                pincode: "", address: "", company: "", gst: "", pan: "", aadhar: "",
-                role: "", country: "", productRange: [],
-                gstCertificate: null, panCardFile: null, aadharCardFile: null,
-                password: "", confirmPassword: ""
-            });
-            setStep(1);
-            formRef.current.reset();
+            router.replace('/admin');
         } catch (error) {
             Swal.fire({
                 icon: "error",
                 title: "Submission Failed",
-                text: "Something went wrong. Please try again later.",
+                text: error?.message || "Something went wrong. Please try again later.",
                 confirmButtonColor: "#ea580c",
             });
         } finally {
@@ -224,9 +398,35 @@ export default function DealershipPage() {
                     {step === 3 && (
                         <div className="space-y-6">
                             <h3 className="text-xl font-semibold text-gray-800 mb-2">Documents</h3>
-                            <InputFile label="Aadhar Card (PDF/Image)" name="aadharCardFile" onChange={handleFileUpload} />
-                            <InputFile label="PAN Card (PDF/Image)" name="panCardFile" onChange={handleFileUpload} />
-                            <InputFile label="GST Certificate (PDF/Image)" name="gstCertificate" onChange={handleFileUpload} />
+                            <div className="grid gap-6 sm:grid-cols-2">
+                                <div>
+                                    <InputFile label="Aadhar Card (Image)" name="aadharCardFile" onChange={handleFileUpload} />
+                                    {previews.aadhar && (
+                                        <div className="mt-2 inline-flex items-center gap-3">
+                                            <img src={previews.aadhar} alt="Aadhar preview" className="h-28 w-28 object-cover rounded border" />
+                                            <button type="button" onClick={() => removePreview('aadhar')} className="text-red-600 text-sm hover:underline">Remove</button>
+                                        </div>
+                                    )}
+                                </div>
+                                <div>
+                                    <InputFile label="PAN Card (Image)" name="panCardFile" onChange={handleFileUpload} />
+                                    {previews.pan && (
+                                        <div className="mt-2 inline-flex items-center gap-3">
+                                            <img src={previews.pan} alt="PAN preview" className="h-28 w-28 object-cover rounded border" />
+                                            <button type="button" onClick={() => removePreview('pan')} className="text-red-600 text-sm hover:underline">Remove</button>
+                                        </div>
+                                    )}
+                                </div>
+                                <div>
+                                    <InputFile label="GST Certificate (Image)" name="gstCertificate" onChange={handleFileUpload} />
+                                    {previews.gst && (
+                                        <div className="mt-2 inline-flex items-center gap-3">
+                                            <img src={previews.gst} alt="GST preview" className="h-28 w-28 object-cover rounded border" />
+                                            <button type="button" onClick={() => removePreview('gst')} className="text-red-600 text-sm hover:underline">Remove</button>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
                         </div>
                     )}
 
@@ -318,7 +518,7 @@ const InputFile = ({ label, name, onChange }) => (
         <input
             type="file"
             name={name}
-            accept=".pdf,.jpg,.jpeg,.png"
+            accept=".jpg,.jpeg,.png"
             onChange={onChange}
             className="w-full border border-gray-300 px-4 py-2 rounded-md"
             required

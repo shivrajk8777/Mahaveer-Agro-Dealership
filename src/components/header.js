@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { CiSearch } from "react-icons/ci";
 
 
 export default function Header() {
   const pathname = usePathname();
+  const router = useRouter();
 
   const menuItems = [
 
@@ -118,6 +119,16 @@ export default function Header() {
 
   const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
 
+  const handleLogout = () => {
+    try {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("adminToken");
+      }
+    } finally {
+      router.replace("/login");
+    }
+  };
+
   return (
     <div>
       {/* Mobile topbar */}
@@ -220,7 +231,7 @@ export default function Header() {
 
         {/* Logout */}
         <div className="mt-auto">
-          <button className="flex items-center justify-center gap-3 text-white hover:text-orange-400 text-sm w-full">
+          <button onClick={handleLogout} className="flex items-center justify-center gap-3 text-white hover:text-orange-400 text-sm w-full">
             <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
               <path d="M17 16l4-4m0 0l-4-4m4 4H7" />
             </svg>

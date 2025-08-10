@@ -1,0 +1,30 @@
+import mongoose from 'mongoose';
+
+const DealerSchema = new mongoose.Schema(
+  {
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    name: { type: String, required: true },
+    email: { type: String, required: true, lowercase: true, index: true },
+    phone: { type: String, required: true },
+    address: { type: String, required: true },
+    city: { type: String },
+    state: { type: String },
+    country: { type: String },
+    pincode: { type: String },
+    company: { type: String, required: true },
+    gst: { type: String, required: true },
+    pan: { type: String, required: true },
+    aadhar: { type: String, required: true },
+    roleApplied: { type: String, enum: ['Dealer', 'Distributor', 'Retail Partner'], required: true },
+    productRange: [{ type: String }],
+    documents: {
+      aadharUrl: String,
+      panUrl: String,
+      gstUrl: String,
+    },
+    status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending', index: true },
+  },
+  { timestamps: true }
+);
+
+export default mongoose.models.Dealer || mongoose.model('Dealer', DealerSchema);

@@ -10,7 +10,11 @@
   },
   "dependencies": {
     "@react-icons/all-files": "^4.1.0",
+    "bcryptjs": "^3.0.2",
+    "cloudinary": "^2.7.0",
+    "jose": "^6.0.12",
     "jspdf": "^3.0.1",
+    "mongoose": "^8.17.1",
     "next": "15.4.1",
     "react": "19.1.0",
     "react-dom": "19.1.0",
