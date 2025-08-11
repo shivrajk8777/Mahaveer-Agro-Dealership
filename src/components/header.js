@@ -3,13 +3,11 @@ import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { CiSearch } from "react-icons/ci";
 
-
 export default function Header() {
   const pathname = usePathname();
   const router = useRouter();
 
   const menuItems = [
-
     {
       label: "Dashboard",
       icon: (
@@ -65,9 +63,7 @@ export default function Header() {
         </svg>
       ),
       dropdown: true,
-      children: [
-        { label: "Manage Parts Stock", href: "/Stock/ManagePartsStock" },
-      ],
+      children: [{ label: "Manage Parts Stock", href: "/Stock/ManagePartsStock" }],
     },
     {
       label: "Customer",
@@ -82,32 +78,50 @@ export default function Header() {
         { label: "All Customer ", href: "/customer/all-customers" },
       ],
     },
-    
+    {
+      label: "Product",
+      icon: (
+        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+          <path d="M20 12H4" />
+        </svg>
+      ),
+      dropdown: true,
+      children: [
+        { label: "Add Product", href: "/product/add-product" },
+        { label: "All Product", href: "/product/all-product" },
+        { label: "Add Product Serial Number", href: "/product/add-product-serial-number" },
+        { label: "All Product Serial Number", href: "/product/all-product-serial-number" },
+        { label: "Add Spare", href: "/product/add-spare" },
+        { label: "All Spare", href: "/product/all-spare" },
+        { label: "Add Spare Parts Serial Number", href: "/product/add-spare-parts-serial-number" },
+        { label: "All Spare Parts Serial Number", href: "/product/all-spare-parts-serial-number" },
+        { label: "Create Product", href: "/product/create-product" },
+        { label: "All Created Product", href: "/product/all-created-product" },
+      ],
+    },
+    {
+      label: "Manage User",
+      icon: (
+        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+          <path d="M20 12H4" />
+        </svg>
+      ),
+      dropdown: true,
+      children: [
+        { label: "Create Users", href: "/manage-user/create-user" },
+        { label: "User List", href: "/manage-user/user-list" },
+      ],
+    },
     {
       label: "Search Details",
-      icon: (
-        <CiSearch className="w-5 h-5 " />
-
-      ),
+      icon: <CiSearch className="w-5 h-5 " />,
       href: "/search",
     },
-    // {
-    //   label: "Devices",
-    //   icon: (
-    //     <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
-    //       <path d="M9 17v-4h6v4m0 0v1a2 2 0 11-4 0v-1" />
-    //     </svg>
-    //   ),
-    //   href: "/devices",
-    // },
   ];
 
   const getActiveDropdown = () => {
     for (let item of menuItems) {
-      if (
-        item.dropdown &&
-        item.children?.some((child) => pathname === child.href)
-      ) {
+      if (item.dropdown && item.children?.some((child) => pathname === child.href)) {
         return item.label;
       }
     }
@@ -147,10 +161,10 @@ export default function Header() {
 
       {/* Sidebar */}
       <div
-        className={`fixed lg:static top-0 left-0 h-screen z-40 bg-gray-900 text-white transform 
-        ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"} 
-        lg:translate-x-0 transition-transform duration-300 ease-in-out 
-        w-64 p-6 rounded-r-3xl lg:rounded-3xl flex flex-col`}
+        className={`fixed lg:static top-0 left-0 h-screen overflow-y-auto thin-scroll z-40 bg-gray-900 text-white transform 
+  ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"} 
+  lg:translate-x-0 transition-transform duration-300 ease-in-out 
+  w-64 p-6 rounded-r-3xl lg:rounded-3xl flex flex-col`}
       >
         {/* Logo */}
         <div className="mb-12">
@@ -194,7 +208,7 @@ export default function Header() {
                       </button>
 
                       <div
-                        className={`ml-8 overflow-hidden transition-all duration-300 ease-in-out ${activeDropdown === item.label ? "max-h-40 opacity-100 mt-2" : "max-h-0 opacity-0"
+                        className={`ml-8 overflow-hidden transition-all duration-300 ease-in-out ${activeDropdown === item.label ? "max-h-[999px] opacity-100 mt-2" : "max-h-0 opacity-0"
                           }`}
                       >
                         <div className="flex flex-col gap-3 text-sm">
