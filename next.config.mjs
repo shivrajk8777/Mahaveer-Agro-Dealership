@@ -2,7 +2,7 @@
 // const nextConfig = {};
 const nextConfig = {
   images: {
-    domains: ['storage.googleapis.com'],
+    domains: ['storage.googleapis.com', 'res.cloudinary.com'],
   },
 }
 

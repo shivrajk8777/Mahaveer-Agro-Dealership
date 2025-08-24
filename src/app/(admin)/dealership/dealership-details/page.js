@@ -1,41 +1,218 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { jsPDF } from "jspdf";
 import Image from 'next/image';
-
-
-const dealership = {
-  fullName: "Shivraj Khinchi",
-  email: "shivraj@example.com",
-  mobile: "9876543210",
-  country: "India",
-  state: "Rajasthan",
-  city: "Jaipur",
-  pincode: "302001",
-  address: "123 Mahaveer Street, Jaipur",
-  applyAs: "Dealer",
-  companyName: "Mahaveer Agro Engineers",
-  gstNumber: "29ABCDE1234F1Z5",
-  panNumber: "ABCDE1234F",
-  aadharNumber: "1234 5678 9012",
-  documents: [
-    { label: "Aadhar Card", file: "aadhar.jpg" },
-    { label: "PAN Card", file: "pan.jpg" },
-    { label: "GST Certificate", file: "gst.pdf" },
-    { label: "Shop Image", file: "shop.jpg" },
-  ],
-};
+import { FaSpinner } from "react-icons/fa";
 
 export default function DealershipDetailsView() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const dealerId = searchParams.get('id');
+  
+  const [dealership, setDealership] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [actionLoading, setActionLoading] = useState(false);
   const [previewFile, setPreviewFile] = useState(null);
   const [certificateURL, setCertificateURL] = useState(null);
+  const [pricingData, setPricingData] = useState([]);
+  const [loadingPricing, setLoadingPricing] = useState(false);
+  const [savingPricing, setSavingPricing] = useState(false);
+
+  useEffect(() => {
+    if (dealerId) {
+      fetchDealershipDetails();
+      fetchPricingData();
+    } else {
+      setError('No dealer ID provided');
+      setLoading(false);
+    }
+  }, [dealerId]);
+
+  const fetchDealershipDetails = async () => {
+    try {
+      setLoading(true);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
+      
+      if (!token) {
+        setError('Authorization token not found');
+        return;
+      }
+
+      const response = await fetch(`/api/dealers/${dealerId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        setDealership(data.dealer);
+      } else {
+        setError(data.message || 'Failed to fetch dealership details');
+      }
+    } catch (err) {
+      console.error('Error fetching dealership details:', err);
+      setError('Network error occurred');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDealerAction = async (action) => {
+    const actionText = action === 'approve' ? 'approve' : action === 'reject' ? 'reject' : 'suspend';
+    const confirmResult = await Swal.fire({
+      title: `${actionText.charAt(0).toUpperCase() + actionText.slice(1)} Dealership?`,
+      text: `Are you sure you want to ${actionText} this dealership application?`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: action === 'approve' ? '#10b981' : action === 'reject' ? '#ef4444' : '#f59e0b',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: `Yes, ${actionText}!`,
+    });
+
+    if (!confirmResult.isConfirmed) return;
+
+    try {
+      setActionLoading(true);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
+      
+      const response = await fetch(`/api/dealers/${dealerId}`, {
+        method: 'PATCH',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ action }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        await Swal.fire({
+          title: 'Success!',
+          text: data.message,
+          icon: 'success',
+          confirmButtonColor: '#10b981',
+        });
+        
+        // Refresh the dealership details
+        await fetchDealershipDetails();
+      } else {
+        throw new Error(data.message || `Failed to ${actionText} dealership`);
+      }
+    } catch (err) {
+      console.error(`Error ${actionText}ing dealership:`, err);
+      await Swal.fire({
+        title: 'Error!',
+        text: err.message || `Failed to ${actionText} dealership`,
+        icon: 'error',
+        confirmButtonColor: '#ef4444',
+      });
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   const handlePreview = (file) => setPreviewFile(file);
   const closePreview = () => setPreviewFile(null);
   const closeCertificate = () => setCertificateURL(null);
 
-  const handleVerify = () => {
+  const fetchPricingData = async () => {
+    try {
+      setLoadingPricing(true);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
+      
+      if (!token) {
+        console.error('Authorization token not found');
+        return;
+      }
+
+      const response = await fetch(`/api/dealer-pricing?dealerId=${dealerId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        setPricingData(data.data);
+      } else {
+        console.error('Failed to fetch pricing data:', data.message);
+      }
+    } catch (err) {
+      console.error('Error fetching pricing data:', err);
+    } finally {
+      setLoadingPricing(false);
+    }
+  };
+
+  const handlePricingUpdate = async (productId, dealerPrice, distributorPrice) => {
+    try {
+      setSavingPricing(true);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
+      
+      if (!token) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Authorization Error',
+          text: 'Authorization token not found',
+          confirmButtonColor: '#ef4444',
+        });
+        return;
+      }
+
+      const response = await fetch('/api/dealer-pricing', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          dealerId: dealerId,
+          productId: productId,
+          dealerPrice: parseFloat(dealerPrice),
+          distributorPrice: parseFloat(distributorPrice)
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        await Swal.fire({
+          title: 'Success!',
+          text: data.message,
+          icon: 'success',
+          confirmButtonColor: '#10b981',
+        });
+        
+        // Refresh pricing data
+        await fetchPricingData();
+      } else {
+        throw new Error(data.message || 'Failed to update pricing');
+      }
+    } catch (err) {
+      console.error('Error updating pricing:', err);
+      await Swal.fire({
+        title: 'Error!',
+        text: err.message || 'Failed to update pricing',
+        icon: 'error',
+        confirmButtonColor: '#ef4444',
+      });
+    } finally {
+      setSavingPricing(false);
+    }
+  };
+
+  const handleGenerateCertificate = () => {
+    if (!dealership) return;
+    
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
 
     doc.setFont("helvetica", "bold");
@@ -76,9 +253,9 @@ export default function DealershipDetailsView() {
       `We are pleased to inform you that your application for a dealership with`,
       `Mahaveer Agro Engineers has been successfully verified. Based on your`,
       `submitted details and supporting documents, you are now officially recognized`,
-      `as a verified ${dealership.applyAs} partner.`,
+      `as a verified ${dealership.roleApplied} partner.`,
       ``,
-      `Company / Shop Name: ${dealership.companyName}`,
+      `Company / Shop Name: ${dealership.company}`,
       `GST Number: ${dealership.gstNumber}`,
       `PAN Number: ${dealership.panNumber}`,
       `Aadhar Number: ${dealership.aadharNumber}`,
@@ -101,12 +278,57 @@ export default function DealershipDetailsView() {
     setCertificateURL(blobURL);
   };
 
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <FaSpinner className="text-4xl text-orange-600 animate-spin mx-auto mb-4" />
+          <p className="text-gray-600">Loading dealership details...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-red-600 mb-4">{error}</p>
+          <button 
+            onClick={() => router.back()}
+            className="bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700"
+          >
+            Go Back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!dealership) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-gray-600">Dealership not found</p>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen">
       <div className="max-w-7xl mx-auto bg-white shadow-xl rounded-2xl p-8 space-y-12">
-        <div>
-          <h1 className="text-2xl font-extrabold text-orange-700">Dealership Details</h1>
-          <p className="text-sm text-gray-500 mt-1">Submitted dealership registration</p>
+        <div className="flex justify-between items-start">
+          <div>
+            <h1 className="text-2xl font-extrabold text-orange-700">Dealership Details</h1>
+            <p className="text-sm text-gray-500 mt-1">Registration ID: {dealership.regNo}</p>
+          </div>
+          <div className={`px-4 py-2 rounded-full text-sm font-semibold ${
+            dealership.status === 'approved' ? 'bg-green-100 text-green-700' :
+            dealership.status === 'rejected' ? 'bg-red-100 text-red-700' :
+            dealership.status === 'suspended' ? 'bg-orange-100 text-orange-700' :
+            'bg-yellow-100 text-yellow-700'
+          }`}>
+            {dealership.status.charAt(0).toUpperCase() + dealership.status.slice(1)}
+          </div>
         </div>
 
         <section className="bg-white border border-orange-100 p-8 rounded-3xl shadow-lg transition hover:shadow-xl">
@@ -124,7 +346,7 @@ export default function DealershipDetailsView() {
               { label: "Full Name", value: dealership.fullName },
               { label: "Email", value: dealership.email },
               { label: "Mobile Number", value: dealership.mobile },
-              { label: "Apply As", value: dealership.applyAs },
+              { label: "Apply As", value: dealership.roleApplied.charAt(0).toUpperCase() + dealership.roleApplied.slice(1) },
               { label: "Country", value: dealership.country },
               { label: "State", value: dealership.state },
               { label: "City", value: dealership.city },
@@ -154,7 +376,7 @@ export default function DealershipDetailsView() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
             {[
-              { label: "Company / Shop Name", value: dealership.companyName },
+              { label: "Company / Shop Name", value: dealership.company },
               { label: "GST Number", value: dealership.gstNumber },
               { label: "PAN Card Number", value: dealership.panNumber },
               { label: "Aadhar Card Number", value: dealership.aadharNumber },
@@ -180,27 +402,31 @@ export default function DealershipDetailsView() {
           </div>
 
           <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-6">
-            {dealership.documents.map((doc, idx) => {
-              const isImage = /\.(jpg|jpeg|png|gif)$/i.test(doc.file);
-              const fileUrl = `/uploads/${doc.file}`;
+            {dealership.documents && Object.entries(dealership.documents).filter(([key, url]) => url).map(([key, url], idx) => {
+              const isImage = /\.(jpg|jpeg|png|gif)$/i.test(url);
+              const documentLabels = {
+                aadharUrl: "Aadhar Card",
+                panUrl: "PAN Card",
+                gstUrl: "GST Certificate"
+              };
 
               return (
                 <div
                   key={idx}
-                  onClick={() => handlePreview({ ...doc, url: fileUrl })}
+                  onClick={() => handlePreview({ label: documentLabels[key] || key, url })}
                   className="cursor-pointer bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl p-4 shadow-md transition flex flex-col gap-2"
                 >
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-orange-700">{doc.label}</h3>
+                    <h3 className="text-sm font-semibold text-orange-700">{documentLabels[key] || key}</h3>
                     <span className="text-xs text-gray-500">{isImage ? "Image" : "PDF"}</span>
                   </div>
 
                   <div className="relative w-full h-40 overflow-hidden rounded-md border bg-white">
                     {isImage ? (
                       <Image
-                      fill
-                        src={fileUrl}
-                        alt={doc.label}
+                        fill
+                        src={url}
+                        alt={documentLabels[key] || key}
                         className="w-full h-full object-cover hover:scale-105 transition-transform duration-200"
                       />
                     ) : (
@@ -210,17 +436,213 @@ export default function DealershipDetailsView() {
                     )}
                   </div>
 
-                  <p className="text-xs text-gray-500 mt-1 truncate text-center">{doc.file}</p>
+                  <p className="text-xs text-gray-500 mt-1 truncate text-center">View Document</p>
                 </div>
               );
             })}
+            
+            {(!dealership.documents || Object.values(dealership.documents).filter(Boolean).length === 0) && (
+              <div className="col-span-full text-center text-gray-400 py-8">
+                No documents uploaded
+              </div>
+            )}
           </div>
         </section>
 
+        {/* Product Pricing Management Section */}
+        {dealership.status === 'approved' && (
+          <section className="bg-white border border-orange-100 p-8 rounded-3xl shadow-lg transition hover:shadow-xl">
+            <div className="flex items-center gap-4 mb-8">
+              <div className="bg-orange-100 text-orange-700 p-3 rounded-full">
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
+                </svg>
+              </div>
+                             <h2 className="text-1xl font-bold text-orange-700 tracking-wide">Product Pricing Management</h2>
+               <p className="text-sm text-gray-600 mt-2">Set custom dealer and distributor prices for this dealership. Base prices are managed in Product Management.</p>
+            </div>
 
-        <div className="flex justify-end gap-4 pt-2">
-          <button className="px-6 py-2 rounded bg-red-500 text-white hover:bg-red-600" onClick={() => alert("Cancelled")}>Cancel</button>
-          <button className="px-6 py-2 rounded bg-green-600 text-white hover:bg-green-700" onClick={handleVerify}>Verify & Generate Letterhead</button>
+            {loadingPricing ? (
+              <div className="text-center py-8">
+                <FaSpinner className="text-2xl text-orange-600 animate-spin mx-auto mb-4" />
+                <p className="text-gray-600">Loading pricing data...</p>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {dealership.productRange && dealership.productRange.length > 0 ? (
+                  <div className="grid gap-6">
+                    {dealership.productRange.map((product, index) => {
+                      const existingPricing = pricingData.find(p => p.product._id === product._id);
+                      
+                      return (
+                        <div key={product._id || index} className="border border-orange-200 rounded-xl p-6 bg-orange-50">
+                          <div className="flex items-center gap-4 mb-4">
+                            {product.image && (
+                              <img 
+                                src={product.image} 
+                                alt={product.name}
+                                className="w-16 h-16 object-cover rounded-lg border"
+                              />
+                            )}
+                                                         <div>
+                               <h3 className="text-lg font-semibold text-gray-800">{product.name}</h3>
+                               <p className="text-sm text-gray-600">
+                                 <span className="font-medium text-gray-700">Base Price:</span> ₹{product.price?.toLocaleString()}
+                                 <span className="text-xs text-gray-500 ml-2">(Set in Product Management)</span>
+                               </p>
+                             </div>
+                          </div>
+                          
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">Dealer Price (₹)</label>
+                              <input
+                                type="number"
+                                min="0"
+                                max={product.price}
+                                step="0.01"
+                                defaultValue={existingPricing?.dealerPrice || product.price * 0.9}
+                                className="w-full border border-gray-300 px-3 py-2 rounded-md focus:ring-2 focus:ring-orange-500 focus:outline-none"
+                                placeholder="Enter dealer price"
+                                id={`dealer-price-${product._id}`}
+                              />
+                              <p className="text-xs text-gray-500 mt-1">Max: ₹{product.price?.toLocaleString()} (Base Price)</p>
+                            </div>
+                            
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">Distributor Price (₹)</label>
+                              <input
+                                type="number"
+                                min="0"
+                                max={product.price}
+                                step="0.01"
+                                defaultValue={existingPricing?.distributorPrice || product.price * 0.85}
+                                className="w-full border border-gray-300 px-3 py-2 rounded-md focus:ring-2 focus:ring-orange-500 focus:outline-none"
+                                placeholder="Enter distributor price"
+                                id={`distributor-price-${product._id}`}
+                              />
+                              <p className="text-xs text-gray-500 mt-1">Max: ₹{product.price?.toLocaleString()} (Base Price)</p>
+                            </div>
+                            
+                            <div className="flex items-end">
+                              <button
+                                onClick={() => {
+                                  const dealerPrice = document.getElementById(`dealer-price-${product._id}`).value;
+                                  const distributorPrice = document.getElementById(`distributor-price-${product._id}`).value;
+                                  
+                                  if (!dealerPrice || !distributorPrice) {
+                                    Swal.fire({
+                                      icon: 'error',
+                                      title: 'Missing Prices',
+                                      text: 'Please enter both dealer and distributor prices',
+                                      confirmButtonColor: '#ef4444',
+                                    });
+                                    return;
+                                  }
+                                  
+                                  if (parseFloat(dealerPrice) > product.price || parseFloat(distributorPrice) > product.price) {
+                                    Swal.fire({
+                                      icon: 'error',
+                                      title: 'Invalid Prices',
+                                      text: 'Prices cannot exceed the base product price',
+                                      confirmButtonColor: '#ef4444',
+                                    });
+                                    return;
+                                  }
+                                  
+                                  handlePricingUpdate(product._id, dealerPrice, distributorPrice);
+                                }}
+                                disabled={savingPricing}
+                                className="w-full bg-orange-600 text-white px-4 py-2 rounded-md hover:bg-orange-700 disabled:opacity-50 transition font-medium flex items-center justify-center gap-2"
+                              >
+                                {savingPricing ? <FaSpinner className="animate-spin" /> : null}
+                                {existingPricing ? 'Update Pricing' : 'Set Pricing'}
+                              </button>
+                            </div>
+                          </div>
+                          
+                          {existingPricing && (
+                            <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-md">
+                              <p className="text-sm text-green-700">
+                                <strong>Current Pricing:</strong> Dealer: ₹{existingPricing.dealerPrice?.toLocaleString()} | 
+                                Distributor: ₹{existingPricing.distributorPrice?.toLocaleString()}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-gray-500">
+                    No products selected for this dealership
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
+
+        {/* Action Buttons */}
+        <div className="flex flex-wrap justify-between items-center gap-4 pt-2 border-t">
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <span>Application Date: {new Date(dealership.createdAt).toLocaleDateString()}</span>
+            {dealership.updatedAt !== dealership.createdAt && (
+              <span>• Last Updated: {new Date(dealership.updatedAt).toLocaleDateString()}</span>
+            )}
+          </div>
+          
+          <div className="flex flex-wrap gap-3">
+            <button 
+              onClick={() => router.back()}
+              className="px-4 py-2 rounded-lg bg-gray-500 text-white hover:bg-gray-600 transition font-medium"
+            >
+              Back to List
+            </button>
+            
+            {dealership.status === 'approved' && (
+              <button 
+                onClick={handleGenerateCertificate}
+                className="px-6 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition font-medium"
+              >
+                Generate Certificate
+              </button>
+            )}
+            
+            {dealership.status !== 'approved' && (
+              <button 
+                onClick={() => handleDealerAction('approve')}
+                disabled={actionLoading}
+                className="px-6 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 transition font-medium flex items-center gap-2"
+              >
+                {actionLoading ? <FaSpinner className="animate-spin" /> : null}
+                Approve
+              </button>
+            )}
+            
+            {dealership.status !== 'suspended' && (
+              <button 
+                onClick={() => handleDealerAction('suspend')}
+                disabled={actionLoading}
+                className="px-6 py-2 rounded-lg bg-yellow-600 text-white hover:bg-yellow-700 disabled:opacity-50 transition font-medium flex items-center gap-2"
+              >
+                {actionLoading ? <FaSpinner className="animate-spin" /> : null}
+                Suspend
+              </button>
+            )}
+            
+            {dealership.status !== 'rejected' && (
+              <button 
+                onClick={() => handleDealerAction('reject')}
+                disabled={actionLoading}
+                className="px-6 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition font-medium flex items-center gap-2"
+              >
+                {actionLoading ? <FaSpinner className="animate-spin" /> : null}
+                Reject
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

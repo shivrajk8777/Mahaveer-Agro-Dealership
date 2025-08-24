@@ -1,8 +1,12 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Swal from "sweetalert2";
+import { useRouter } from "next/navigation";
 
 export default function CustomerRegistration() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
   const [form, setForm] = useState({
     fullName: "",
     mobile: "",
@@ -14,32 +18,101 @@ export default function CustomerRegistration() {
     registrationDate: new Date().toISOString().split("T")[0],
   });
 
+  // Check authentication on component mount
+  useEffect(() => {
+    const checkAuth = () => {
+      const token = localStorage.getItem('adminToken');
+      if (!token) {
+        router.push('/login');
+      } else {
+        setAuthLoading(false);
+      }
+    };
+
+    // Add a small delay to ensure localStorage is available
+    const timer = setTimeout(checkAuth, 100);
+    return () => clearTimeout(timer);
+  }, [router]);
+
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setLoading(true);
 
     if (!form.fullName || !form.mobile || !form.address) {
       Swal.fire("Missing Fields", "Please fill all required fields.", "warning");
+      setLoading(false);
       return;
     }
 
-    Swal.fire("Success", "Customer registered successfully!", "success");
-    console.log("Customer Registered:", form);
+    try {
+      const token = localStorage.getItem('adminToken');
+      if (!token) {
+        router.push('/login');
+        return;
+      }
 
-    setForm({
-      fullName: "",
-      mobile: "",
-      email: "",
-      address: "",
-      city: "",
-      state: "",
-      pincode: "",
-      registrationDate: new Date().toISOString().split("T")[0],
-    });
+      const response = await fetch('/api/customers', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(form)
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to register customer');
+      }
+
+      Swal.fire({
+        title: "Success!",
+        text: "Customer registered successfully!",
+        icon: "success",
+        confirmButtonText: "OK"
+      });
+
+      // Reset form
+      setForm({
+        fullName: "",
+        mobile: "",
+        email: "",
+        address: "",
+        city: "",
+        state: "",
+        pincode: "",
+        registrationDate: new Date().toISOString().split("T")[0],
+      });
+
+    } catch (error) {
+      console.error('Error registering customer:', error);
+      Swal.fire({
+        title: "Error!",
+        text: error.message || "Failed to register customer. Please try again.",
+        icon: "error",
+        confirmButtonText: "OK"
+      });
+    } finally {
+      setLoading(false);
+    }
   };
+
+  // Show loading while checking authentication
+  if (authLoading) {
+    return (
+      <div className="min-h-screen py-10 w-full bg-white rounded-3xl p-8 sm:p-10 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen py-10  w-full bg-white rounded-3xl  p-8 sm:p-10 space-y-10">
@@ -81,9 +154,14 @@ export default function CustomerRegistration() {
             <div className="sm:col-span-2 lg:col-span-3 text-right mt-4">
               <button
                 type="submit"
-                className="bg-orange-600 text-white px-8 py-3 rounded-lg hover:bg-orange-700 shadow"
+                disabled={loading}
+                className={`px-8 py-3 rounded-lg shadow transition-colors ${
+                  loading 
+                    ? 'bg-gray-400 cursor-not-allowed' 
+                    : 'bg-orange-600 hover:bg-orange-700'
+                } text-white`}
               >
-                Register Customer
+                {loading ? 'Registering...' : 'Register Customer'}
               </button>
             </div>
           </form>

@@ -18,7 +18,24 @@ export async function GET(request) {
     return NextResponse.json({ success: false, message: 'Invalid token' }, { status: 401 });
   }
 
-  return NextResponse.json({ success: true, user: { id: payload.id, email: payload.email, name: payload.name, role: payload.role } });
+  // Get user with permissions
+  await connectToDatabase();
+  const user = await User.findById(payload.id, { password: 0 }).lean();
+  if (!user) {
+    return NextResponse.json({ success: false, message: 'User not found' }, { status: 401 });
+  }
+
+  return NextResponse.json({ 
+    success: true, 
+    user: { 
+      id: payload.id, 
+      email: payload.email, 
+      name: payload.name, 
+      role: payload.role,
+      isActive: user.isActive ?? true,
+      permissions: user.permissions || {}
+    } 
+  });
 }
 
 // POST /api/auth -> Login with { email, password }

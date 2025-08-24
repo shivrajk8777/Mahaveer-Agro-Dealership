@@ -1,13 +1,45 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { CiSearch } from "react-icons/ci";
 
 export default function Header() {
   const pathname = usePathname();
   const router = useRouter();
+  const [user, setUser] = useState(null);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [activeDropdown, setActiveDropdown] = useState(null);
+  const [dealerStatus, setDealerStatus] = useState(null);
 
-  const menuItems = [
+  useEffect(() => {
+    const fetchUser = async () => {
+      try {
+        const token = typeof window !== "undefined" ? localStorage.getItem("adminToken") : null;
+        if (!token) return;
+        const res = await fetch("/api/auth", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+        const data = await res.json();
+        if (data?.success) {
+          setUser(data.user);
+          const userRole = (data.user?.role || "").toLowerCase();
+          
+          // If dealer/distributor, also check approval status
+          if (userRole === "dealer" || userRole === "distributor") {
+            const statusRes = await fetch("/api/dealers/status", { headers: { Authorization: `Bearer ${token}` } });
+            const statusData = await statusRes.json();
+            if (statusRes.ok && statusData.success) {
+              setDealerStatus(statusData.status);
+            }
+          }
+        }
+      } catch (e) {
+        // ignore
+      }
+    };
+    fetchUser();
+  }, []);
+
+  // Base menu without Dealership Dashboard (removed)
+  const baseMenuItems = [
     {
       label: "Dashboard",
       icon: (
@@ -16,15 +48,6 @@ export default function Header() {
         </svg>
       ),
       href: "/dashboard",
-    },
-    {
-      label: "Dealership Dashboard",
-      icon: (
-        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
-          <path d="M3 13l2-2m0 0l7-7 7 7m-9 2v6h6" />
-        </svg>
-      ),
-      href: "/dealership-dashboard",
     },
     {
       label: "Dealership",
@@ -91,12 +114,23 @@ export default function Header() {
         { label: "All Product", href: "/product/all-product" },
         { label: "Add Product Serial Number", href: "/product/add-product-serial-number" },
         { label: "All Product Serial Number", href: "/product/all-product-serial-number" },
-        { label: "Add Spare", href: "/product/add-spare" },
-        { label: "All Spare", href: "/product/all-spare" },
-        { label: "Add Spare Parts Serial Number", href: "/product/add-spare-parts-serial-number" },
-        { label: "All Spare Parts Serial Number", href: "/product/all-spare-parts-serial-number" },
         { label: "Create Product", href: "/product/create-product" },
         { label: "All Created Product", href: "/product/all-created-product" },
+      ],
+    },
+    {
+      label: "Spare",
+      icon: (
+        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+          <path d="M20 12H4" />
+        </svg>
+      ),
+      dropdown: true,
+      children: [
+        { label: "Add Spare", href: "/spare/add-spare" },
+        { label: "All Spare", href: "/spare/all-spare" },
+        { label: "Add Spare Parts Serial Number", href: "/spare/add-spare-parts-serial-number" },
+        { label: "All Spare Parts Serial Number", href: "/spare/all-spare-parts-serial-number" },
       ],
     },
     {
@@ -119,26 +153,114 @@ export default function Header() {
     },
   ];
 
-  const getActiveDropdown = () => {
-    for (let item of menuItems) {
-      if (item.dropdown && item.children?.some((child) => pathname === child.href)) {
-        return item.label;
-      }
+  // Filter menu items based on role and permissions
+  const menuItems = (() => {
+    if (!user) return [];
+    
+    const role = (user.role || "").toLowerCase();
+    const permissions = user.permissions || {};
+    
+    // Check if user is active
+    if (user.isActive === false) {
+      return []; // No menu items for inactive users
     }
-    return null;
+    
+    if (role === "dealer" || role === "distributor") {
+      // If not approved, only show dashboard
+      if (dealerStatus !== 'approved') {
+        return baseMenuItems.filter((m) => m.href === "/dashboard");
+      }
+      // If approved, show limited menus with specific filtering
+                  return baseMenuItems.filter((item) =>
+              !["Dealership", "Manage User", "Product", "Spare", "Stock"].includes(item.label)
+            ).map((item) => {
+        // Filter Order menu items for dealers/distributors
+        if (item.label === "Order" && item.children) {
+          const filteredChildren = item.children.filter((child) => {
+            const path = child.href.split('/').pop();
+            // Only show specific order items to dealers/distributors
+            return ['DealershipOrderRequest', 'ViewOrderRequests'].includes(path);
+          });
+          return { ...item, children: filteredChildren };
+        }
+        return item;
+      });
+    }
+    
+    // For admin - show all menus except Customer (which is only for dealers/distributors)
+    if (role === "admin") {
+      return baseMenuItems.filter((item) => item.label !== "Customer");
+    }
+    
+    // For subadmin and manager - filter by permissions
+    if (["subadmin", "manager"].includes(role)) {
+      return baseMenuItems.filter((item) => {
+        if (item.href === "/dashboard") return permissions.dashboard !== false;
+        if (item.label === "Dealership") return permissions.dealership;
+        if (item.label === "Order") return permissions.order;
+        if (item.label === "Stock") return permissions.stock;
+        if (item.label === "Product") return permissions.product;
+        if (item.label === "Spare") return permissions.spare;
+        if (item.label === "Manage User") return permissions.manageUser;
+        if (item.label === "Search Details") return permissions.search;
+        return false;
+      }).map((item) => {
+        // Filter children based on permissions
+        if (item.children) {
+          const filteredChildren = item.children.filter((child) => {
+            const path = child.href.split('/').pop();
+            switch (path) {
+              case 'dealership-details': return permissions.dealershipDetails;
+              case 'DealershipOrderRequest': return false; // Only for dealers/distributors
+              case 'ViewOrderRequests': return false; // Only for dealers/distributors
+              case 'AcceptOrderRequests': return permissions.acceptOrderRequests;
+              case 'ManufacturingOrders': return permissions.manufacturingOrders;
+              case 'DispatchOrder': return permissions.dispatchedOrders;
+              case 'ManagePartsStock': return permissions.managePartsStock;
+              case 'add-product': return permissions.addProduct;
+              case 'all-product': return permissions.allProduct;
+              case 'add-product-serial-number': return permissions.addProductSerialNumber;
+              case 'all-product-serial-number': return permissions.allProductSerialNumber;
+              case 'add-spare': return permissions.addSpare;
+              case 'all-spare': return permissions.allSpare;
+              case 'add-spare-parts-serial-number': return permissions.addSparePartsSerialNumber;
+              case 'all-spare-parts-serial-number': return permissions.allSparePartsSerialNumber;
+              case 'create-product': return permissions.createProduct;
+              case 'all-created-product': return permissions.allCreatedProduct;
+              case 'create-user': return permissions.createUser;
+              case 'user-list': return permissions.userList;
+              default: return true;
+            }
+          });
+          return { ...item, children: filteredChildren };
+        }
+        return item;
+      });
+    }
+    
+    // For other roles, show limited menus (no dealership management)
+    return baseMenuItems.filter((item) => 
+      !["Dealership", "Manage User"].includes(item.label)
+    );
+  })();
+
+  const getActiveDropdown = () => {
+    const activeItem = menuItems.find((item) =>
+      item.dropdown && item.children && item.children.some((child) => pathname === child.href)
+    );
+    return activeItem ? activeItem.label : null;
   };
 
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [activeDropdown, setActiveDropdown] = useState(getActiveDropdown());
+  useEffect(() => {
+    setActiveDropdown(getActiveDropdown());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, user]);
 
-  const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
+  const toggleSidebar = () => setIsSidebarOpen((prev) => !prev);
 
   const handleLogout = () => {
-    try {
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("adminToken");
-      }
-    } finally {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("adminToken");
       router.replace("/login");
     }
   };
@@ -213,21 +335,21 @@ export default function Header() {
                       >
                         <div className="flex flex-col gap-3 text-sm">
                           {item.children.map((child, childIdx) => (
-                            <a
+                            <button
                               key={childIdx}
-                              href={child.href}
-                              className={`hover:text-orange-400 ${pathname === child.href ? "text-orange-400 font-semibold" : ""
+                              onClick={() => router.push(child.href)}
+                              className={`text-left hover:text-orange-400 ${pathname === child.href ? "text-orange-400 font-semibold" : ""
                                 }`}
                             >
                               {child.label}
-                            </a>
+                            </button>
                           ))}
                         </div>
                       </div>
                     </>
                   ) : (
-                    <a
-                      href={item.href}
+                    <button
+                      onClick={() => router.push(item.href)}
                       className={`hover:text-orange-400 flex items-center gap-3 ${isActive ? "text-orange-400 font-semibold" : ""
                         }`}
                     >
@@ -235,7 +357,7 @@ export default function Header() {
                       <span className={`${isSidebarOpen ? "inline" : "hidden"} lg:inline`}>
                         {item.label}
                       </span>
-                    </a>
+                    </button>
                   )}
                 </div>
               );

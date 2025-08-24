@@ -15,8 +15,9 @@ const DealerSchema = new mongoose.Schema(
     gst: { type: String, required: true },
     pan: { type: String, required: true },
     aadhar: { type: String, required: true },
-    roleApplied: { type: String, enum: ['Dealer', 'Distributor', 'Retail Partner'], required: true },
-    productRange: [{ type: String }],
+    // store lowercase role to match API normalization
+    roleApplied: { type: String, enum: ['dealer', 'distributor'], required: true, index: true },
+    productRange: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
     documents: {
       aadharUrl: String,
       panUrl: String,

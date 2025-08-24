@@ -26,7 +26,7 @@ export default function Login() {
         const result = await response.json();
 
         if (result.success) {
-          router.push('/admin');
+          router.push('/dashboard');
         } else {
           // Token is invalid, clear it
           localStorage.removeItem('adminToken');
@@ -50,7 +50,7 @@ export default function Login() {
       const data = await res.json();
       if (data.success && data.token) {
         localStorage.setItem('adminToken', data.token);
-        router.push('/admin');
+        router.push('/dashboard');
       } else {
         setError(data.message || 'Invalid credentials');
       }

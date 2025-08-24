@@ -1,0 +1,181 @@
+import { NextResponse } from 'next/server';
+import { connectToDatabase } from '@/lib/mongoose';
+import { verifyJwt } from '@/lib/jwt';
+import DealerPricing from '@/models/DealerPricing';
+import Dealer from '@/models/Dealer';
+import Product from '@/models/Product';
+
+// GET - Fetch dealer pricing
+export async function GET(request) {
+  try {
+    await connectToDatabase();
+    
+    const { searchParams } = new URL(request.url);
+    const dealerId = searchParams.get('dealerId');
+    const productId = searchParams.get('productId');
+    
+    let query = { isActive: true };
+    
+    if (dealerId) {
+      query.dealer = dealerId;
+    }
+    
+    if (productId) {
+      query.product = productId;
+    }
+    
+    const pricing = await DealerPricing.find(query)
+      .populate('dealer', 'name email company roleApplied')
+      .populate('product', 'name image price')
+      .populate('createdBy', 'name email')
+      .sort({ createdAt: -1 });
+    
+    return NextResponse.json({
+      success: true,
+      data: pricing
+    });
+    
+  } catch (error) {
+    console.error('GET /api/dealer-pricing error:', error);
+    return NextResponse.json(
+      { success: false, message: 'Failed to fetch dealer pricing' },
+      { status: 500 }
+    );
+  }
+}
+
+// POST - Create or update dealer pricing
+export async function POST(request) {
+  try {
+    await connectToDatabase();
+    
+    // Verify JWT token
+    const token = request.headers.get('authorization')?.replace('Bearer ', '');
+    if (!token) {
+      return NextResponse.json(
+        { success: false, message: 'Authorization token required' },
+        { status: 401 }
+      );
+    }
+    
+    const decoded = await verifyJwt(token);
+    if (!decoded) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid token' },
+        { status: 401 }
+      );
+    }
+    
+    const body = await request.json();
+    const { dealerId, productId, dealerPrice, distributorPrice } = body;
+    
+    // Validate required fields
+    if (!dealerId || !productId || dealerPrice === undefined || distributorPrice === undefined) {
+      return NextResponse.json(
+        { success: false, message: 'Dealer ID, product ID, dealer price, and distributor price are required' },
+        { status: 400 }
+      );
+    }
+    
+    // Check if dealer exists and is approved
+    const dealer = await Dealer.findById(dealerId);
+    if (!dealer || dealer.status !== 'approved') {
+      return NextResponse.json(
+        { success: false, message: 'Dealer not found or not approved' },
+        { status: 404 }
+      );
+    }
+    
+    // Check if product exists
+    const product = await Product.findById(productId);
+    if (!product || !product.isActive) {
+      return NextResponse.json(
+        { success: false, message: 'Product not found' },
+        { status: 404 }
+      );
+    }
+    
+    // Validate prices
+    if (dealerPrice < 0 || distributorPrice < 0) {
+      return NextResponse.json(
+        { success: false, message: 'Prices cannot be negative' },
+        { status: 400 }
+      );
+    }
+    
+    if (dealerPrice > product.price || distributorPrice > product.price) {
+      return NextResponse.json(
+        { success: false, message: 'Dealer and distributor prices cannot exceed base product price' },
+        { status: 400 }
+      );
+    }
+    
+    // Check if pricing already exists for this dealer-product combination
+    let existingPricing = await DealerPricing.findOne({
+      dealer: dealerId,
+      product: productId,
+      isActive: true
+    });
+    
+         if (existingPricing) {
+       // Update existing pricing
+       // Base price is automatically updated from the product's current price
+       existingPricing.basePrice = product.price;
+       existingPricing.dealerPrice = dealerPrice;
+       existingPricing.distributorPrice = distributorPrice;
+      await existingPricing.save();
+      
+      await existingPricing.populate([
+        { path: 'dealer', select: 'name email company roleApplied' },
+        { path: 'product', select: 'name image price' },
+        { path: 'createdBy', select: 'name email' }
+      ]);
+      
+      return NextResponse.json({
+        success: true,
+        message: 'Dealer pricing updated successfully',
+        data: existingPricing
+      });
+         } else {
+       // Create new pricing
+       // Base price is automatically set from the product's price
+       const newPricing = new DealerPricing({
+         dealer: dealerId,
+         product: productId,
+         basePrice: product.price,
+         dealerPrice: dealerPrice,
+         distributorPrice: distributorPrice,
+         createdBy: decoded.id
+       });
+      
+      await newPricing.save();
+      
+      await newPricing.populate([
+        { path: 'dealer', select: 'name email company roleApplied' },
+        { path: 'product', select: 'name image price' },
+        { path: 'createdBy', select: 'name email' }
+      ]);
+      
+      return NextResponse.json({
+        success: true,
+        message: 'Dealer pricing created successfully',
+        data: newPricing
+      });
+    }
+    
+  } catch (error) {
+    console.error('POST /api/dealer-pricing error:', error);
+    
+    if (error.code === 11000) {
+      return NextResponse.json(
+        { success: false, message: 'Pricing already exists for this dealer-product combination' },
+        { status: 400 }
+      );
+    }
+    
+    return NextResponse.json(
+      { success: false, message: error.message || 'Failed to create/update dealer pricing' },
+      { status: 500 }
+    );
+  }
+}

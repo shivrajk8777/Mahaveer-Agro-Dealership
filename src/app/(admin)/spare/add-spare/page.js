@@ -1,0 +1,253 @@
+"use client";
+import React, { useState, useRef } from "react";
+import { useRouter } from "next/navigation";
+import Swal from "sweetalert2";
+import { FaUpload, FaTimes, FaImage } from "react-icons/fa";
+
+export default function AddSparePage() {
+  const router = useRouter();
+  const fileInputRef = useRef(null);
+  
+  const [formData, setFormData] = useState({
+    name: "",
+    price: "",
+    stock: "",
+  });
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleImageSelect = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      // Validate file type
+      if (!file.type.startsWith('image/')) {
+        Swal.fire("Error", "Please select a valid image file!", "error");
+        return;
+      }
+      
+      // Validate file size (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        Swal.fire("Error", "Image size should be less than 5MB!", "error");
+        return;
+      }
+
+      setSelectedImage(file);
+      
+      // Create preview
+      const reader = new FileReader();
+      reader.onload = (e) => setImagePreview(e.target.result);
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const removeImage = () => {
+    setSelectedImage(null);
+    setImagePreview(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    
+    // Validation
+    if (!formData.name || !formData.price || !formData.stock || !selectedImage) {
+      Swal.fire("Error", "Please fill all fields and select an image!", "error");
+      return;
+    }
+
+    if (parseFloat(formData.price) <= 0) {
+      Swal.fire("Error", "Price must be greater than 0!", "error");
+      return;
+    }
+
+    if (parseInt(formData.stock) < 0) {
+      Swal.fire("Error", "Stock cannot be negative!", "error");
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const token = localStorage.getItem("adminToken");
+      if (!token) {
+        Swal.fire("Error", "Please login first!", "error");
+        router.push("/login");
+        return;
+      }
+
+      // Create FormData for file upload
+      const submitData = new FormData();
+      submitData.append('name', formData.name.trim());
+      submitData.append('price', formData.price);
+      submitData.append('stock', formData.stock);
+      submitData.append('image', selectedImage);
+
+      const response = await fetch('/api/spares', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+        body: submitData,
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        Swal.fire("Success", "Spare added successfully!", "success");
+        
+        // Reset form
+        setFormData({ name: "", price: "", stock: "" });
+        removeImage();
+      } else {
+        Swal.fire("Error", result.message || "Failed to add spare!", "error");
+      }
+    } catch (error) {
+      console.error('Error adding spare:', error);
+      Swal.fire("Error", "Something went wrong. Please try again!", "error");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="max-w-5xl mx-auto px-6 py-10 bg-white rounded-2xl shadow-md mt-6">
+      <h1 className="text-2xl font-bold text-orange-700 mb-6">Add New Spare</h1>
+
+      {/* Form */}
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Spare Image Upload */}
+        <div>
+          <label className="block text-sm font-medium text-gray-600 mb-3">Spare Image *</label>
+          <div className="space-y-4">
+            {/* Upload Area */}
+            <div 
+              className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-orange-400 transition-colors cursor-pointer"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleImageSelect}
+                className="hidden"
+              />
+              <FaUpload className="mx-auto h-12 w-12 text-gray-400 mb-3" />
+              <p className="text-sm text-gray-600">
+                Click to upload spare image or drag and drop
+              </p>
+              <p className="text-xs text-gray-500 mt-1">
+                PNG, JPG, GIF up to 5MB
+              </p>
+            </div>
+
+            {/* Image Preview */}
+            {imagePreview && (
+              <div className="relative inline-block">
+                <img
+                  src={imagePreview}
+                  alt="Preview"
+                  className="w-32 h-32 object-cover rounded-lg border"
+                />
+                <button
+                  type="button"
+                  onClick={removeImage}
+                  className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
+                >
+                  <FaTimes size={12} />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Spare Details */}
+        <div className="grid gap-6">
+          {/* Spare Name */}
+          <div>
+            <label className="block text-sm font-medium text-gray-600 mb-1">Spare Name *</label>
+            <input
+              type="text"
+              name="name"
+              className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+              value={formData.name}
+              onChange={handleInputChange}
+              placeholder="Enter spare name"
+              required
+              disabled={isLoading}
+            />
+          </div>
+
+          {/* Price and Stock */}
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-600 mb-1">Price (₹) *</label>
+              <input
+                type="number"
+                name="price"
+                className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                value={formData.price}
+                onChange={handleInputChange}
+                placeholder="Enter price"
+                min="0"
+                step="0.01"
+                required
+                disabled={isLoading}
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-600 mb-1">Stock Quantity *</label>
+              <input
+                type="number"
+                name="stock"
+                className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                value={formData.stock}
+                onChange={handleInputChange}
+                placeholder="Enter stock quantity"
+                min="0"
+                required
+                disabled={isLoading}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Submit Button */}
+        <div className="flex justify-end pt-4">
+          <button
+            type="submit"
+            disabled={isLoading}
+            className={`px-8 py-3 rounded-lg font-medium transition-colors ${
+              isLoading
+                ? 'bg-gray-400 cursor-not-allowed'
+                : 'bg-orange-600 hover:bg-orange-700'
+            } text-white flex items-center gap-2`}
+          >
+            {isLoading ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                Adding Spare...
+              </>
+            ) : (
+              <>
+                <FaImage />
+                Add Spare
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -2,30 +2,85 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { connectToDatabase } from '@/lib/mongoose';
 import User from '@/models/User';
+import { verifyJwt, signJwt } from '@/lib/jwt';
 
-// POST /api/auth/register -> { name?, email, password }
 export async function POST(request) {
   try {
-    const { name = '', email, password, role = 'admin' } = await request.json();
-
-    if (!email || !password) {
-      return NextResponse.json({ success: false, message: 'Email and password are required' }, { status: 400 });
-    }
-
     await connectToDatabase();
 
-    const existing = await User.findOne({ email: email.toLowerCase() }).lean();
-    if (existing) {
-      return NextResponse.json({ success: false, message: 'Email already in use' }, { status: 409 });
+    // Verify that the requester is an admin
+    const auth = request.headers.get('authorization') || '';
+    const token = auth.startsWith('Bearer ') ? auth.substring(7) : null;
+    
+    if (!token) {
+      return NextResponse.json({ success: false, message: 'Authorization token required' }, { status: 401 });
     }
 
-    const hash = await bcrypt.hash(password, 10);
+    const payload = await verifyJwt(token);
+    if (!payload) {
+      return NextResponse.json({ success: false, message: 'Invalid token' }, { status: 401 });
+    }
 
-    const user = await User.create({ name, email: email.toLowerCase(), password: hash, role });
+    // Check if the requester is an admin
+    const requestingUser = await User.findById(payload.id).lean();
+    if (!requestingUser || requestingUser.role !== 'admin') {
+      return NextResponse.json({ success: false, message: 'Only admins can create users' }, { status: 403 });
+    }
 
-    return NextResponse.json({ success: true, user: { id: String(user._id), email: user.email, name: user.name, role: user.role } }, { status: 201 });
+    const { name, email, phone, role, password, confirmPassword, permissions } = await request.json();
+
+    // Validation
+    if (!name || !email || !phone || !role || !password || !confirmPassword) {
+      return NextResponse.json({ success: false, message: 'All fields are required' }, { status: 400 });
+    }
+
+    if (password !== confirmPassword) {
+      return NextResponse.json({ success: false, message: 'Passwords do not match' }, { status: 400 });
+    }
+
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return NextResponse.json({ success: false, message: 'Invalid email format' }, { status: 400 });
+    }
+
+    // Validate role - only subadmin and manager can be created through this endpoint
+    if (!['subadmin', 'manager'].includes(role)) {
+      return NextResponse.json({ success: false, message: 'Invalid role. Only subadmin and manager roles are allowed.' }, { status: 400 });
+    }
+
+    // Check if user already exists
+    const existingUser = await User.findOne({ email: email.toLowerCase() }).lean();
+    if (existingUser) {
+      return NextResponse.json({ success: false, message: 'User with this email already exists' }, { status: 409 });
+    }
+
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Create user with permissions
+    const newUser = await User.create({
+      name,
+      email: email.toLowerCase(),
+      password: hashedPassword,
+      role,
+      isActive: true,
+      permissions: permissions || {}, // Use provided permissions or empty object
+    });
+
+    return NextResponse.json({ 
+      success: true, 
+      message: 'User created successfully',
+      user: {
+        id: String(newUser._id),
+        name: newUser.name,
+        email: newUser.email,
+        role: newUser.role,
+      }
+    }, { status: 201 });
+
   } catch (err) {
-    console.error('Register error:', err);
+    console.error('User creation error:', err);
     return NextResponse.json({ success: false, message: 'Server error' }, { status: 500 });
   }
 }

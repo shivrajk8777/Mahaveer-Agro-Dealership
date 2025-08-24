@@ -1,92 +1,171 @@
 "use client";
 import { useState, useEffect } from "react";
-import { FaTrash, FaEdit, FaEye } from "react-icons/fa";
-
-const sampleProducts = [
-  {
-    id: 1,
-    productName: "Tractor Model A",
-    productSerial: "TSN001",
-    parts: [
-      { serial: "PSN001", name: "Engine" },
-      { serial: "PSN002", name: "Gearbox" },
-    ],
-  },
-  {
-    id: 2,
-    productName: "Harvester Model B",
-    productSerial: "HSN001",
-    parts: [{ serial: "PSN003", name: "Hydraulic Pump" }],
-  },
-  {
-    id: 3,
-    productName: "Seeder Model C",
-    productSerial: "SSN001",
-    parts: [],
-  },
-];
+import { useRouter } from "next/navigation";
+import { FaTrash, FaEdit, FaEye, FaSpinner, FaPlus } from "react-icons/fa";
+import Swal from "sweetalert2";
 
 export default function AllCreatedProducts() {
+  const router = useRouter();
   const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterProduct, setFilterProduct] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 3;
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [availableProducts, setAvailableProducts] = useState([]);
+  const itemsPerPage = 10;
 
   useEffect(() => {
-    setProducts(sampleProducts);
-  }, []);
+    fetchProducts();
+    fetchAvailableProducts();
+  }, [currentPage, search, filterProduct]);
 
-  const filtered = products.filter((prod) => {
-    const matchesSearch =
-      prod.productName.toLowerCase().includes(search.toLowerCase()) ||
-      prod.productSerial.toLowerCase().includes(search.toLowerCase()) ||
-      prod.parts.some((p) =>
-        p.serial.toLowerCase().includes(search.toLowerCase())
-      ) ||
-      prod.parts.some((p) =>
-        p.name.toLowerCase().includes(search.toLowerCase())
-      );
+  const fetchProducts = async () => {
+    try {
+      setLoading(true);
+      const params = new URLSearchParams({
+        page: currentPage,
+        limit: itemsPerPage,
+        search: search
+      });
+      
+      if (filterProduct) {
+        params.append('productId', filterProduct);
+      }
+      
+      const response = await fetch(`/api/created-products?${params}`);
+      const result = await response.json();
+      
+      if (result.success) {
+        setProducts(result.data);
+        setTotalPages(result.pagination.pages);
+        setTotalProducts(result.pagination.total);
+      } else {
+        console.error('Failed to fetch products:', result.message);
+      }
+    } catch (error) {
+      console.error('Error fetching products:', error);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to load products. Please refresh the page.',
+        confirmButtonColor: '#ea580c'
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const matchesFilter = !filterProduct || prod.productName === filterProduct;
+  const fetchAvailableProducts = async () => {
+    try {
+      const response = await fetch('/api/products');
+      const result = await response.json();
+      
+      if (result.success) {
+        setAvailableProducts(result.data);
+      }
+    } catch (error) {
+      console.error('Error fetching available products:', error);
+    }
+  };
 
-    return matchesSearch && matchesFilter;
-  });
+  const handleDelete = async (id) => {
+    const result = await Swal.fire({
+      title: 'Are you sure?',
+      text: "You won't be able to revert this!",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ea580c',
+      cancelButtonColor: '#d33',
+      confirmButtonText: 'Yes, delete it!'
+    });
 
-  const pageCount = Math.ceil(filtered.length / itemsPerPage);
-  const paginated = filtered.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
+    if (result.isConfirmed) {
+      try {
+        const token = localStorage.getItem('adminToken');
+        if (!token) {
+          Swal.fire({
+            icon: 'error',
+            title: 'Authentication Error',
+            text: 'Please login again.',
+            confirmButtonColor: '#ea580c'
+          });
+          return;
+        }
 
-  const productOptions = [...new Set(products.map((p) => p.productName))];
+        const response = await fetch(`/api/created-products/${id}`, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
 
-  const handleDelete = (id) => {
-    if (confirm("Are you sure you want to delete this product?")) {
-      setProducts(products.filter((p) => p.id !== id));
-      if (
-        (currentPage - 1) * itemsPerPage >=
-          filtered.length - 1 &&
-        currentPage > 1
-      ) {
-        setCurrentPage(currentPage - 1);
+        const data = await response.json();
+
+        if (data.success) {
+          Swal.fire({
+            icon: 'success',
+            title: 'Deleted!',
+            text: 'Product has been deleted.',
+            confirmButtonColor: '#ea580c'
+          });
+          fetchProducts(); // Refresh the list
+        } else {
+          throw new Error(data.message);
+        }
+      } catch (error) {
+        console.error('Error deleting product:', error);
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: error.message || 'Failed to delete product.',
+          confirmButtonColor: '#ea580c'
+        });
       }
     }
   };
 
   const handleView = (product) => {
-    alert(`View clicked for: ${product.productName}`);
+    Swal.fire({
+      title: product.product.name,
+      html: `
+        <div class="text-left">
+          <p><strong>Product Serial:</strong> ${product.productSerial}</p>
+          <p><strong>Created By:</strong> ${product.createdBy.name}</p>
+          <p><strong>Created:</strong> ${new Date(product.createdAt).toLocaleDateString()}</p>
+          ${product.spareParts.length > 0 ? `
+            <p><strong>Spare Parts:</strong></p>
+            <ul class="list-disc list-inside">
+              ${product.spareParts.map(spare => 
+                `<li>${spare.spareName} - ${spare.spareSerial}</li>`
+              ).join('')}
+            </ul>
+          ` : '<p><strong>Spare Parts:</strong> None</p>'}
+        </div>
+      `,
+      confirmButtonColor: '#ea580c'
+    });
   };
 
   const handleEdit = (product) => {
-    alert(`Edit clicked for: ${product.productName}`);
+    // Navigate to edit page with product data
+    router.push(`/product/edit-created-product/${product._id}`);
   };
 
   return (
     <div className="max-w-6xl mx-auto p-8 bg-white rounded-3xl shadow-lg mt-10">
-      <h1 className="text-2xl font-bold text-orange-700 mb-4">
-        All Created Products
-      </h1>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl font-bold text-orange-700">
+          All Created Products
+        </h1>
+        <button
+          onClick={() => router.push('/product/create-product')}
+          className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition flex items-center gap-2"
+        >
+          <FaPlus /> Create Product
+        </button>
+      </div>
 
       {/* Search & Filter */}
       <div className="flex flex-col md:flex-row items-center gap-4 mb-6">
@@ -101,130 +180,163 @@ export default function AllCreatedProducts() {
             setCurrentPage(1);
           }}
         />
-        <select
-          className="border border-orange-300 rounded-lg px-4 py-3 text-lg
-            focus:outline-none focus:ring-4 focus:ring-orange-400 hover:shadow-md transition cursor-pointer"
-          value={filterProduct}
-          onChange={(e) => {
-            setFilterProduct(e.target.value);
-            setCurrentPage(1);
-          }}
-        >
-          <option value="">All Products</option>
-          {productOptions.map((prod, i) => (
-            <option key={i} value={prod}>
-              {prod}
-            </option>
-          ))}
-        </select>
+                 <select
+           className="border border-orange-300 rounded-lg px-4 py-3 text-lg
+             focus:outline-none focus:ring-4 focus:ring-orange-400 hover:shadow-md transition cursor-pointer"
+           value={filterProduct}
+           onChange={(e) => {
+             setFilterProduct(e.target.value);
+             setCurrentPage(1);
+           }}
+         >
+           <option value="">All Products</option>
+           {availableProducts.map((product) => (
+             <option key={product._id} value={product._id}>
+               {product.name}
+             </option>
+           ))}
+         </select>
       </div>
 
-      {/* Products Table */}
-      <div className="overflow-x-auto bg-white rounded-xl shadow-xl">
-        <table className="min-w-full text-left text-gray-700">
-          <thead className="bg-orange-500 text-white uppercase text-sm">
-            <tr>
-              <th className="px-6 py-3">S.No</th>
-              <th className="px-6 py-3">Product Name</th>
-              <th className="px-6 py-3">Product Serial</th>
-              <th className="px-6 py-3">Parts</th>
-              <th className="px-6 py-3 text-center">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {paginated.length > 0 ? (
-              paginated.map((prod, idx) => (
-                <tr
-                  key={prod.id}
-                  className="border-b hover:bg-orange-50 transition"
-                >
-                  <td className="px-6 py-3">
-                    {(currentPage - 1) * itemsPerPage + idx + 1}
-                  </td>
-                  <td className="px-6 py-3 font-semibold">{prod.productName}</td>
-                  <td className="px-6 py-3">{prod.productSerial}</td>
-                  <td className="px-6 py-3">
-                    {prod.parts.length > 0 ? (
-                      <ul className="list-disc list-inside space-y-1 max-w-xs">
-                        {prod.parts.map((p, i) => (
-                          <li key={i}>
-                            <span className="font-semibold">{p.name}</span> -{" "}
-                            {p.serial}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <span className="text-gray-400 italic">No parts</span>
-                    )}
-                  </td>
-                  <td className="px-6 py-3 text-center flex justify-center gap-4">
-                    <button
-                      onClick={() => handleView(prod)}
-                      className="p-2 rounded-md text-blue-600 hover:bg-blue-100 hover:text-blue-800 transition"
-                      title="View Product"
-                    >
-                      <FaEye size={18} />
-                    </button>
-                    <button
-                      onClick={() => handleEdit(prod)}
-                      className="p-2 rounded-md text-yellow-600 hover:bg-yellow-100 hover:text-yellow-800 transition"
-                      title="Edit Product"
-                    >
-                      <FaEdit size={18} />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(prod.id)}
-                      className="p-2 rounded-md text-red-600 hover:bg-red-100 hover:text-red-800 transition"
-                      title="Delete Product"
-                    >
-                      <FaTrash size={18} />
-                    </button>
-                  </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan="5" className="text-center py-8 text-gray-500">
-                  No products found.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+             {/* Products Table */}
+       <div className="overflow-x-auto bg-white rounded-xl shadow-xl">
+         {loading ? (
+           <div className="flex items-center justify-center py-8">
+             <FaSpinner className="animate-spin text-2xl text-orange-500 mr-3" />
+             <span className="text-lg text-gray-600">Loading products...</span>
+           </div>
+         ) : (
+           <table className="min-w-full text-left text-gray-700">
+             <thead className="bg-orange-500 text-white uppercase text-sm">
+               <tr>
+                 <th className="px-6 py-3">S.No</th>
+                 <th className="px-6 py-3">Product Name</th>
+                 <th className="px-6 py-3">Product Serial</th>
+                 <th className="px-6 py-3">Spare Parts</th>
+                 <th className="px-6 py-3">Created By</th>
+                 <th className="px-6 py-3">Created Date</th>
+                 <th className="px-6 py-3 text-center">Actions</th>
+               </tr>
+             </thead>
+             <tbody>
+               {products.length > 0 ? (
+                 products.map((prod, idx) => (
+                   <tr
+                     key={prod._id}
+                     className="border-b hover:bg-orange-50 transition"
+                   >
+                     <td className="px-6 py-3">
+                       {(currentPage - 1) * itemsPerPage + idx + 1}
+                     </td>
+                     <td className="px-6 py-3">
+                       <div className="flex items-center space-x-2">
+                         {prod.product.image && (
+                           <img 
+                             src={prod.product.image} 
+                             alt={prod.product.name}
+                             className="w-8 h-8 object-cover rounded border"
+                           />
+                         )}
+                         <span className="font-semibold">{prod.product.name}</span>
+                       </div>
+                     </td>
+                     <td className="px-6 py-3 font-mono text-sm">
+                       {prod.productSerial}
+                     </td>
+                     <td className="px-6 py-3">
+                       {prod.spareParts.length > 0 ? (
+                         <ul className="list-disc list-inside space-y-1 max-w-xs">
+                           {prod.spareParts.map((spare, i) => (
+                             <li key={i} className="text-sm">
+                               <span className="font-semibold">{spare.spareName}</span> -{" "}
+                               <span className="font-mono">{spare.spareSerial}</span>
+                             </li>
+                           ))}
+                         </ul>
+                       ) : (
+                         <span className="text-gray-400 italic">No spare parts</span>
+                       )}
+                     </td>
+                     <td className="px-6 py-3 text-sm">
+                       {prod.createdBy.name}
+                     </td>
+                     <td className="px-6 py-3 text-sm">
+                       {new Date(prod.createdAt).toLocaleDateString()}
+                     </td>
+                     <td className="px-6 py-3 text-center flex justify-center gap-4">
+                       <button
+                         onClick={() => handleView(prod)}
+                         className="p-2 rounded-md text-blue-600 hover:bg-blue-100 hover:text-blue-800 transition"
+                         title="View Product"
+                       >
+                         <FaEye size={18} />
+                       </button>
+                       <button
+                         onClick={() => handleEdit(prod)}
+                         className="p-2 rounded-md text-yellow-600 hover:bg-yellow-100 hover:text-yellow-800 transition"
+                         title="Edit Product"
+                       >
+                         <FaEdit size={18} />
+                       </button>
+                       <button
+                         onClick={() => handleDelete(prod._id)}
+                         className="p-2 rounded-md text-red-600 hover:bg-red-100 hover:text-red-800 transition"
+                         title="Delete Product"
+                       >
+                         <FaTrash size={18} />
+                       </button>
+                     </td>
+                   </tr>
+                 ))
+               ) : (
+                 <tr>
+                   <td colSpan="7" className="text-center py-8 text-gray-500">
+                     No products found.
+                   </td>
+                 </tr>
+               )}
+             </tbody>
+           </table>
+         )}
+       </div>
 
-      {/* Pagination Controls */}
-      {pageCount > 1 && (
-        <div className="flex justify-center gap-3 mt-6">
-          <button
-            onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-            disabled={currentPage === 1}
-            className="px-4 py-2 bg-orange-300 text-orange-900 rounded-lg hover:bg-orange-400 disabled:opacity-50"
-          >
-            Prev
-          </button>
-          {[...Array(pageCount)].map((_, i) => (
-            <button
-              key={i}
-              onClick={() => setCurrentPage(i + 1)}
-              className={`px-4 py-2 rounded-lg ${
-                currentPage === i + 1
-                  ? "bg-orange-600 text-white"
-                  : "bg-orange-200 text-orange-800 hover:bg-orange-300"
-              }`}
-            >
-              {i + 1}
-            </button>
-          ))}
-          <button
-            onClick={() => setCurrentPage((p) => Math.min(p + 1, pageCount))}
-            disabled={currentPage === pageCount}
-            className="px-4 py-2 bg-orange-300 text-orange-900 rounded-lg hover:bg-orange-400 disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
-      )}
+             {/* Pagination Controls */}
+       {totalPages > 1 && (
+         <div className="flex justify-center gap-3 mt-6">
+           <button
+             onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+             disabled={currentPage === 1}
+             className="px-4 py-2 bg-orange-300 text-orange-900 rounded-lg hover:bg-orange-400 disabled:opacity-50"
+           >
+             Prev
+           </button>
+           {[...Array(totalPages)].map((_, i) => (
+             <button
+               key={i}
+               onClick={() => setCurrentPage(i + 1)}
+               className={`px-4 py-2 rounded-lg ${
+                 currentPage === i + 1
+                   ? "bg-orange-600 text-white"
+                   : "bg-orange-200 text-orange-800 hover:bg-orange-300"
+               }`}
+             >
+               {i + 1}
+             </button>
+           ))}
+           <button
+             onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+             disabled={currentPage === totalPages}
+             className="px-4 py-2 bg-orange-300 text-orange-900 rounded-lg hover:bg-orange-400 disabled:opacity-50"
+           >
+             Next
+           </button>
+         </div>
+       )}
+       
+       {/* Total Count */}
+       <div className="text-center mt-4 text-gray-600">
+         Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, totalProducts)} of {totalProducts} products
+       </div>
     </div>
   );
 }

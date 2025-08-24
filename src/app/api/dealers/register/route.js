@@ -41,7 +41,7 @@ export async function POST(request) {
     const gst = form.get('gst');
     const pan = form.get('pan');
     const aadhar = form.get('aadhar');
-    const roleApplied = form.get('role');
+    const roleApplied = String(form.get('role') || '').toLowerCase();
     const password = form.get('password');
     const confirmPassword = form.get('confirmPassword');
 
@@ -88,10 +88,12 @@ export async function POST(request) {
     ]);
 
     const hash = await bcrypt.hash(password, 10);
-    const user = await User.create({ name, email, password: hash, role: 'user' });
+    // Assign user role based on application: dealer or distributor
+    const derivedRole = ['dealer', 'distributor'].includes(roleApplied) ? roleApplied : 'dealer';
+    const user = await User.create({ name, email, password: hash, role: derivedRole });
 
     const productRangeRaw = form.getAll('productRange');
-    const productRange = Array.isArray(productRangeRaw) ? productRangeRaw : [];
+    const productRange = Array.isArray(productRangeRaw) ? productRangeRaw.filter(id => id) : [];
 
     const dealer = await Dealer.create({
       userId: user._id,

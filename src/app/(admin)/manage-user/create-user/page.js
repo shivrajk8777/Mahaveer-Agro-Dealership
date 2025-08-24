@@ -197,45 +197,79 @@ export default function CreateUserPage() {
     setStep(2);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log({ fullName, email, phone, role, password, permissions });
-    Swal.fire("Success", "User created successfully!", "success");
-    // reset
-    setFullName("");
-    setEmail("");
-    setPhone("");
-    setRole("");
-    setPassword("");
-    setConfirmPassword("");
-    setPermissions({
-      dashboard: false,
-      dealership: false,
-      dealershipDetails: false,
-      order: false,
-      dealershipOrderRequest: false,
-      viewOrderRequests: false,
-      acceptOrderRequests: false,
-      manufacturingOrders: false,
-      dispatchedOrders: false,
-      stock: false,
-      managePartsStock: false,
-      customer: false,
-      customerRegistration: false,
-      allCustomer: false,
-      product: false,
-      addProduct: false,
-      allProduct: false,
-      addProductSerialNumber: false,
-      allProductSerialNumber: false,
-      addSpare: false,
-      allSpare: false,
-      addSparePartsSerialNumber: false,
-      allSparePartsSerialNumber: false,
-      createProduct: false,
-      allCreatedProduct: false,
-    });
-    setStep(1);
+    
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
+      if (!token) {
+        Swal.fire("Error", "You must be logged in to create users", "error");
+        return;
+      }
+
+      const response = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: fullName,
+          email,
+          phone,
+          role,
+          password,
+          confirmPassword,
+          permissions,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        Swal.fire("Success", "User created successfully!", "success");
+        // reset
+        setFullName("");
+        setEmail("");
+        setPhone("");
+        setRole("");
+        setPassword("");
+        setConfirmPassword("");
+        setPermissions({
+          dashboard: false,
+          dealership: false,
+          dealershipDetails: false,
+          order: false,
+          dealershipOrderRequest: false,
+          viewOrderRequests: false,
+          acceptOrderRequests: false,
+          manufacturingOrders: false,
+          dispatchedOrders: false,
+          stock: false,
+          managePartsStock: false,
+          customer: false,
+          customerRegistration: false,
+          allCustomer: false,
+          product: false,
+          addProduct: false,
+          allProduct: false,
+          addProductSerialNumber: false,
+          allProductSerialNumber: false,
+          addSpare: false,
+          allSpare: false,
+          addSparePartsSerialNumber: false,
+          allSparePartsSerialNumber: false,
+          createProduct: false,
+          allCreatedProduct: false,
+        });
+        setStep(1);
+      } else {
+        Swal.fire("Error", data.message || "Failed to create user", "error");
+      }
+    } catch (error) {
+      console.error('Error creating user:', error);
+      Swal.fire("Error", "Network error. Please try again.", "error");
+    }
   };
 
   return (
@@ -292,9 +326,8 @@ export default function CreateUserPage() {
                 required
               >
                 <option value="">Select role</option>
-                <option value="admin">Admin</option>
+                <option value="subadmin">Sub Admin</option>
                 <option value="manager">Manager</option>
-                <option value="user">User</option>
               </select>
             </div>
             <div className="grid sm:grid-cols-2 gap-4">

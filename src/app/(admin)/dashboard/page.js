@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 const Dashboard = () => {
   const [dealerStatus, setDealerStatus] = useState(null);
+  const [role, setRole] = useState(null);
 
   useEffect(() => {
     const run = async () => {
@@ -19,14 +20,37 @@ const Dashboard = () => {
     run();
   }, []);
 
+  useEffect(() => {
+    const fetchRole = async () => {
+      try {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
+        if (!token) return;
+        const r = await fetch('/api/auth', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+        const json = await r.json();
+        if (json?.success) setRole((json.user?.role || '').toLowerCase());
+      } catch {}
+    };
+    fetchRole();
+  }, []);
+
   return (
     <div className="flex-1 flex flex-col p-4 sm:p-6 md:p-8 gap-8">
-      {dealerStatus && dealerStatus !== 'approved' && (
-        <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg">
-          Your dealership application is <strong>pending approval</strong>. You will be notified once approved.
-        </div>
-      )}
+      {/* Dealer/Distributor: show pending/info message only */}
+      {(role === 'dealer' || role === 'distributor') ? (
+        <>
+          {dealerStatus && dealerStatus !== 'approved' ? (
+            <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg">
+              Your application is <strong>pending approval</strong>. You will be notified once approved.
+            </div>
+          ) : (
+            <div className="bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded-lg">
+              Welcome! Your account is active. You will see more options here once additional permissions are granted.
+            </div>
+          )}
+        </>
+      ) : null}
       {/* Search & Date Row */}
+      {(role !== 'dealer' && role !== 'distributor') && (
       <div className="flex flex-wrap justify-between gap-4 items-center">
         {/* Search */}
         <div className="flex items-center flex-1 bg-gray-100 rounded-xl px-4 py-2 shadow">
@@ -52,8 +76,10 @@ const Dashboard = () => {
           Friday, <span className="font-semibold">25 July 2025</span>
         </div>
       </div>
+      )}
 
       {/* Energy Cards */}
+      {(role !== 'dealer' && role !== 'distributor') && (
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
         {/* Card Template */}
         {[
@@ -133,8 +159,10 @@ const Dashboard = () => {
           </div>
         ))}
       </div>
+      )}
 
       {/* Welcome Card */}
+      {(role !== 'dealer' && role !== 'distributor') && (
       <div className="bg-white rounded-xl p-6 shadow flex flex-col sm:flex-row sm:items-center gap-4">
         <div className="w-16 h-16 rounded-full overflow-hidden flex-shrink-0">
           <Image
@@ -150,6 +178,7 @@ const Dashboard = () => {
           <p className="text-sm">You re all set up.</p>
         </div>
       </div>
+      )}
 
 
 

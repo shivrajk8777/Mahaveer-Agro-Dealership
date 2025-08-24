@@ -1,114 +1,250 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useRef } from "react";
+import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
+import { FaUpload, FaTimes, FaImage } from "react-icons/fa";
 
 export default function AddProductPage() {
-  const [productName, setProductName] = useState("");
-  const [dealershipPrice, setDealershipPrice] = useState("");
-  const [discount, setDiscount] = useState("");
-  const [totalPrice, setTotalPrice] = useState(0);
+  const router = useRouter();
+  const fileInputRef = useRef(null);
+  
+  const [formData, setFormData] = useState({
+    name: "",
+    price: "",
+    stock: "",
+  });
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
 
-  // Calculate total price whenever dealershipPrice or discount changes
-  useEffect(() => {
-    if (dealershipPrice && discount >= 0) {
-      const discountAmount = (dealershipPrice * discount) / 100;
-      setTotalPrice(dealershipPrice - discountAmount);
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleImageSelect = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      // Validate file type
+      if (!file.type.startsWith('image/')) {
+        Swal.fire("Error", "Please select a valid image file!", "error");
+        return;
+      }
+      
+      // Validate file size (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        Swal.fire("Error", "Image size should be less than 5MB!", "error");
+        return;
+      }
+
+      setSelectedImage(file);
+      
+      // Create preview
+      const reader = new FileReader();
+      reader.onload = (e) => setImagePreview(e.target.result);
+      reader.readAsDataURL(file);
     }
-  }, [dealershipPrice, discount]);
+  };
 
-  const handleSubmit = (e) => {
+  const removeImage = () => {
+    setSelectedImage(null);
+    setImagePreview(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!productName || !dealershipPrice) {
-      Swal.fire("Error", "Please fill all required fields!", "error");
+    
+    // Validation
+    if (!formData.name || !formData.price || !formData.stock || !selectedImage) {
+      Swal.fire("Error", "Please fill all fields and select an image!", "error");
       return;
     }
 
-    console.log({
-      productName,
-      dealershipPrice,
-      discount,
-      totalPrice,
-    });
+    if (parseFloat(formData.price) <= 0) {
+      Swal.fire("Error", "Price must be greater than 0!", "error");
+      return;
+    }
 
-    Swal.fire("Success", "Product added successfully!", "success");
+    if (parseInt(formData.stock) < 0) {
+      Swal.fire("Error", "Stock cannot be negative!", "error");
+      return;
+    }
 
-    // Reset form
-    setProductName("");
-    setDealershipPrice("");
-    setDiscount("");
-    setTotalPrice(0);
+    setIsLoading(true);
+
+    try {
+      const token = localStorage.getItem("adminToken");
+      if (!token) {
+        Swal.fire("Error", "Please login first!", "error");
+        router.push("/login");
+        return;
+      }
+
+      // Create FormData for file upload
+      const submitData = new FormData();
+      submitData.append('name', formData.name.trim());
+      submitData.append('price', formData.price);
+      submitData.append('stock', formData.stock);
+      submitData.append('image', selectedImage);
+
+      const response = await fetch('/api/products', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+        body: submitData,
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        Swal.fire("Success", "Product added successfully!", "success");
+        
+        // Reset form
+        setFormData({ name: "", price: "", stock: "" });
+        removeImage();
+      } else {
+        Swal.fire("Error", result.message || "Failed to add product!", "error");
+      }
+    } catch (error) {
+      console.error('Error adding product:', error);
+      Swal.fire("Error", "Something went wrong. Please try again!", "error");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
     <div className="max-w-5xl mx-auto px-6 py-10 bg-white rounded-2xl shadow-md mt-6">
-      <h1 className="text-2xl font-bold text-orange-700 mb-4">Add New Product</h1>
-
-      {/* Info Box
-      <section className="bg-orange-50 border border-orange-200 rounded-xl p-4 mb-6">
-        <h2 className="text-lg font-semibold text-orange-600 mb-2">Product Information</h2>
-        <p className="text-sm text-gray-700">
-          Fill in the details below to add a new product with dealership price, discount, and total price calculation.
-        </p>
-      </section> */}
+      <h1 className="text-2xl font-bold text-orange-700 mb-6">Add New Product</h1>
 
       {/* Form */}
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Product Name */}
+        {/* Product Image Upload */}
         <div>
-          <label className="block text-sm text-gray-600 mb-1">Product Name *</label>
-          <input
-            type="text"
-            className="w-full border rounded px-3 py-2"
-            value={productName}
-            onChange={(e) => setProductName(e.target.value)}
-            placeholder="Enter product name"
-            required
-          />
+          <label className="block text-sm font-medium text-gray-600 mb-3">Product Image *</label>
+          <div className="space-y-4">
+            {/* Upload Area */}
+            <div 
+              className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-orange-400 transition-colors cursor-pointer"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleImageSelect}
+                className="hidden"
+              />
+              <FaUpload className="mx-auto h-12 w-12 text-gray-400 mb-3" />
+              <p className="text-sm text-gray-600">
+                Click to upload product image or drag and drop
+              </p>
+              <p className="text-xs text-gray-500 mt-1">
+                PNG, JPG, GIF up to 5MB
+              </p>
+            </div>
+
+            {/* Image Preview */}
+            {imagePreview && (
+              <div className="relative inline-block">
+                <img
+                  src={imagePreview}
+                  alt="Preview"
+                  className="w-32 h-32 object-cover rounded-lg border"
+                />
+                <button
+                  type="button"
+                  onClick={removeImage}
+                  className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
+                >
+                  <FaTimes size={12} />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Price and Discount */}
-        <div className="grid sm:grid-cols-3 gap-4">
+        {/* Product Details */}
+        <div className="grid gap-6">
+          {/* Product Name */}
           <div>
-            <label className="block text-sm text-gray-600 mb-1">Dealership Price (₹) *</label>
+            <label className="block text-sm font-medium text-gray-600 mb-1">Product Name *</label>
             <input
-              type="number"
-              className="w-full border rounded px-3 py-2"
-              value={dealershipPrice}
-              onChange={(e) => setDealershipPrice(parseFloat(e.target.value) || "")}
-              placeholder="Enter dealership price"
+              type="text"
+              name="name"
+              className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+              value={formData.name}
+              onChange={handleInputChange}
+              placeholder="Enter product name"
               required
+              disabled={isLoading}
             />
           </div>
 
-          <div>
-            <label className="block text-sm text-gray-600 mb-1">Discount (%)</label>
-            <input
-              type="number"
-              className="w-full border rounded px-3 py-2"
-              value={discount}
-              onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
-              placeholder="Enter discount percentage"
-            />
-          </div>
+          {/* Price and Stock */}
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-600 mb-1">Price (₹) *</label>
+              <input
+                type="number"
+                name="price"
+                className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                value={formData.price}
+                onChange={handleInputChange}
+                placeholder="Enter price"
+                min="0"
+                step="0.01"
+                required
+                disabled={isLoading}
+              />
+            </div>
 
-          <div>
-            <label className="block text-sm text-gray-600 mb-1">Total Price (₹)</label>
-            <input
-              type="number"
-              className="w-full border rounded px-3 py-2 bg-gray-100"
-              value={totalPrice}
-              readOnly
-            />
+            <div>
+              <label className="block text-sm font-medium text-gray-600 mb-1">Stock Quantity *</label>
+              <input
+                type="number"
+                name="stock"
+                className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                value={formData.stock}
+                onChange={handleInputChange}
+                placeholder="Enter stock quantity"
+                min="0"
+                required
+                disabled={isLoading}
+              />
+            </div>
           </div>
         </div>
 
-        {/* Submit */}
-        <div className="flex justify-end">
+        {/* Submit Button */}
+        <div className="flex justify-end pt-4">
           <button
             type="submit"
-            className="px-6 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+            disabled={isLoading}
+            className={`px-8 py-3 rounded-lg font-medium transition-colors ${
+              isLoading
+                ? 'bg-gray-400 cursor-not-allowed'
+                : 'bg-orange-600 hover:bg-orange-700'
+            } text-white flex items-center gap-2`}
           >
-            Add Product
+            {isLoading ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                Adding Product...
+              </>
+            ) : (
+              <>
+                <FaImage />
+                Add Product
+              </>
+            )}
           </button>
         </div>
       </form>

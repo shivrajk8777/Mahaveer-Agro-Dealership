@@ -14,6 +14,11 @@ export default function DealershipPage() {
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [previews, setPreviews] = useState({ aadhar: null, pan: null, gst: null });
 
+    // Fetch products from API
+    useEffect(() => {
+        fetchProducts();
+    }, []);
+
     // Revoke object URLs on unmount or when replaced to prevent memory leaks
     useEffect(() => {
         return () => {
@@ -21,16 +26,49 @@ export default function DealershipPage() {
         };
     }, []);
 
-    const productOptions = [
-        "Agricultural Equipment",
-        "Tractor Attachments",
-        "Sprayers",
-        "Rotavators",
-        "Harvesters",
-        "Seeders",
-        "Ploughs",
-        "Irrigation Systems",
-    ];
+    const [productOptions, setProductOptions] = useState([]);
+    const [isLoadingProducts, setIsLoadingProducts] = useState(true);
+
+    // Fetch products from API
+    const fetchProducts = async () => {
+        try {
+            setIsLoadingProducts(true);
+            const response = await fetch('/api/products');
+            const result = await response.json();
+            
+            if (result.success) {
+                setProductOptions(result.data);
+            } else {
+                console.error('Failed to fetch products:', result.message);
+                // Fallback to default options if API fails
+                setProductOptions([
+                    "Agricultural Equipment",
+                    "Tractor Attachments", 
+                    "Sprayers",
+                    "Rotavators",
+                    "Harvesters",
+                    "Seeders",
+                    "Ploughs",
+                    "Irrigation Systems",
+                ]);
+            }
+        } catch (error) {
+            console.error('Error fetching products:', error);
+            // Fallback to default options if API fails
+            setProductOptions([
+                "Agricultural Equipment",
+                "Tractor Attachments",
+                "Sprayers", 
+                "Rotavators",
+                "Harvesters",
+                "Seeders",
+                "Ploughs",
+                "Irrigation Systems",
+            ]);
+        } finally {
+            setIsLoadingProducts(false);
+        }
+    };
 
     const [formData, setFormData] = useState({
         name: "", phone: "", email: "", city: "", state: "",
@@ -242,8 +280,8 @@ export default function DealershipPage() {
             fd.append('role', role);
             fd.append('password', password);
             fd.append('confirmPassword', confirmPassword);
-            productOptions.forEach((opt) => {
-                if (productRange.includes(opt)) fd.append('productRange', opt);
+            productRange.forEach((productId) => {
+                fd.append('productRange', productId);
             });
             if (aadharCardFile) fd.append('aadharCardFile', aadharCardFile);
             if (panCardFile) fd.append('panCardFile', panCardFile);
@@ -270,7 +308,7 @@ export default function DealershipPage() {
                 confirmButtonColor: "#ea580c",
             });
 
-            router.replace('/admin');
+            router.replace('/dashboard');
         } catch (error) {
             Swal.fire({
                 icon: "error",
@@ -364,32 +402,57 @@ export default function DealershipPage() {
                                     <option value="">Select</option>
                                     <option value="Dealer">Dealer</option>
                                     <option value="Distributor">Distributor</option>
-                                    <option value="Retail Partner">Retail Partner</option>
                                 </select>
                             </div>
 
                             {/* Product Range with Checkboxes */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">Product Range</label>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                    {productOptions.map((product, idx) => (
-                                        <label key={idx} className="flex items-center space-x-2">
-                                            <input
-                                                type="checkbox"
-                                                value={product}
-                                                checked={formData.productRange.includes(product)}
-                                                onChange={() => {
-                                                    const isSelected = formData.productRange.includes(product);
-                                                    const updatedRange = isSelected
-                                                        ? formData.productRange.filter((item) => item !== product)
-                                                        : [...formData.productRange, product];
-                                                    setFormData({ ...formData, productRange: updatedRange });
-                                                }}
-                                            />
-                                            <span className="text-gray-700 text-sm">{product}</span>
-                                        </label>
-                                    ))}
-                                </div>
+                                {isLoadingProducts ? (
+                                    <div className="flex items-center justify-center py-4">
+                                        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-orange-500"></div>
+                                        <span className="ml-2 text-gray-600">Loading products...</span>
+                                    </div>
+                                ) : (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-64 overflow-y-auto">
+                                        {productOptions.map((product, idx) => (
+                                            <label key={product._id || idx} className="flex items-start space-x-3 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    value={product._id}
+                                                    checked={formData.productRange.includes(product._id)}
+                                                    onChange={() => {
+                                                        const isSelected = formData.productRange.includes(product._id);
+                                                        const updatedRange = isSelected
+                                                            ? formData.productRange.filter((item) => item !== product._id)
+                                                            : [...formData.productRange, product._id];
+                                                        setFormData({ ...formData, productRange: updatedRange });
+                                                    }}
+                                                    className="mt-1"
+                                                />
+                                                <div className="flex-1">
+                                                    <div className="flex items-center space-x-2">
+                                                        {product.image && (
+                                                            <img 
+                                                                src={product.image} 
+                                                                alt={product.name}
+                                                                className="w-8 h-8 object-cover rounded border"
+                                                            />
+                                                        )}
+                                                        <div>
+                                                            <span className="text-gray-700 text-sm font-medium">{product.name}</span>                              
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </label>
+                                        ))}
+                                    </div>
+                                )}
+                                {productOptions.length === 0 && !isLoadingProducts && (
+                                    <div className="text-center py-4 text-gray-500">
+                                        No products available at the moment.
+                                    </div>
+                                )}
                             </div>
                         </div>
                     )}
