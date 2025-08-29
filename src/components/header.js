@@ -56,12 +56,21 @@ export default function Header() {
           <path d="M4 6h16M4 12h16M4 18h16" />
         </svg>
       ),
-      dropdown: true,
-      children: [
-        { label: "Dealership", href: "/dealership" },
-        { label: "Dealership Details", href: "/dealership/dealership-details" },
-      ],
+       href: "/dealership"
     },
+    // {
+    //   label: "Dealership",
+    //   icon: (
+    //     <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+    //       <path d="M4 6h16M4 12h16M4 18h16" />
+    //     </svg>
+    //   ),
+    //   dropdown: true,
+    //   children: [
+    //     { label: "Dealership", href: "/dealership" },
+    //     { label: "Dealership Details", href: "/dealership/dealership-details" },
+    //   ],
+    // },
     {
       label: "Order",
       icon: (
@@ -145,6 +154,24 @@ export default function Header() {
         { label: "Create Users", href: "/manage-user/create-user" },
         { label: "User List", href: "/manage-user/user-list" },
       ],
+    },
+    {
+      label: "Product Range",
+      icon: (
+        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+          <path d="M20 12H4" />
+        </svg>
+      ),
+      dropdown: true,
+      children: [
+        { label: "My Product Range ", href: "/product-range" },
+        { label: "New Product Request ", href: "/product-range/new-product-request" },
+      ],
+    },
+    {
+      label: "Profile",
+      icon: <CiSearch className="w-5 h-5 " />,
+      href: "/profile",
     },
     {
       label: "Search Details",
