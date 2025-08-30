@@ -24,6 +24,13 @@ export default function AllCreatedProducts() {
   const fetchProducts = async () => {
     try {
       setLoading(true);
+      
+      const token = localStorage.getItem('adminToken');
+      if (!token) {
+        router.push('/login');
+        return;
+      }
+
       const params = new URLSearchParams({
         page: currentPage,
         limit: itemsPerPage,
@@ -34,24 +41,45 @@ export default function AllCreatedProducts() {
         params.append('productId', filterProduct);
       }
       
-      const response = await fetch(`/api/created-products?${params}`);
+      const response = await fetch(`/api/created-products?${params}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
       const result = await response.json();
       
       if (result.success) {
-        setProducts(result.data);
-        setTotalPages(result.pagination.pages);
-        setTotalProducts(result.pagination.total);
+        setProducts(result.data || []);
+        setTotalPages(result.pagination?.pages || 1);
+        setTotalProducts(result.pagination?.total || 0);
       } else {
         console.error('Failed to fetch products:', result.message);
+        if (result.message && result.message.includes('401')) {
+          router.push('/login');
+        }
       }
     } catch (error) {
       console.error('Error fetching products:', error);
-      Swal.fire({
-        icon: 'error',
-        title: 'Error',
-        text: 'Failed to load products. Please refresh the page.',
-        confirmButtonColor: '#ea580c'
-      });
+      
+      // Handle authentication errors
+      if (error.message && error.message.includes('401')) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Authentication Error',
+          text: 'Please login again.',
+          confirmButtonColor: '#ea580c'
+        }).then(() => {
+          router.push('/login');
+        });
+      } else {
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: 'Failed to load products. Please refresh the page.',
+          confirmButtonColor: '#ea580c'
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -59,11 +87,23 @@ export default function AllCreatedProducts() {
 
   const fetchAvailableProducts = async () => {
     try {
-      const response = await fetch('/api/products');
+      const token = localStorage.getItem('adminToken');
+      if (!token) {
+        return;
+      }
+
+      const response = await fetch('/api/products', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
       const result = await response.json();
       
       if (result.success) {
-        setAvailableProducts(result.data);
+        // Filter only active products for dropdown
+        const activeProducts = (result.products || []).filter(p => p.isActive);
+        setAvailableProducts(activeProducts);
       }
     } catch (error) {
       console.error('Error fetching available products:', error);
@@ -127,30 +167,43 @@ export default function AllCreatedProducts() {
   };
 
   const handleView = (product) => {
+    if (!product) return;
+    
+    const productName = product.product?.name || 'Unknown Product';
+    const productSerial = product.productSerial || 'N/A';
+    const createdBy = product.createdBy?.name || 'Unknown User';
+    const createdDate = product.createdAt ? new Date(product.createdAt).toLocaleDateString() : 'Unknown Date';
+    const spareParts = product.spareParts || [];
+    
     Swal.fire({
-      title: product.product.name,
+      title: productName,
       html: `
         <div class="text-left">
-          <p><strong>Product Serial:</strong> ${product.productSerial}</p>
-          <p><strong>Created By:</strong> ${product.createdBy.name}</p>
-          <p><strong>Created:</strong> ${new Date(product.createdAt).toLocaleDateString()}</p>
-          ${product.spareParts.length > 0 ? `
+          <p><strong>Product Serial:</strong> ${productSerial}</p>
+          <p><strong>Created By:</strong> ${createdBy}</p>
+          <p><strong>Created:</strong> ${createdDate}</p>
+          ${spareParts.length > 0 ? `
             <p><strong>Spare Parts:</strong></p>
             <ul class="list-disc list-inside">
-              ${product.spareParts.map(spare => 
-                `<li>${spare.spareName} - ${spare.spareSerial}</li>`
+              ${spareParts.map(spare => 
+                `<li>${spare.spareName || 'Unknown'} - ${spare.spareSerial || 'Unknown'}</li>`
               ).join('')}
             </ul>
           ` : '<p><strong>Spare Parts:</strong> None</p>'}
         </div>
       `,
-      confirmButtonColor: '#ea580c'
+      confirmButtonColor: '#ea580c',
+      width: '600px'
     });
   };
 
   const handleEdit = (product) => {
-    // Navigate to edit page with product data
-    router.push(`/product/edit-created-product/${product._id}`);
+    Swal.fire({
+      icon: 'info',
+      title: 'Edit Feature',
+      text: 'Edit functionality is coming soon.',
+      confirmButtonColor: '#ea580c'
+    });
   };
 
   return (
@@ -230,26 +283,29 @@ export default function AllCreatedProducts() {
                      </td>
                      <td className="px-6 py-3">
                        <div className="flex items-center space-x-2">
-                         {prod.product.image && (
+                         {prod.product?.image && (
                            <img 
                              src={prod.product.image} 
-                             alt={prod.product.name}
+                             alt={prod.product?.name || 'Product'}
                              className="w-8 h-8 object-cover rounded border"
+                             onError={(e) => {
+                               e.target.style.display = 'none';
+                             }}
                            />
                          )}
-                         <span className="font-semibold">{prod.product.name}</span>
+                         <span className="font-semibold">{prod.product?.name || 'Unknown Product'}</span>
                        </div>
                      </td>
                      <td className="px-6 py-3 font-mono text-sm">
-                       {prod.productSerial}
+                       {prod.productSerial || 'N/A'}
                      </td>
                      <td className="px-6 py-3">
-                       {prod.spareParts.length > 0 ? (
+                       {prod.spareParts && prod.spareParts.length > 0 ? (
                          <ul className="list-disc list-inside space-y-1 max-w-xs">
                            {prod.spareParts.map((spare, i) => (
                              <li key={i} className="text-sm">
-                               <span className="font-semibold">{spare.spareName}</span> -{" "}
-                               <span className="font-mono">{spare.spareSerial}</span>
+                               <span className="font-semibold">{spare.spareName || 'Unknown'}</span> -{" "}
+                               <span className="font-mono">{spare.spareSerial || 'Unknown'}</span>
                              </li>
                            ))}
                          </ul>
@@ -258,10 +314,10 @@ export default function AllCreatedProducts() {
                        )}
                      </td>
                      <td className="px-6 py-3 text-sm">
-                       {prod.createdBy.name}
+                       {prod.createdBy?.name || 'Unknown User'}
                      </td>
                      <td className="px-6 py-3 text-sm">
-                       {new Date(prod.createdAt).toLocaleDateString()}
+                       {prod.createdAt ? new Date(prod.createdAt).toLocaleDateString() : 'Unknown Date'}
                      </td>
                      <td className="px-6 py-3 text-center flex justify-center gap-4">
                        <button

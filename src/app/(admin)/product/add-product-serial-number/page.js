@@ -35,7 +35,9 @@ export default function AddProductSerialNumber() {
 
       const result = await response.json();
       if (result.success) {
-        setProducts(result.data);
+        // Filter only active products for serial number assignment
+        const activeProducts = (result.products || []).filter(p => p.isActive);
+        setProducts(activeProducts);
       } else {
         Swal.fire("Error", result.message || "Failed to fetch products!", "error");
       }
@@ -235,7 +237,7 @@ export default function AddProductSerialNumber() {
               <option value="">-- Select Product --</option>
               {products.map((product) => (
                 <option key={product._id} value={product._id}>
-                  {product.name} (₹{product.basePrice.toLocaleString()})
+                  {product.name} {product.basePrice ? `(₹${product.basePrice.toLocaleString()})` : ''}
                 </option>
               ))}
             </select>
@@ -310,7 +312,31 @@ export default function AddProductSerialNumber() {
                 {selectedProduct && (
                   <p>Product: {products.find(p => p._id === selectedProduct)?.name}</p>
                 )}
+                
+                {/* Show validation preview */}
+                <div className="mt-3">
+                  <p className="font-medium">Serial Numbers Preview:</p>
+                  <div className="max-h-24 overflow-y-auto bg-white p-2 rounded border mt-1">
+                    {serialNumbers
+                      .filter(sn => sn.trim())
+                      .map((sn, index) => (
+                        <span key={index} className="inline-block bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded mr-1 mb-1">
+                          {sn.trim().toUpperCase()}
+                        </span>
+                      ))
+                    }
+                  </div>
+                </div>
               </div>
+            </div>
+          )}
+
+          {/* No Products Warning */}
+          {products.length === 0 && !isLoadingProducts && (
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+              <p className="text-yellow-800 text-sm">
+                <strong>No active products available.</strong> Please ensure products are added and activated in the Product Management section before creating serial numbers.
+              </p>
             </div>
           )}
 
@@ -329,9 +355,9 @@ export default function AddProductSerialNumber() {
             </button>
             <button
               type="submit"
-              disabled={loading || !selectedProduct || !serialNumbers.some(sn => sn.trim())}
+              disabled={loading || !selectedProduct || !serialNumbers.some(sn => sn.trim()) || products.length === 0}
               className={`flex-1 px-6 py-3 rounded-lg font-medium transition flex items-center justify-center gap-2 ${
-                loading || !selectedProduct || !serialNumbers.some(sn => sn.trim())
+                loading || !selectedProduct || !serialNumbers.some(sn => sn.trim()) || products.length === 0
                   ? 'bg-gray-400 cursor-not-allowed text-white'
                   : 'bg-orange-600 hover:bg-orange-700 text-white'
               }`}
