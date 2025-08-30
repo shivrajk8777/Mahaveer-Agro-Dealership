@@ -235,7 +235,7 @@ export default function AddProductSerialNumber() {
               <option value="">-- Select Product --</option>
               {products.map((product) => (
                 <option key={product._id} value={product._id}>
-                  {product.name} (₹{product.price.toLocaleString()})
+                  {product.name} (₹{product.basePrice.toLocaleString()})
                 </option>
               ))}
             </select>

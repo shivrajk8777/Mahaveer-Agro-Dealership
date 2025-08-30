@@ -451,122 +451,182 @@ export default function DealershipDetailsView() {
 
         {/* Product Pricing Management Section */}
         {dealership.status === 'approved' && (
-          <section className="bg-white border border-orange-100 p-8 rounded-3xl shadow-lg transition hover:shadow-xl">
-            <div className="flex items-center gap-4 mb-8">
-              <div className="bg-orange-100 text-orange-700 p-3 rounded-full">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+          <section className="bg-white border border-orange-100 p-4 rounded-2xl shadow-lg">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="bg-orange-100 text-orange-700 p-2 rounded-full">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
                 </svg>
               </div>
-                             <h2 className="text-1xl font-bold text-orange-700 tracking-wide">Product Pricing Management</h2>
-               <p className="text-sm text-gray-600 mt-2">Set custom dealer and distributor prices for this dealership. Base prices are managed in Product Management.</p>
+              <div>
+                <h2 className="text-lg font-bold text-orange-700">Product Pricing Management</h2>
+                <p className="text-xs text-gray-600">Set custom {dealership.roleApplied} pricing. Max: base price.</p>
+              </div>
             </div>
 
             {loadingPricing ? (
-              <div className="text-center py-8">
-                <FaSpinner className="text-2xl text-orange-600 animate-spin mx-auto mb-4" />
-                <p className="text-gray-600">Loading pricing data...</p>
+              <div className="text-center py-4">
+                <FaSpinner className="text-xl text-orange-600 animate-spin mx-auto mb-2" />
+                <p className="text-sm text-gray-600">Loading pricing...</p>
               </div>
             ) : (
-              <div className="space-y-6">
+              <div className="space-y-3">
                 {dealership.productRange && dealership.productRange.length > 0 ? (
-                  <div className="grid gap-6">
+                  <div className="grid gap-3">
                     {dealership.productRange.map((product, index) => {
                       const existingPricing = pricingData.find(p => p.product._id === product._id);
+                      const basePrice = product.basePrice || 0;
+                      const baseDiscount = product.baseDiscount || 0;
+                      
+                      // Calculate default prices with base discount applied
+                      const defaultDealerPrice = existingPricing?.dealerPrice || (basePrice * (1 - baseDiscount / 100) * 0.95);
+                      const defaultDistributorPrice = existingPricing?.distributorPrice || (basePrice * (1 - baseDiscount / 100) * 0.90);
                       
                       return (
-                        <div key={product._id || index} className="border border-orange-200 rounded-xl p-6 bg-orange-50">
-                          <div className="flex items-center gap-4 mb-4">
+                        <div key={product._id || index} className="border border-orange-200 rounded-lg p-3 bg-orange-50">
+                          {/* Product Header - Compact */}
+                          <div className="flex items-center gap-3 mb-3">
                             {product.image && (
                               <img 
                                 src={product.image} 
                                 alt={product.name}
-                                className="w-16 h-16 object-cover rounded-lg border"
+                                className="w-12 h-12 object-cover rounded-md border"
                               />
                             )}
-                                                         <div>
-                               <h3 className="text-lg font-semibold text-gray-800">{product.name}</h3>
-                               <p className="text-sm text-gray-600">
-                                 <span className="font-medium text-gray-700">Base Price:</span> ₹{product.price?.toLocaleString()}
-                                 <span className="text-xs text-gray-500 ml-2">(Set in Product Management)</span>
-                               </p>
-                             </div>
+                            <div className="flex-1 min-w-0">
+                              <h3 className="text-sm font-semibold text-gray-800 truncate">{product.name}</h3>
+                              <div className="text-xs text-gray-600 flex gap-4">
+                                <span>Base: ₹{basePrice.toLocaleString()}</span>
+                                <span>Discount: {baseDiscount}%</span>
+                              </div>
+                            </div>
+                            <div className="text-xs text-gray-500 text-right">
+                              <div>Applied for:</div>
+                              <div className={`font-semibold capitalize ${
+                                dealership.roleApplied === 'dealer' ? 'text-orange-600' : 'text-blue-600'
+                              }`}>
+                                {dealership.roleApplied}
+                              </div>
+                            </div>
                           </div>
                           
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          {/* Compact Pricing Form */}
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                            {/* Price Input */}
                             <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-2">Dealer Price (₹)</label>
+                              <label className="block text-xs font-medium text-gray-700 mb-1">
+                                {dealership.roleApplied === 'dealer' ? 'Dealer' : 'Distributor'} Price (₹)
+                              </label>
                               <input
                                 type="number"
                                 min="0"
-                                max={product.price}
+                                max={basePrice}
                                 step="0.01"
-                                defaultValue={existingPricing?.dealerPrice || product.price * 0.9}
-                                className="w-full border border-gray-300 px-3 py-2 rounded-md focus:ring-2 focus:ring-orange-500 focus:outline-none"
-                                placeholder="Enter dealer price"
-                                id={`dealer-price-${product._id}`}
-                              />
-                              <p className="text-xs text-gray-500 mt-1">Max: ₹{product.price?.toLocaleString()} (Base Price)</p>
-                            </div>
-                            
-                            <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-2">Distributor Price (₹)</label>
-                              <input
-                                type="number"
-                                min="0"
-                                max={product.price}
-                                step="0.01"
-                                defaultValue={existingPricing?.distributorPrice || product.price * 0.85}
-                                className="w-full border border-gray-300 px-3 py-2 rounded-md focus:ring-2 focus:ring-orange-500 focus:outline-none"
-                                placeholder="Enter distributor price"
-                                id={`distributor-price-${product._id}`}
-                              />
-                              <p className="text-xs text-gray-500 mt-1">Max: ₹{product.price?.toLocaleString()} (Base Price)</p>
-                            </div>
-                            
-                            <div className="flex items-end">
-                              <button
-                                onClick={() => {
-                                  const dealerPrice = document.getElementById(`dealer-price-${product._id}`).value;
-                                  const distributorPrice = document.getElementById(`distributor-price-${product._id}`).value;
-                                  
-                                  if (!dealerPrice || !distributorPrice) {
-                                    Swal.fire({
-                                      icon: 'error',
-                                      title: 'Missing Prices',
-                                      text: 'Please enter both dealer and distributor prices',
-                                      confirmButtonColor: '#ef4444',
-                                    });
-                                    return;
+                                defaultValue={dealership.roleApplied === 'dealer' 
+                                  ? (existingPricing?.dealerPrice || defaultDealerPrice).toFixed(2)
+                                  : (existingPricing?.distributorPrice || defaultDistributorPrice).toFixed(2)
+                                }
+                                className={`w-full border border-gray-300 px-2 py-1 text-sm rounded focus:ring-1 focus:outline-none ${
+                                  dealership.roleApplied === 'dealer' 
+                                    ? 'focus:ring-orange-500' 
+                                    : 'focus:ring-blue-500'
+                                }`}
+                                placeholder={`${dealership.roleApplied} price`}
+                                id={`price-${product._id}`}
+                                onChange={(e) => {
+                                  const price = parseFloat(e.target.value) || 0;
+                                  const discount = ((basePrice - price) / basePrice * 100);
+                                  const discountInput = document.getElementById(`discount-${product._id}`);
+                                  if (discountInput) {
+                                    discountInput.value = Math.max(0, discount).toFixed(1);
                                   }
-                                  
-                                  if (parseFloat(dealerPrice) > product.price || parseFloat(distributorPrice) > product.price) {
-                                    Swal.fire({
-                                      icon: 'error',
-                                      title: 'Invalid Prices',
-                                      text: 'Prices cannot exceed the base product price',
-                                      confirmButtonColor: '#ef4444',
-                                    });
-                                    return;
-                                  }
-                                  
-                                  handlePricingUpdate(product._id, dealerPrice, distributorPrice);
                                 }}
-                                disabled={savingPricing}
-                                className="w-full bg-orange-600 text-white px-4 py-2 rounded-md hover:bg-orange-700 disabled:opacity-50 transition font-medium flex items-center justify-center gap-2"
-                              >
-                                {savingPricing ? <FaSpinner className="animate-spin" /> : null}
-                                {existingPricing ? 'Update Pricing' : 'Set Pricing'}
-                              </button>
+                              />
                             </div>
+                            
+                            {/* Discount Input */}
+                            <div>
+                              <label className="block text-xs font-medium text-gray-700 mb-1">
+                                Discount (%)
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="0.1"
+                                defaultValue={dealership.roleApplied === 'dealer' 
+                                  ? ((basePrice - (existingPricing?.dealerPrice || defaultDealerPrice)) / basePrice * 100).toFixed(1)
+                                  : ((basePrice - (existingPricing?.distributorPrice || defaultDistributorPrice)) / basePrice * 100).toFixed(1)
+                                }
+                                className={`w-full border border-gray-300 px-2 py-1 text-sm rounded focus:ring-1 focus:outline-none ${
+                                  dealership.roleApplied === 'dealer' 
+                                    ? 'focus:ring-orange-500' 
+                                    : 'focus:ring-blue-500'
+                                }`}
+                                placeholder="Discount %"
+                                id={`discount-${product._id}`}
+                                onChange={(e) => {
+                                  const discount = parseFloat(e.target.value) || 0;
+                                  const price = basePrice * (1 - discount / 100);
+                                  const priceInput = document.getElementById(`price-${product._id}`);
+                                  if (priceInput) {
+                                    priceInput.value = Math.max(0, price).toFixed(2);
+                                  }
+                                }}
+                              />
+                            </div>
+                            
+                            {/* Update Button */}
+                            <button
+                              onClick={() => {
+                                const price = document.getElementById(`price-${product._id}`).value;
+                                
+                                if (!price) {
+                                  Swal.fire({
+                                    icon: 'error',
+                                    title: 'Missing Price',
+                                    text: `Please enter ${dealership.roleApplied} price`,
+                                    confirmButtonColor: '#ef4444',
+                                  });
+                                  return;
+                                }
+                                
+                                if (parseFloat(price) > basePrice) {
+                                  Swal.fire({
+                                    icon: 'error',
+                                    title: 'Invalid Price',
+                                    text: 'Price cannot exceed base price',
+                                    confirmButtonColor: '#ef4444',
+                                  });
+                                  return;
+                                }
+                                
+                                // Pass the price for the correct role, and base price for the other role
+                                const dealerPrice = dealership.roleApplied === 'dealer' ? price : basePrice;
+                                const distributorPrice = dealership.roleApplied === 'distributor' ? price : basePrice;
+                                
+                                handlePricingUpdate(product._id, dealerPrice, distributorPrice);
+                              }}
+                              disabled={savingPricing}
+                              className={`w-full px-3 py-1 text-sm rounded transition font-medium flex items-center justify-center gap-1 ${
+                                dealership.roleApplied === 'dealer' 
+                                  ? 'bg-orange-600 hover:bg-orange-700' 
+                                  : 'bg-blue-600 hover:bg-blue-700'
+                              } text-white disabled:opacity-50`}
+                            >
+                              {savingPricing ? <FaSpinner className="animate-spin text-xs" /> : null}
+                              {existingPricing ? 'Update' : 'Set Price'}
+                            </button>
                           </div>
                           
+                          {/* Current Pricing Display - Compact */}
                           {existingPricing && (
-                            <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-md">
-                              <p className="text-sm text-green-700">
-                                <strong>Current Pricing:</strong> Dealer: ₹{existingPricing.dealerPrice?.toLocaleString()} | 
-                                Distributor: ₹{existingPricing.distributorPrice?.toLocaleString()}
-                              </p>
+                            <div className="mt-2 p-2 bg-green-50 border border-green-200 rounded text-xs">
+                              <span className="text-green-700 font-medium">Current: </span>
+                              <span>₹{(dealership.roleApplied === 'dealer' ? existingPricing.dealerPrice : existingPricing.distributorPrice)?.toLocaleString()}</span>
+                              <span className="text-green-600 ml-2">
+                                ({((basePrice - (dealership.roleApplied === 'dealer' ? existingPricing.dealerPrice : existingPricing.distributorPrice)) / basePrice * 100).toFixed(1)}% off)
+                              </span>
                             </div>
                           )}
                         </div>
@@ -574,7 +634,7 @@ export default function DealershipDetailsView() {
                     })}
                   </div>
                 ) : (
-                  <div className="text-center py-8 text-gray-500">
+                  <div className="text-center py-4 text-gray-500 text-sm">
                     No products selected for this dealership
                   </div>
                 )}

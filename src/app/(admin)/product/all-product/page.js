@@ -18,8 +18,8 @@ export default function AllProductsPage() {
   const [editingProduct, setEditingProduct] = useState(null);
   const [editFormData, setEditFormData] = useState({
     name: "",
-    price: "",
-    stock: "",
+    basePrice: "",
+    baseDiscount: "",
   });
   const [newImage, setNewImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
@@ -46,7 +46,7 @@ export default function AllProductsPage() {
 
       const result = await response.json();
       if (result.success) {
-        setProducts(result.data);
+        setProducts(result.products || []);
       } else {
         Swal.fire("Error", result.message || "Failed to fetch products!", "error");
       }
@@ -58,16 +58,16 @@ export default function AllProductsPage() {
     }
   };
 
-  const filteredProducts = products.filter((p) =>
-    p.name.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredProducts = (products || []).filter((p) =>
+    p?.name?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const handleEdit = (product) => {
     setEditingProduct(product);
     setEditFormData({
-      name: product.name,
-      price: product.price.toString(),
-      stock: product.stock.toString(),
+      name: product.name || "",
+      basePrice: (product.basePrice || 0).toString(),
+      baseDiscount: (product.baseDiscount || 0).toString(),
     });
     setImagePreview(product.image);
     setNewImage(null);
@@ -75,7 +75,7 @@ export default function AllProductsPage() {
 
   const handleCancelEdit = () => {
     setEditingProduct(null);
-    setEditFormData({ name: "", price: "", stock: "" });
+    setEditFormData({ name: "", basePrice: "", baseDiscount: "" });
     setNewImage(null);
     setImagePreview(null);
     if (fileInputRef.current) {
@@ -106,18 +106,18 @@ export default function AllProductsPage() {
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     
-    if (!editFormData.name || !editFormData.price || !editFormData.stock) {
+    if (!editFormData.name || !editFormData.basePrice || !editFormData.baseDiscount) {
       Swal.fire("Error", "Please fill all fields!", "error");
       return;
     }
 
-    if (parseFloat(editFormData.price) <= 0) {
-      Swal.fire("Error", "Price must be greater than 0!", "error");
+    if (parseFloat(editFormData.basePrice) <= 0) {
+      Swal.fire("Error", "Base price must be greater than 0!", "error");
       return;
     }
 
-    if (parseInt(editFormData.stock) < 0) {
-      Swal.fire("Error", "Stock cannot be negative!", "error");
+    if (parseFloat(editFormData.baseDiscount) < 0 || parseFloat(editFormData.baseDiscount) > 100) {
+      Swal.fire("Error", "Base discount must be between 0 and 100!", "error");
       return;
     }
 
@@ -127,8 +127,8 @@ export default function AllProductsPage() {
       const token = localStorage.getItem("adminToken");
       const formData = new FormData();
       formData.append('name', editFormData.name.trim());
-      formData.append('price', editFormData.price);
-      formData.append('stock', editFormData.stock);
+      formData.append('basePrice', editFormData.basePrice);
+      formData.append('baseDiscount', editFormData.baseDiscount);
       
       if (newImage) {
         formData.append('image', newImage);
@@ -197,9 +197,9 @@ export default function AllProductsPage() {
 
   const exportToExcel = () => {
     const exportData = filteredProducts.map(p => ({
-      Name: p.name,
-      Price: p.price,
-      Stock: p.stock,
+      Name: p.name || 'N/A',
+      'Base Price': p.basePrice || 0,
+      'Base Discount': p.baseDiscount || 0,
       'Created By': p.createdBy?.name || 'N/A',
       'Created At': new Date(p.createdAt).toLocaleDateString(),
     }));
@@ -215,11 +215,11 @@ export default function AllProductsPage() {
       doc.text("All Products", 14, 10);
       
       autoTable(doc, {
-        head: [["Name", "Price", "Stock", "Created By", "Created At"]],
+        head: [["Name", "Base Price", "Base Discount", "Created By", "Created At"]],
         body: filteredProducts.map((p) => [
-          p.name,
-          `₹${p.price.toLocaleString()}`,
-          p.stock.toString(),
+          p.name || 'N/A',
+          `₹${(p.basePrice || 0).toLocaleString()}`,
+          `${p.baseDiscount || 0}%`,
           p.createdBy?.name || 'N/A',
           new Date(p.createdAt).toLocaleDateString(),
         ]),
@@ -366,12 +366,12 @@ export default function AllProductsPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1">Price (₹) *</label>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Base Price (₹) *</label>
                     <input
                       type="number"
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                      value={editFormData.price}
-                      onChange={(e) => setEditFormData({ ...editFormData, price: e.target.value })}
+                      value={editFormData.basePrice}
+                      onChange={(e) => setEditFormData({ ...editFormData, basePrice: e.target.value })}
                       min="0"
                       step="0.01"
                       required
@@ -380,13 +380,15 @@ export default function AllProductsPage() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1">Stock *</label>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Base Discount (%) *</label>
                     <input
                       type="number"
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                      value={editFormData.stock}
-                      onChange={(e) => setEditFormData({ ...editFormData, stock: e.target.value })}
+                      value={editFormData.baseDiscount}
+                      onChange={(e) => setEditFormData({ ...editFormData, baseDiscount: e.target.value })}
                       min="0"
+                      max="100"
+                      step="0.01"
                       required
                       disabled={isSubmitting}
                     />
@@ -433,7 +435,7 @@ export default function AllProductsPage() {
         <table className="min-w-full text-left text-sm text-gray-700">
           <thead className="bg-gradient-to-r from-orange-400 to-orange-500 text-white uppercase text-xs">
             <tr>
-              {["Image", "Name", "Price", "Stock", "Created By", "Actions"].map((head) => (
+              {["Image", "Name", "Base Price", "Base Discount", "Created By", "Actions"].map((head) => (
                 <th key={head} className="px-6 py-4">{head}</th>
               ))}
             </tr>
@@ -455,16 +457,16 @@ export default function AllProductsPage() {
                     />
                   </td>
                   <td className="px-6 py-4 font-medium">{product.name}</td>
-                  <td className="px-6 py-4 text-green-700 font-bold">₹{product.price.toLocaleString()}</td>
+                  <td className="px-6 py-4 text-green-700 font-bold">₹{(product.basePrice || 0).toLocaleString()}</td>
                   <td className="px-6 py-4">
                     <span className={`px-2 py-1 rounded-full text-xs ${
-                      product.stock > 10 
+                      (product.baseDiscount || 0) >= 20
                         ? 'bg-green-100 text-green-800' 
-                        : product.stock > 0 
+                        : (product.baseDiscount || 0) >= 10
                         ? 'bg-yellow-100 text-yellow-800'
                         : 'bg-red-100 text-red-800'
                     }`}>
-                      {product.stock} units
+                      {product.baseDiscount || 0}%
                     </span>
                   </td>
                   <td className="px-6 py-4">

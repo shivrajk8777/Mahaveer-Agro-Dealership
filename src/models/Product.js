@@ -10,15 +10,16 @@ const ProductSchema = new mongoose.Schema({
     type: String,
     required: [true, 'Product image is required'],
   },
-  price: {
+  basePrice: {
     type: Number,
-    required: [true, 'Product price is required'],
-    min: [0, 'Price cannot be negative'],
+    required: [true, 'Base price is required'],
+    min: [0, 'Base price cannot be negative'],
   },
-  stock: {
+  baseDiscount: {
     type: Number,
-    required: [true, 'Stock quantity is required'],
-    min: [0, 'Stock cannot be negative'],
+    required: [true, 'Base discount is required'],
+    min: [0, 'Base discount cannot be negative'],
+    max: [100, 'Base discount cannot exceed 100%'],
     default: 0,
   },
   createdBy: {
@@ -39,4 +40,9 @@ ProductSchema.index({ name: 'text' });
 ProductSchema.index({ createdBy: 1 });
 ProductSchema.index({ isActive: 1 });
 
-export default mongoose.models.Product || mongoose.model('Product', ProductSchema);
+// Clear any existing model to prevent caching issues
+if (mongoose.models.Product) {
+  delete mongoose.models.Product;
+}
+
+export default mongoose.model('Product', ProductSchema);

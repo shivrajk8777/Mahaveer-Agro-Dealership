@@ -26,7 +26,7 @@ export async function GET(request) {
     
     const pricing = await DealerPricing.find(query)
       .populate('dealer', 'name email company roleApplied')
-      .populate('product', 'name image price')
+      .populate('product', 'name image basePrice baseDiscount')
       .populate('createdBy', 'name email')
       .sort({ createdAt: -1 });
     
@@ -103,7 +103,7 @@ export async function POST(request) {
       );
     }
     
-    if (dealerPrice > product.price || distributorPrice > product.price) {
+    if (dealerPrice > product.basePrice || distributorPrice > product.basePrice) {
       return NextResponse.json(
         { success: false, message: 'Dealer and distributor prices cannot exceed base product price' },
         { status: 400 }
@@ -120,14 +120,14 @@ export async function POST(request) {
          if (existingPricing) {
        // Update existing pricing
        // Base price is automatically updated from the product's current price
-       existingPricing.basePrice = product.price;
+       existingPricing.basePrice = product.basePrice;
        existingPricing.dealerPrice = dealerPrice;
        existingPricing.distributorPrice = distributorPrice;
       await existingPricing.save();
       
       await existingPricing.populate([
         { path: 'dealer', select: 'name email company roleApplied' },
-        { path: 'product', select: 'name image price' },
+        { path: 'product', select: 'name image basePrice baseDiscount' },
         { path: 'createdBy', select: 'name email' }
       ]);
       
@@ -142,7 +142,7 @@ export async function POST(request) {
        const newPricing = new DealerPricing({
          dealer: dealerId,
          product: productId,
-         basePrice: product.price,
+         basePrice: product.basePrice,
          dealerPrice: dealerPrice,
          distributorPrice: distributorPrice,
          createdBy: decoded.id
@@ -152,7 +152,7 @@ export async function POST(request) {
       
       await newPricing.populate([
         { path: 'dealer', select: 'name email company roleApplied' },
-        { path: 'product', select: 'name image price' },
+        { path: 'product', select: 'name image basePrice baseDiscount' },
         { path: 'createdBy', select: 'name email' }
       ]);
       

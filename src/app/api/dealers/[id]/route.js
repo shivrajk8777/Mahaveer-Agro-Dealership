@@ -32,7 +32,7 @@ export async function GET(request, { params }) {
     const { id } = await params;
     const dealer = await Dealer.findById(id)
       .populate('userId', 'name email role')
-      .populate('productRange', 'name image price')
+      .populate('productRange', 'name image basePrice baseDiscount')
       .lean();
 
     if (!dealer) {

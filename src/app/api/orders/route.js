@@ -153,17 +153,17 @@ export async function POST(request) {
       console.log('Product details:', {
         id: product._id,
         name: product.name,
-        price: product.price
+        basePrice: product.basePrice
       });
 
-      const itemTotal = (product.price || 0) * item.quantity;
+      const itemTotal = (product.basePrice || 0) * item.quantity;
       totalAmount += itemTotal;
 
       processedItems.push({
         productId: product._id,
         productName: product.name || 'Unknown Product',
         quantity: item.quantity,
-        unitPrice: product.price || 0,
+        unitPrice: product.basePrice || 0,
         totalPrice: itemTotal
       });
     }

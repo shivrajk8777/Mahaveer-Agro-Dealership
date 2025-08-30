@@ -44,9 +44,9 @@ export async function GET(request, { params }) {
         data: {
           dealer: dealer,
           product: product,
-          basePrice: product.price,
-          dealerPrice: product.price * 0.9, // 10% discount for dealers
-          distributorPrice: product.price * 0.85, // 15% discount for distributors
+          basePrice: product.basePrice,
+          dealerPrice: product.basePrice * 0.9, // 10% discount for dealers
+          distributorPrice: product.basePrice * 0.85, // 15% discount for distributors
           isDefault: true
         }
       });

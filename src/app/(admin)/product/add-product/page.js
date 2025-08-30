@@ -10,8 +10,8 @@ export default function AddProductPage() {
   
   const [formData, setFormData] = useState({
     name: "",
-    price: "",
-    stock: "",
+    basePrice: "",
+    baseDiscount: "",
   });
   const [selectedImage, setSelectedImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
@@ -61,18 +61,18 @@ export default function AddProductPage() {
     e.preventDefault();
     
     // Validation
-    if (!formData.name || !formData.price || !formData.stock || !selectedImage) {
+    if (!formData.name || !formData.basePrice || !formData.baseDiscount || !selectedImage) {
       Swal.fire("Error", "Please fill all fields and select an image!", "error");
       return;
     }
 
-    if (parseFloat(formData.price) <= 0) {
-      Swal.fire("Error", "Price must be greater than 0!", "error");
+    if (parseFloat(formData.basePrice) <= 0) {
+      Swal.fire("Error", "Base price must be greater than 0!", "error");
       return;
     }
 
-    if (parseInt(formData.stock) < 0) {
-      Swal.fire("Error", "Stock cannot be negative!", "error");
+    if (parseFloat(formData.baseDiscount) < 0 || parseFloat(formData.baseDiscount) > 100) {
+      Swal.fire("Error", "Base discount must be between 0 and 100!", "error");
       return;
     }
 
@@ -89,8 +89,8 @@ export default function AddProductPage() {
       // Create FormData for file upload
       const submitData = new FormData();
       submitData.append('name', formData.name.trim());
-      submitData.append('price', formData.price);
-      submitData.append('stock', formData.stock);
+      submitData.append('basePrice', formData.basePrice);
+      submitData.append('baseDiscount', formData.baseDiscount);
       submitData.append('image', selectedImage);
 
       const response = await fetch('/api/products', {
@@ -107,7 +107,7 @@ export default function AddProductPage() {
         Swal.fire("Success", "Product added successfully!", "success");
         
         // Reset form
-        setFormData({ name: "", price: "", stock: "" });
+        setFormData({ name: "", basePrice: "", baseDiscount: "" });
         removeImage();
       } else {
         Swal.fire("Error", result.message || "Failed to add product!", "error");
@@ -188,17 +188,17 @@ export default function AddProductPage() {
             />
           </div>
 
-          {/* Price and Stock */}
+          {/* Base Price and Base Discount */}
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">Price (₹) *</label>
+              <label className="block text-sm font-medium text-gray-600 mb-1">Base Price (₹) *</label>
               <input
                 type="number"
-                name="price"
+                name="basePrice"
                 className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                value={formData.price}
+                value={formData.basePrice}
                 onChange={handleInputChange}
-                placeholder="Enter price"
+                placeholder="Enter base price"
                 min="0"
                 step="0.01"
                 required
@@ -207,15 +207,17 @@ export default function AddProductPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">Stock Quantity *</label>
+              <label className="block text-sm font-medium text-gray-600 mb-1">Base Discount (%) *</label>
               <input
                 type="number"
-                name="stock"
+                name="baseDiscount"
                 className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                value={formData.stock}
+                value={formData.baseDiscount}
                 onChange={handleInputChange}
-                placeholder="Enter stock quantity"
+                placeholder="Enter base discount percentage"
                 min="0"
+                max="100"
+                step="0.01"
                 required
                 disabled={isLoading}
               />

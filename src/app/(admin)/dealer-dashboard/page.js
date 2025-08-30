@@ -61,11 +61,11 @@ export default function DealerDashboard() {
 
   const getProductPrice = (product) => {
     if (userRole === 'dealer') {
-      return product.dealerPrice || product.price * 0.9;
+      return product.dealerPrice || product.basePrice * 0.9;
     } else if (userRole === 'distributor') {
-      return product.distributorPrice || product.price * 0.85;
+      return product.distributorPrice || product.basePrice * 0.85;
     }
-    return product.price; // Default price for other roles
+    return product.basePrice; // Default price for other roles
   };
 
   const getPriceLabel = () => {
@@ -118,7 +118,7 @@ export default function DealerDashboard() {
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-gray-600">Base Price:</span>
                     <span className="text-sm text-gray-900 font-medium">
-                      ₹{product.price?.toLocaleString()}
+                      ₹{product.basePrice?.toLocaleString()}
                     </span>
                   </div>
                   
@@ -133,7 +133,7 @@ export default function DealerDashboard() {
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-gray-600">Distributor Price:</span>
                       <span className="text-sm text-gray-900 font-medium">
-                        ₹{(product.distributorPrice || product.price * 0.85)?.toLocaleString()}
+                        ₹{(product.distributorPrice || product.basePrice * 0.85)?.toLocaleString()}
                       </span>
                     </div>
                   )}
@@ -142,7 +142,7 @@ export default function DealerDashboard() {
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-gray-600">Dealer Price:</span>
                       <span className="text-sm text-gray-900 font-medium">
-                        ₹{(product.dealerPrice || product.price * 0.9)?.toLocaleString()}
+                        ₹{(product.dealerPrice || product.basePrice * 0.9)?.toLocaleString()}
                       </span>
                     </div>
                   )}
@@ -156,9 +156,9 @@ export default function DealerDashboard() {
                         html: `
                           <div class="text-left">
                             <p><strong>Name:</strong> ${product.name}</p>
-                            <p><strong>Base Price:</strong> ₹${product.price?.toLocaleString()}</p>
+                            <p><strong>Base Price:</strong> ₹${product.basePrice?.toLocaleString()}</p>
                             <p><strong>${getPriceLabel()}:</strong> ₹${getProductPrice(product)?.toLocaleString()}</p>
-                            <p><strong>Stock:</strong> ${product.stock} units</p>
+                            <p><strong>Base Discount:</strong> ${product.baseDiscount}%</p>
                           </div>
                         `,
                         confirmButtonColor: '#ea580c',

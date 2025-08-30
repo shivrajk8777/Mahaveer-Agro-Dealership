@@ -49,7 +49,7 @@ export async function GET(request) {
         id: product._id,
         name: product.name,
         description: product.description,
-        price: product.price,
+        basePrice: product.basePrice,
         image: product.image,
         category: product.category
       }))

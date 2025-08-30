@@ -1,14 +1,20 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
-import Product from '@/models/Product';
 import { verifyJwt } from '@/lib/jwt';
 import cloudinary from '@/lib/cloudinary';
+
+// Dynamic import to ensure we get the latest Product model
+const getProductModel = async () => {
+  const { default: Product } = await import('@/models/Product');
+  return Product;
+};
 
 // GET - Fetch single product
 export async function GET(request, { params }) {
   try {
     await connectToDatabase();
     
+    const Product = await getProductModel();
     const product = await Product.findById(params.id)
       .populate('createdBy', 'name email');
 
@@ -36,6 +42,7 @@ export async function GET(request, { params }) {
 export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
+    const Product = await getProductModel();
     
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
@@ -63,30 +70,30 @@ export async function PUT(request, { params }) {
 
     const formData = await request.formData();
     const name = formData.get('name');
-    const price = formData.get('price');
-    const stock = formData.get('stock');
+    const basePrice = formData.get('basePrice');
+    const baseDiscount = formData.get('baseDiscount');
     const image = formData.get('image');
 
     // Validation
-    if (!name || !price || isNaN(price) || parseFloat(price) < 0) {
+    if (!name || !basePrice || isNaN(basePrice) || parseFloat(basePrice) < 0) {
       return NextResponse.json(
         { success: false, message: 'Invalid product data' },
         { status: 400 }
       );
     }
 
-    if (stock && (isNaN(stock) || parseInt(stock) < 0)) {
+    if (baseDiscount && (isNaN(baseDiscount) || parseFloat(baseDiscount) < 0 || parseFloat(baseDiscount) > 100)) {
       return NextResponse.json(
-        { success: false, message: 'Invalid stock quantity' },
+        { success: false, message: 'Base discount must be between 0 and 100' },
         { status: 400 }
       );
     }
 
     // Update fields
     product.name = name.trim();
-    product.price = parseFloat(price);
-    if (stock !== null && stock !== undefined) {
-      product.stock = parseInt(stock);
+    product.basePrice = parseFloat(basePrice);
+    if (baseDiscount !== null && baseDiscount !== undefined) {
+      product.baseDiscount = parseFloat(baseDiscount);
     }
 
     // Handle image update
@@ -143,10 +150,70 @@ export async function PUT(request, { params }) {
   }
 }
 
+// PATCH - Update product status
+export async function PATCH(request, { params }) {
+  try {
+    await connectToDatabase();
+    const Product = await getProductModel();
+    
+    const token = request.headers.get('authorization')?.replace('Bearer ', '');
+    if (!token) {
+      return NextResponse.json(
+        { success: false, message: 'Access token required' },
+        { status: 401 }
+      );
+    }
+
+    const decoded = await verifyJwt(token);
+    if (!decoded) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid or expired token' },
+        { status: 401 }
+      );
+    }
+
+    const { isActive } = await request.json();
+    
+    if (typeof isActive !== 'boolean') {
+      return NextResponse.json(
+        { success: false, message: 'isActive must be a boolean value' },
+        { status: 400 }
+      );
+    }
+
+    const product = await Product.findById(params.id);
+    if (!product) {
+      return NextResponse.json(
+        { success: false, message: 'Product not found' },
+        { status: 404 }
+      );
+    }
+
+    // Update status
+    product.isActive = isActive;
+    await product.save();
+    await product.populate('createdBy', 'name email');
+
+    return NextResponse.json({
+      success: true,
+      message: `Product ${isActive ? 'activated' : 'deactivated'} successfully`,
+      data: product,
+    });
+
+  } catch (error) {
+    console.error('PATCH /api/products/[id] error:', error);
+    return NextResponse.json(
+      { success: false, message: 'Failed to update product status' },
+      { status: 500 }
+    );
+  }
+}
+
 // DELETE - Delete product (soft delete)
 export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
+    const Product = await getProductModel();
     
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
