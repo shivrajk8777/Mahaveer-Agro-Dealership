@@ -336,6 +336,7 @@ export default function DispatchOrders() {
                   </button>
                 )}
               </div>
+              <a href="./DispatchOrder/DispatchNow"  className="px-5 py-2 bg-green-600 text-white rounded hover:bg-orange-700">Dispatch button</a>
             </div>
           ))}
 

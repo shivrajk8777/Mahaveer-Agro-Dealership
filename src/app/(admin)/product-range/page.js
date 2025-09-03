@@ -1,165 +1,116 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import Image from "next/image";
-import Swal from "sweetalert2";
-import { FaSpinner } from "react-icons/fa";
 
 export default function Page() {
-  // 🔹 State Management
-  const [products, setProducts] = useState([]);
-  const [availableProducts, setAvailableProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState(null);
+  // 🔹 Master Product List (Static)
+  const productCatalog = [
+    {
+      id: 101,
+      name: "Tractor Plough",
+      price: 25000,
+      image: "/images/products/plough.jpg",
+    },
+    {
+      id: 102,
+      name: "Seed Drill",
+      price: 15000,
+      image: "/images/products/seed-drill.jpg",
+    },
+    {
+      id: 103,
+      name: "Fertilizer Spreader",
+      price: 12000,
+      image: "/images/products/spreader.jpg",
+    },
+    {
+      id: 104,
+      name: "Rotavator",
+      price: 30000,
+      image: "/images/products/rotavator.jpg",
+    },
+  ];
+
+  // 🔹 Current Products State
+  const [products, setProducts] = useState([
+    {
+      id: 1,
+      name: "Tractor Plough",
+      price: 25000,
+      status: "approved",
+      image: "/images/products/plough.jpg",
+    },
+    {
+      id: 2,
+      name: "Seed Drill",
+      price: 15000,
+      status: "pending",
+      image: "/images/products/seed-drill.jpg",
+    },
+  ]);
 
   // 🔹 New Product State
   const [newProduct, setNewProduct] = useState({
     id: "",
     name: "",
-    basePrice: "",
-    baseDiscount: 0,
+    price: "",
     status: "pending",
     image: "",
   });
 
   const [showForm, setShowForm] = useState(false);
 
-  // 🔹 Fetch Products on Component Mount
-  useEffect(() => {
-    fetchProducts();
-  }, []);
-
-  // 🔹 Fetch Available Products from API
-  const fetchProducts = async () => {
-    try {
-      setLoading(true);
-      const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
-      
-      if (!token) {
-        setError('Authorization token not found');
-        return;
-      }
-
-      const response = await fetch('/api/products', {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setAvailableProducts(data.products || []);
-        // Filter to show only active products as current range
-        setProducts(data.products?.filter(p => p.isActive) || []);
-      } else {
-        setError(data.message || 'Failed to fetch products');
-      }
-    } catch (err) {
-      console.error('Error fetching products:', err);
-      setError('Network error occurred');
-    } finally {
-      setLoading(false);
+  // 🔹 Status Colors
+  const getStatusColor = (status) => {
+    switch (status) {
+      case "approved":
+        return "bg-green-100 text-green-700";
+      case "pending":
+        return "bg-yellow-100 text-yellow-700";
+      default:
+        return "bg-gray-200 text-gray-600";
     }
   };
 
-  // 🔹 Status Colors
-  const getStatusColor = (isActive) => {
-    return isActive 
-      ? "bg-green-100 text-green-700"
-      : "bg-red-100 text-red-700";
-  };
-
-  const formatStatus = (isActive) => isActive ? "Active" : "Inactive";
+  const formatStatus = (status) =>
+    status.charAt(0).toUpperCase() + status.slice(1);
 
   // 🔹 Handle Product Select
   const handleProductSelect = (e) => {
-    const selectedId = e.target.value;
-    const selectedProduct = availableProducts.find((p) => p._id === selectedId);
+    const selectedId = parseInt(e.target.value);
+    const selectedProduct = productCatalog.find((p) => p.id === selectedId);
     if (selectedProduct) {
       setNewProduct({
         ...newProduct,
-        id: selectedProduct._id,
+        id: selectedProduct.id,
         name: selectedProduct.name,
-        basePrice: selectedProduct.basePrice,
-        baseDiscount: selectedProduct.baseDiscount,
+        price: selectedProduct.price,
         image: selectedProduct.image,
       });
     }
   };
 
-  // 🔹 Toggle Product Status
-  const handleToggleStatus = async (productId, currentStatus) => {
-    try {
-      setSubmitting(true);
-      const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
-      
-      const response = await fetch(`/api/products/${productId}`, {
-        method: 'PATCH',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ 
-          isActive: !currentStatus 
-        }),
-      });
+  // 🔹 Add Product Handler
+  const handleAddProduct = (e) => {
+    e.preventDefault();
 
-      const data = await response.json();
-
-      if (data.success) {
-        await Swal.fire({
-          title: 'Success!',
-          text: `Product ${!currentStatus ? 'activated' : 'deactivated'} successfully`,
-          icon: 'success',
-          confirmButtonColor: '#10b981',
-        });
-        
-        // Refresh the products list
-        await fetchProducts();
-      } else {
-        throw new Error(data.message || 'Failed to update product status');
-      }
-    } catch (err) {
-      console.error('Error updating product status:', err);
-      await Swal.fire({
-        title: 'Error!',
-        text: err.message || 'Failed to update product status',
-        icon: 'error',
-        confirmButtonColor: '#ef4444',
-      });
-    } finally {
-      setSubmitting(false);
+    if (!newProduct.id) {
+      alert("Please select a product");
+      return;
     }
+
+    const newEntry = {
+      id: products.length + 1,
+      name: newProduct.name,
+      price: newProduct.price,
+      status: newProduct.status,
+      image: newProduct.image,
+    };
+
+    setProducts([...products, newEntry]);
+    setNewProduct({ id: "", name: "", price: "", status: "pending", image: "" });
+    setShowForm(false);
   };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-orange-50">
-        <div className="text-center">
-          <FaSpinner className="text-4xl text-orange-600 animate-spin mx-auto mb-4" />
-          <p className="text-gray-600">Loading products...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-orange-50">
-        <div className="text-center">
-          <p className="text-red-600 mb-4">{error}</p>
-          <button
-            onClick={fetchProducts}
-            className="bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700"
-          >
-            Retry
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen p-6 bg-white max-w-6xl mx-auto shadow-xl rounded-2xl space-y-12">
@@ -167,26 +118,66 @@ export default function Page() {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h4 className="text-3xl font-extrabold text-orange-700">
-            Product Range Management
+            Product Range
           </h4>
           <p className="text-gray-500 mt-2">
-            Manage product availability and status.
+            Manage all products and their status.
           </p>
           <span className="text-sm text-gray-600">
-            Total: {products.length} active products
+            Total: {products.length} products
           </span>
         </div>
 
-        {/* Refresh Button */}
+        {/* Add Product Button */}
         <button
-          onClick={fetchProducts}
-          disabled={loading}
-          className="px-4 py-2 bg-orange-600 text-white rounded-lg shadow hover:bg-orange-700 transition disabled:opacity-50 flex items-center gap-2"
+          onClick={() => setShowForm(!showForm)}
+          className="px-4 py-2 bg-orange-600 text-white rounded-lg shadow hover:bg-orange-700 transition"
         >
-          {loading ? <FaSpinner className="animate-spin" /> : null}
-          Refresh Products
+          {showForm ? "Close" : "Add Product"}
         </button>
       </div>
+
+      {/* Add Product Form */}
+      {showForm && (
+        <form
+          onSubmit={handleAddProduct}
+          className="bg-orange-50 p-6 rounded-xl shadow-md space-y-4"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Product Select */}
+            <select
+              className="border p-2 rounded"
+              value={newProduct.id}
+              onChange={handleProductSelect}
+            >
+              <option value="">Select Product</option>
+              {productCatalog.map((prod) => (
+                <option key={prod.id} value={prod.id}>
+                  {prod.name}
+                </option>
+              ))}
+            </select>
+
+            {/* Price (Auto-filled) */}
+            <input
+              type="text"
+              placeholder="Price"
+              className="border p-2 rounded bg-gray-100"
+              value={newProduct.price}
+              disabled
+            />
+
+           
+          </div>
+
+          <button
+            type="submit"
+            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+          >
+            Save Product
+          </button>
+        </form>
+      )}
 
       {/* Product List View */}
       <div className="bg-white shadow-md rounded-xl overflow-hidden">
@@ -201,43 +192,25 @@ export default function Page() {
                   Product Name
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">
-                  Base Price
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">
-                  Base Discount
+                  Price
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">
                   Status
-                </th>
-                <th className="px-6 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider">
-                  Actions
                 </th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-100">
               {products.map((product) => (
-                <tr key={product._id} className="hover:bg-orange-50 transition">
+                <tr key={product.id} className="hover:bg-orange-50 transition">
                   {/* Image */}
                   <td className="px-6 py-4 text-sm font-medium text-orange-700">
                     <div className="w-16 h-16 relative">
-                      {product.image ? (
-                        <Image
-                          src={product.image}
-                          alt={product.name}
-                          fill
-                          className="object-cover rounded-lg"
-                          onError={(e) => {
-                            e.target.style.display = 'none';
-                            e.target.nextSibling.style.display = 'flex';
-                          }}
-                        />
-                      ) : null}
-                      <div 
-                        className="w-full h-full bg-gray-200 rounded-lg flex items-center justify-center text-gray-400 text-xs"
-                        style={{ display: product.image ? 'none' : 'flex' }}
-                      >
-                        No Image
-                      </div>
+                      <Image
+                        src={product.image}
+                        alt={product.name}
+                        fill
+                        className="object-cover rounded-lg"
+                      />
                     </div>
                   </td>
 
@@ -246,41 +219,20 @@ export default function Page() {
                     {product.name}
                   </td>
 
-                  {/* Base Price */}
+                  {/* Price */}
                   <td className="px-6 py-4 text-sm text-gray-500">
-                    ₹{product.basePrice?.toLocaleString() || 'N/A'}
-                  </td>
-
-                  {/* Base Discount */}
-                  <td className="px-6 py-4 text-sm text-gray-500">
-                    {product.baseDiscount || 0}%
+                    ₹ {product.price.toLocaleString()}
                   </td>
 
                   {/* Status */}
                   <td className="px-6 py-4 text-sm text-gray-500">
                     <span
                       className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(
-                        product.isActive
+                        product.status
                       )}`}
                     >
-                      {formatStatus(product.isActive)}
+                      {formatStatus(product.status)}
                     </span>
-                  </td>
-
-                  {/* Actions */}
-                  <td className="px-6 py-4 text-center">
-                    <button
-                      onClick={() => handleToggleStatus(product._id, product.isActive)}
-                      disabled={submitting}
-                      className={`text-sm px-4 py-2 rounded-lg transition font-medium flex items-center gap-2 mx-auto ${
-                        product.isActive
-                          ? 'bg-red-600 hover:bg-red-700 text-white'
-                          : 'bg-green-600 hover:bg-green-700 text-white'
-                      } disabled:opacity-50`}
-                    >
-                      {submitting ? <FaSpinner className="animate-spin" /> : null}
-                      {product.isActive ? 'Deactivate' : 'Activate'}
-                    </button>
                   </td>
                 </tr>
               ))}
@@ -290,10 +242,10 @@ export default function Page() {
       </div>
 
       {/* Empty State */}
-      {products.length === 0 && !loading && (
+      {products.length === 0 && (
         <div className="text-center text-gray-400 py-8">
-          <p className="text-lg">No active products found.</p>
-          <p className="text-sm mt-2">Add products from the Product Management section.</p>
+          <p className="text-lg">No products found.</p>
+          <p className="text-sm mt-2">New products will appear here.</p>
         </div>
       )}
     </div>

@@ -12,6 +12,7 @@
     "@react-icons/all-files": "^4.1.0",
     "bcryptjs": "^3.0.2",
     "cloudinary": "^2.7.0",
+    "framer-motion": "^12.23.12",
     "jose": "^6.0.12",
     "jspdf": "^3.0.1",
     "jspdf-autotable": "^5.0.2",
