@@ -18,7 +18,9 @@ export default function AllSparesPage() {
   const [editingSpare, setEditingSpare] = useState(null);
   const [editFormData, setEditFormData] = useState({
     name: "",
-    price: "",
+    basePrice: "",
+    baseDiscount: "",
+    discountedPrice: "",
     stock: "",
   });
   const [newImage, setNewImage] = useState(null);
@@ -46,7 +48,10 @@ export default function AllSparesPage() {
 
       const result = await response.json();
       if (result.success) {
-        setSpares(result.data);
+        console.log('Received spares data:', result.spares);
+        console.log('First spare createdBy:', result.spares[0]?.createdBy);
+        console.log('First spare updatedBy:', result.spares[0]?.updatedBy);
+        setSpares(result.spares || []);
       } else {
         Swal.fire("Error", result.message || "Failed to fetch spares!", "error");
       }
@@ -62,11 +67,21 @@ export default function AllSparesPage() {
     s.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  // Calculate discounted price based on base price and discount
+  const calculateDiscountedPrice = (basePrice, baseDiscount) => {
+    const price = parseFloat(basePrice) || 0;
+    const discount = parseFloat(baseDiscount) || 0;
+    return price * (1 - discount / 100);
+  };
+
   const handleEdit = (spare) => {
     setEditingSpare(spare);
+    const fallbackDiscountedPrice = spare.discountedPrice || calculateDiscountedPrice(spare.basePrice || spare.price, spare.baseDiscount || 0);
     setEditFormData({
       name: spare.name,
-      price: spare.price.toString(),
+      basePrice: (spare.basePrice || spare.price).toString(),
+      baseDiscount: (spare.baseDiscount || 0).toString(),
+      discountedPrice: fallbackDiscountedPrice.toString(),
       stock: spare.stock.toString(),
     });
     setImagePreview(spare.image);
@@ -75,7 +90,7 @@ export default function AllSparesPage() {
 
   const handleCancelEdit = () => {
     setEditingSpare(null);
-    setEditFormData({ name: "", price: "", stock: "" });
+    setEditFormData({ name: "", basePrice: "", baseDiscount: "", discountedPrice: "", stock: "" });
     setNewImage(null);
     setImagePreview(null);
     if (fileInputRef.current) {
@@ -106,13 +121,28 @@ export default function AllSparesPage() {
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     
-    if (!editFormData.name || !editFormData.price || !editFormData.stock) {
+    if (!editFormData.name || !editFormData.basePrice || !editFormData.discountedPrice || !editFormData.stock) {
       Swal.fire("Error", "Please fill all fields!", "error");
       return;
     }
 
-    if (parseFloat(editFormData.price) <= 0) {
-      Swal.fire("Error", "Price must be greater than 0!", "error");
+    if (parseFloat(editFormData.basePrice) <= 0) {
+      Swal.fire("Error", "Base price must be greater than 0!", "error");
+      return;
+    }
+
+    if (parseFloat(editFormData.baseDiscount) < 0 || parseFloat(editFormData.baseDiscount) > 100) {
+      Swal.fire("Error", "Base discount must be between 0 and 100%!", "error");
+      return;
+    }
+
+    if (parseFloat(editFormData.discountedPrice) < 0) {
+      Swal.fire("Error", "Discounted price cannot be negative!", "error");
+      return;
+    }
+
+    if (parseFloat(editFormData.discountedPrice) > parseFloat(editFormData.basePrice)) {
+      Swal.fire("Error", "Discounted price cannot be greater than base price!", "error");
       return;
     }
 
@@ -127,7 +157,9 @@ export default function AllSparesPage() {
       const token = localStorage.getItem("adminToken");
       const formData = new FormData();
       formData.append('name', editFormData.name.trim());
-      formData.append('price', editFormData.price);
+      formData.append('basePrice', editFormData.basePrice);
+      formData.append('baseDiscount', editFormData.baseDiscount || '0');
+      formData.append('discountedPrice', editFormData.discountedPrice);
       formData.append('stock', editFormData.stock);
       
       if (newImage) {
@@ -196,13 +228,21 @@ export default function AllSparesPage() {
   };
 
   const exportToExcel = () => {
-    const exportData = filteredSpares.map(s => ({
-      Name: s.name,
-      Price: s.price,
-      Stock: s.stock,
-      'Created By': s.createdBy?.name || 'N/A',
-      'Created At': new Date(s.createdAt).toLocaleDateString(),
-    }));
+    const exportData = filteredSpares.map(s => {
+      const discountedPrice = s.discountedPrice || calculateDiscountedPrice(s.basePrice || s.price, s.baseDiscount || 0);
+      return {
+        'Spare Name': s.name || 'N/A',
+        'Base Price (₹)': s.basePrice || s.price || 0,
+        'Discount (%)': s.baseDiscount || 0,
+        'Discounted Price (₹)': discountedPrice,
+        'Savings (₹)': ((s.basePrice || s.price || 0) - discountedPrice),
+        'Stock': s.stock,
+        'Created By': (typeof s.createdBy === 'object' && s.createdBy?.name) ? s.createdBy.name : 'Unknown',
+        'Created At': new Date(s.createdAt).toLocaleDateString(),
+        'Updated By': (typeof s.updatedBy === 'object' && s.updatedBy?.name) ? s.updatedBy.name : 'Not Updated',
+        'Updated At': s.updatedAt ? new Date(s.updatedAt).toLocaleDateString() : 'Never',
+      };
+    });
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Spares");
@@ -211,18 +251,24 @@ export default function AllSparesPage() {
 
   const exportToPDF = () => {
     try {
-      const doc = new jsPDF();
+      const doc = new jsPDF('landscape');
       doc.text("All Spares", 14, 10);
       
       autoTable(doc, {
-        head: [["Name", "Price", "Stock", "Created By", "Created At"]],
-        body: filteredSpares.map((s) => [
-          s.name,
-          `₹${s.price.toLocaleString()}`,
-          s.stock.toString(),
-          s.createdBy?.name || 'N/A',
-          new Date(s.createdAt).toLocaleDateString(),
-        ]),
+        head: [["Name", "Base Price", "Discount", "Final Price", "Savings", "Stock", "Created By", "Updated By"]],
+        body: filteredSpares.map((s) => {
+          const discountedPrice = s.discountedPrice || calculateDiscountedPrice(s.basePrice || s.price, s.baseDiscount || 0);
+          return [
+            s.name || 'N/A',
+            `₹${(s.basePrice || s.price || 0).toLocaleString()}`,
+            `${s.baseDiscount || 0}%`,
+            `₹${discountedPrice.toLocaleString()}`,
+            `₹${((s.basePrice || s.price || 0) - discountedPrice).toLocaleString()}`,
+            s.stock.toString(),
+            (typeof s.createdBy === 'object' && s.createdBy?.name) ? s.createdBy.name : 'Unknown',
+            (typeof s.updatedBy === 'object' && s.updatedBy?.name) ? s.updatedBy.name : 'Not Updated',
+          ];
+        }),
         startY: 20,
         styles: {
           fontSize: 8,
@@ -364,14 +410,22 @@ export default function AllSparesPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1">Price (₹) *</label>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Base Price (₹) *</label>
                     <input
                       type="number"
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                      value={editFormData.price}
-                      onChange={(e) => setEditFormData({ ...editFormData, price: e.target.value })}
+                      value={editFormData.basePrice}
+                      onChange={(e) => {
+                        const newBasePrice = e.target.value;
+                        const newDiscountedPrice = calculateDiscountedPrice(newBasePrice, editFormData.baseDiscount).toFixed(2);
+                        setEditFormData({ 
+                          ...editFormData, 
+                          basePrice: newBasePrice,
+                          discountedPrice: newDiscountedPrice
+                        });
+                      }}
                       min="0"
                       step="0.01"
                       required
@@ -380,17 +434,70 @@ export default function AllSparesPage() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1">Stock *</label>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Base Discount (%) *</label>
                     <input
                       type="number"
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                      value={editFormData.stock}
-                      onChange={(e) => setEditFormData({ ...editFormData, stock: e.target.value })}
+                      value={editFormData.baseDiscount}
+                      onChange={(e) => {
+                        const newBaseDiscount = e.target.value;
+                        const newDiscountedPrice = calculateDiscountedPrice(editFormData.basePrice, newBaseDiscount).toFixed(2);
+                        setEditFormData({ 
+                          ...editFormData, 
+                          baseDiscount: newBaseDiscount,
+                          discountedPrice: newDiscountedPrice
+                        });
+                      }}
                       min="0"
+                      max="100"
+                      step="0.01"
+                      disabled={isSubmitting}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Discounted Price (₹) *</label>
+                    <input
+                      type="number"
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                      value={editFormData.discountedPrice}
+                      onChange={(e) => {
+                        const discountedPrice = parseFloat(e.target.value) || 0;
+                        const basePrice = parseFloat(editFormData.basePrice) || 0;
+                        
+                        if (basePrice > 0) {
+                          const calculatedDiscount = ((basePrice - discountedPrice) / basePrice) * 100;
+                          setEditFormData({
+                            ...editFormData,
+                            discountedPrice: e.target.value,
+                            baseDiscount: Math.max(0, Math.min(100, calculatedDiscount)).toFixed(2)
+                          });
+                        } else {
+                          setEditFormData({
+                            ...editFormData,
+                            discountedPrice: e.target.value
+                          });
+                        }
+                      }}
+                      min="0"
+                      step="0.01"
                       required
                       disabled={isSubmitting}
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Stock *</label>
+                  <input
+                    type="number"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={editFormData.stock}
+                    onChange={(e) => setEditFormData({ ...editFormData, stock: e.target.value })}
+                    min="0"
+                    required
+                    disabled={isSubmitting}
+                  />
                 </div>
               </div>
 
@@ -433,7 +540,7 @@ export default function AllSparesPage() {
         <table className="min-w-full text-left text-sm text-gray-700">
           <thead className="bg-gradient-to-r from-orange-400 to-orange-500 text-white uppercase text-xs">
             <tr>
-              {["Image", "Name", "Price", "Stock", "Created By", "Actions"].map((head) => (
+              {["Image", "Spare Name", "Base Price", "Discount", "Discounted Price", "Stock", "Created/Updated By", "Actions"].map((head) => (
                 <th key={head} className="px-6 py-4">{head}</th>
               ))}
             </tr>
@@ -455,7 +562,24 @@ export default function AllSparesPage() {
                     />
                   </td>
                   <td className="px-6 py-4 font-medium">{spare.name}</td>
-                  <td className="px-6 py-4 text-green-700 font-bold">₹{spare.price.toLocaleString()}</td>
+                  <td className="px-6 py-4">
+                    <div className="font-bold text-gray-900">₹{(spare.basePrice || spare.price || 0).toLocaleString()}</div>
+                  </td>
+                  <td className="px-6 py-4">
+                    <span className="bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-xs font-medium">
+                      {(spare.baseDiscount || 0).toFixed(1)}%
+                    </span>
+                  </td>
+                  <td className="px-6 py-4">
+                    <div>
+                      <div className="font-bold text-green-600">
+                        ₹{(spare.discountedPrice || calculateDiscountedPrice(spare.basePrice || spare.price, spare.baseDiscount || 0)).toLocaleString()}
+                      </div>
+                      <div className="text-xs text-gray-500">
+                        Save ₹{((spare.basePrice || spare.price || 0) - (spare.discountedPrice || calculateDiscountedPrice(spare.basePrice || spare.price, spare.baseDiscount || 0))).toLocaleString()}
+                      </div>
+                    </div>
+                  </td>
                   <td className="px-6 py-4">
                     <span className={`px-2 py-1 rounded-full text-xs ${
                       spare.stock > 10 
@@ -469,10 +593,34 @@ export default function AllSparesPage() {
                   </td>
                   <td className="px-6 py-4">
                     <div>
-                      <div className="font-medium">{spare.createdBy?.name || 'N/A'}</div>
-                      <div className="text-xs text-gray-500">
-                        {new Date(spare.createdAt).toLocaleDateString()}
+                      <div className="font-medium text-blue-600">
+                        Created: {
+                          typeof spare.createdBy === 'object' && spare.createdBy?.name 
+                            ? spare.createdBy.name 
+                            : typeof spare.createdBy === 'string' 
+                            ? 'Loading...' 
+                            : 'Unknown'
+                        }
                       </div>
+                      <div className="text-xs text-gray-500">
+                        {spare.createdAt ? new Date(spare.createdAt).toLocaleDateString() : 'Unknown date'}
+                      </div>
+                      {spare.updatedBy && (
+                        <>
+                          <div className="font-medium text-green-600 mt-1">
+                            Updated: {
+                              typeof spare.updatedBy === 'object' && spare.updatedBy?.name 
+                                ? spare.updatedBy.name 
+                                : typeof spare.updatedBy === 'string' 
+                                ? 'Loading...' 
+                                : 'Unknown'
+                            }
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {spare.updatedAt ? new Date(spare.updatedAt).toLocaleDateString() : 'Unknown date'}
+                          </div>
+                        </>
+                      )}
                     </div>
                   </td>
                   <td className="px-6 py-4">
@@ -497,7 +645,7 @@ export default function AllSparesPage() {
               ))
             ) : (
               <tr>
-                <td colSpan="6" className="text-center py-12 text-gray-500">
+                <td colSpan="8" className="text-center py-12 text-gray-500">
                   <div className="flex flex-col items-center">
                     <FaImage className="text-6xl text-gray-300 mb-4" />
                     <p className="text-lg">No spares found</p>

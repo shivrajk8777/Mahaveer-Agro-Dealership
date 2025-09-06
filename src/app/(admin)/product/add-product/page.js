@@ -12,17 +12,59 @@ export default function AddProductPage() {
     name: "",
     basePrice: "",
     baseDiscount: "",
+    discountedPrice: "",
   });
   const [selectedImage, setSelectedImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  // Function to calculate discounted price
+  const calculateDiscountedPrice = (basePrice, baseDiscount) => {
+    const price = parseFloat(basePrice) || 0;
+    const discount = parseFloat(baseDiscount) || 0;
+    
+    if (price > 0 && discount >= 0) {
+      const discountAmount = (price * discount) / 100;
+      return (price - discountAmount).toFixed(2);
+    }
+    return "";
+  };
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
+    
+    setFormData(prev => {
+      const newData = { ...prev, [name]: value };
+      
+      // Auto-calculate discounted price when basePrice or baseDiscount changes
+      if (name === 'basePrice' || name === 'baseDiscount') {
+        const basePrice = name === 'basePrice' ? value : prev.basePrice;
+        const baseDiscount = name === 'baseDiscount' ? value : prev.baseDiscount;
+        newData.discountedPrice = calculateDiscountedPrice(basePrice, baseDiscount);
+      }
+      
+      return newData;
+    });
+  };
+
+  // Handle manual discounted price change and auto-calculate discount percentage
+  const handleDiscountedPriceChange = (e) => {
+    const { value } = e.target;
+    const discountedPrice = parseFloat(value) || 0;
+    const basePrice = parseFloat(formData.basePrice) || 0;
+    
+    setFormData(prev => {
+      const newData = { ...prev, discountedPrice: value };
+      
+      // Auto-calculate discount percentage when discounted price changes
+      if (basePrice > 0 && discountedPrice >= 0 && discountedPrice <= basePrice) {
+        const discountAmount = basePrice - discountedPrice;
+        const discountPercentage = ((discountAmount / basePrice) * 100).toFixed(2);
+        newData.baseDiscount = discountPercentage;
+      }
+      
+      return newData;
+    });
   };
 
   const handleImageSelect = (e) => {
@@ -61,7 +103,7 @@ export default function AddProductPage() {
     e.preventDefault();
     
     // Validation
-    if (!formData.name || !formData.basePrice || !formData.baseDiscount || !selectedImage) {
+    if (!formData.name || !formData.basePrice || !formData.baseDiscount || !formData.discountedPrice || !selectedImage) {
       Swal.fire("Error", "Please fill all fields and select an image!", "error");
       return;
     }
@@ -73,6 +115,16 @@ export default function AddProductPage() {
 
     if (parseFloat(formData.baseDiscount) < 0 || parseFloat(formData.baseDiscount) > 100) {
       Swal.fire("Error", "Base discount must be between 0 and 100!", "error");
+      return;
+    }
+
+    if (parseFloat(formData.discountedPrice) < 0) {
+      Swal.fire("Error", "Discounted price must be greater than or equal to 0!", "error");
+      return;
+    }
+
+    if (parseFloat(formData.discountedPrice) > parseFloat(formData.basePrice)) {
+      Swal.fire("Error", "Discounted price cannot be greater than base price!", "error");
       return;
     }
 
@@ -91,6 +143,7 @@ export default function AddProductPage() {
       submitData.append('name', formData.name.trim());
       submitData.append('basePrice', formData.basePrice);
       submitData.append('baseDiscount', formData.baseDiscount);
+      submitData.append('discountedPrice', formData.discountedPrice);
       submitData.append('image', selectedImage);
 
       const response = await fetch('/api/products', {
@@ -107,7 +160,7 @@ export default function AddProductPage() {
         Swal.fire("Success", "Product added successfully!", "success");
         
         // Reset form
-        setFormData({ name: "", basePrice: "", baseDiscount: "" });
+        setFormData({ name: "", basePrice: "", baseDiscount: "", discountedPrice: "" });
         removeImage();
       } else {
         Swal.fire("Error", result.message || "Failed to add product!", "error");
@@ -188,8 +241,8 @@ export default function AddProductPage() {
             />
           </div>
 
-          {/* Base Price and Base Discount */}
-          <div className="grid sm:grid-cols-2 gap-4">
+          {/* Base Price, Base Discount, and Discounted Price */}
+          <div className="grid sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-600 mb-1">Base Price (₹) *</label>
               <input
@@ -222,7 +275,52 @@ export default function AddProductPage() {
                 disabled={isLoading}
               />
             </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-600 mb-1">Discounted Price (₹) *</label>
+              <input
+                type="number"
+                name="discountedPrice"
+                className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                value={formData.discountedPrice}
+                onChange={handleDiscountedPriceChange}
+                placeholder="Auto-calculated or enter manually"
+                min="0"
+                step="0.01"
+                required
+                disabled={isLoading}
+              />
+              {formData.basePrice && formData.baseDiscount && (
+                <p className="text-xs text-gray-500 mt-1">
+                  Auto-calculated from base price and discount
+                </p>
+              )}
+            </div>
           </div>
+
+          {/* Price Summary Display */}
+          {formData.basePrice && formData.discountedPrice && (
+            <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+              <h3 className="font-medium text-green-800 mb-2">Price Summary</h3>
+              <div className="grid sm:grid-cols-3 gap-4 text-sm">
+                <div>
+                  <span className="text-gray-600">Base Price:</span>
+                  <span className="font-semibold ml-2">₹{parseFloat(formData.basePrice).toLocaleString()}</span>
+                </div>
+                <div>
+                  <span className="text-gray-600">Discounted Price:</span>
+                  <span className="font-semibold ml-2 text-green-600">₹{parseFloat(formData.discountedPrice).toLocaleString()}</span>
+                </div>
+                <div>
+                  <span className="text-gray-600">You Save:</span>
+                  <span className="font-semibold ml-2 text-orange-600">
+                    ₹{(parseFloat(formData.basePrice) - parseFloat(formData.discountedPrice)).toLocaleString()} 
+                    ({formData.baseDiscount}%)
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Submit Button */}

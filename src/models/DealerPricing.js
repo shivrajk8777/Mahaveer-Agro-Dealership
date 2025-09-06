@@ -42,6 +42,40 @@ const DealerPricingSchema = new mongoose.Schema({
       message: 'Distributor price cannot exceed base price'
     }
   },
+  dealerDiscountedPrice: {
+    type: Number,
+    required: true,
+    min: [0, 'Dealer discounted price cannot be negative'],
+    validate: {
+      validator: function(value) {
+        return value <= this.dealerPrice;
+      },
+      message: 'Dealer discounted price cannot exceed dealer price'
+    }
+  },
+  distributorDiscountedPrice: {
+    type: Number,
+    required: true,
+    min: [0, 'Distributor discounted price cannot be negative'],
+    validate: {
+      validator: function(value) {
+        return value <= this.distributorPrice;
+      },
+      message: 'Distributor discounted price cannot exceed distributor price'
+    }
+  },
+  dealerDiscountPercentage: {
+    type: Number,
+    min: [0, 'Dealer discount percentage cannot be negative'],
+    max: [100, 'Dealer discount percentage cannot exceed 100%'],
+    default: 0
+  },
+  distributorDiscountPercentage: {
+    type: Number,
+    min: [0, 'Distributor discount percentage cannot be negative'],
+    max: [100, 'Distributor discount percentage cannot exceed 100%'],
+    default: 0
+  },
   isActive: {
     type: Boolean,
     default: true,

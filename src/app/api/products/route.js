@@ -78,14 +78,61 @@ export async function GET(request) {
       // await Product.insertMany(sampleProducts);
       // console.log('Sample products created successfully');
 
-      // Fetch all products (both active and inactive for management)
+      // Fetch all products with proper population
       const Product = await getProductModel();
-      const allProducts = await Product.find({}).lean();
+      const allProducts = await Product.find({})
+        .populate({
+          path: 'createdBy',
+          select: 'name email'
+        })
+        .populate({
+          path: 'updatedBy',
+          select: 'name email'
+        })
+        .sort({ createdAt: -1 });
+        
+      // Convert to plain objects and ensure population worked
+      const productsWithUsers = await Promise.all(
+        allProducts.map(async (product) => {
+          const productObj = product.toObject();
+          
+          // If population didn't work, manually fetch user data
+          if (productObj.createdBy && typeof productObj.createdBy === 'string') {
+            try {
+              const creator = await User.findById(productObj.createdBy).select('name email').lean();
+              productObj.createdBy = creator;
+            } catch (error) {
+              console.log('Error fetching creator:', error);
+              productObj.createdBy = null;
+            }
+          }
+          
+          if (productObj.updatedBy && typeof productObj.updatedBy === 'string') {
+            try {
+              const updater = await User.findById(productObj.updatedBy).select('name email').lean();
+              productObj.updatedBy = updater;
+            } catch (error) {
+              console.log('Error fetching updater:', error);
+              productObj.updatedBy = null;
+            }
+          }
+          
+          return productObj;
+        })
+      );
+      
+      console.log('Fetched products with creator/updater info:', productsWithUsers.map(p => ({
+        name: p.name,
+        createdBy: p.createdBy,
+        updatedBy: p.updatedBy,
+        createdByType: typeof p.createdBy,
+        updatedByType: typeof p.updatedBy
+      })));
       
       return NextResponse.json({
         success: true,
-        products: allProducts,
-        message: allProducts.length === 0 ? 'No products found' : 'Products fetched successfully'
+        products: productsWithUsers,
+        message: productsWithUsers.length === 0 ? 'No products found' : 'Products fetched successfully'
       });
     // }
 
@@ -126,10 +173,11 @@ export async function POST(request) {
     const name = formData.get('name');
     const basePrice = formData.get('basePrice');
     const baseDiscount = formData.get('baseDiscount');
+    const discountedPrice = formData.get('discountedPrice');
     const image = formData.get('image');
     
     // Validation
-    if (!name || !basePrice || !baseDiscount || !image) {
+    if (!name || !basePrice || !baseDiscount || !discountedPrice || !image) {
       return NextResponse.json(
         { success: false, message: 'All fields are required' },
         { status: 400 }
@@ -146,6 +194,20 @@ export async function POST(request) {
     if (isNaN(baseDiscount) || parseFloat(baseDiscount) < 0 || parseFloat(baseDiscount) > 100) {
       return NextResponse.json(
         { success: false, message: 'Base discount must be between 0 and 100' },
+        { status: 400 }
+      );
+    }
+    
+    if (isNaN(discountedPrice) || parseFloat(discountedPrice) < 0) {
+      return NextResponse.json(
+        { success: false, message: 'Discounted price must be greater than or equal to 0' },
+        { status: 400 }
+      );
+    }
+    
+    if (parseFloat(discountedPrice) > parseFloat(basePrice)) {
+      return NextResponse.json(
+        { success: false, message: 'Discounted price cannot be greater than base price' },
         { status: 400 }
       );
     }
@@ -176,6 +238,7 @@ export async function POST(request) {
       name: name.trim(),
       basePrice: parseFloat(basePrice),
       baseDiscount: parseFloat(baseDiscount),
+      discountedPrice: parseFloat(discountedPrice),
       image: uploadResponse.secure_url,
       createdBy: decoded.id
     };

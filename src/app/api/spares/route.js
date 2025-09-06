@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Spare from '@/models/Spare';
+import User from '@/models/User';
 import { verifyJwt } from '@/lib/jwt';
 import cloudinary from '@/lib/cloudinary';
 
@@ -23,25 +24,60 @@ export async function GET(request) {
       ];
     }
 
-    // Fetch spares with pagination
-    const spares = await Spare.find(query)
-      .populate('createdBy', 'name email')
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit);
+    // Fetch spares with proper population
+    const allSpares = await Spare.find({})
+      .populate({
+        path: 'createdBy',
+        select: 'name email'
+      })
+      .populate({
+        path: 'updatedBy',
+        select: 'name email'
+      })
+      .sort({ createdAt: -1 });
+        
+    // Convert to plain objects and ensure population worked
+    const sparesWithUsers = await Promise.all(
+      allSpares.map(async (spare) => {
+        const spareObj = spare.toObject();
+        
+        // If population didn't work, manually fetch user data
+        if (spareObj.createdBy && typeof spareObj.createdBy === 'string') {
+          try {
+            const creator = await User.findById(spareObj.createdBy).select('name email').lean();
+            spareObj.createdBy = creator;
+          } catch (error) {
+            console.log('Error fetching creator:', error);
+            spareObj.createdBy = null;
+          }
+        }
+        
+        if (spareObj.updatedBy && typeof spareObj.updatedBy === 'string') {
+          try {
+            const updater = await User.findById(spareObj.updatedBy).select('name email').lean();
+            spareObj.updatedBy = updater;
+          } catch (error) {
+            console.log('Error fetching updater:', error);
+            spareObj.updatedBy = null;
+          }
+        }
+        
+        return spareObj;
+      })
+    );
 
-    const total = await Spare.countDocuments(query);
+    console.log('Fetched spares with creator/updater info:', sparesWithUsers.map(s => ({
+      name: s.name,
+      createdBy: s.createdBy,
+      updatedBy: s.updatedBy,
+      createdByType: typeof s.createdBy,
+      updatedByType: typeof s.updatedBy
+    })));
 
     return NextResponse.json({
       success: true,
-      data: spares,
-      pagination: {
-        currentPage: page,
-        totalPages: Math.ceil(total / limit),
-        totalSpares: total,
-        hasNext: page < Math.ceil(total / limit),
-        hasPrev: page > 1,
-      },
+      spares: sparesWithUsers,
+      message: sparesWithUsers.length === 0 ? 'No spares found' : 'Spares fetched successfully'
     });
   } catch (error) {
     console.error('GET /api/spares error:', error);
@@ -75,21 +111,49 @@ export async function POST(request) {
 
     const formData = await request.formData();
     const name = formData.get('name');
-    const price = formData.get('price');
+    const basePrice = formData.get('basePrice');
+    const baseDiscount = formData.get('baseDiscount');
+    const discountedPrice = formData.get('discountedPrice');
+    const price = formData.get('price'); // Keep for backward compatibility
     const stock = formData.get('stock');
     const image = formData.get('image');
 
     // Validation
-    if (!name || !price || !stock || !image) {
+    if (!name || (!basePrice && !price) || !stock || !image) {
       return NextResponse.json(
         { success: false, message: 'All fields are required' },
         { status: 400 }
       );
     }
 
-    if (isNaN(price) || parseFloat(price) < 0) {
+    const finalBasePrice = basePrice || price;
+    const finalBaseDiscount = baseDiscount || 0;
+    const finalDiscountedPrice = discountedPrice || (finalBasePrice * (1 - finalBaseDiscount / 100));
+
+    if (isNaN(finalBasePrice) || parseFloat(finalBasePrice) < 0) {
       return NextResponse.json(
-        { success: false, message: 'Invalid price' },
+        { success: false, message: 'Invalid base price' },
+        { status: 400 }
+      );
+    }
+
+    if (isNaN(finalBaseDiscount) || parseFloat(finalBaseDiscount) < 0 || parseFloat(finalBaseDiscount) > 100) {
+      return NextResponse.json(
+        { success: false, message: 'Base discount must be between 0 and 100%' },
+        { status: 400 }
+      );
+    }
+
+    if (isNaN(finalDiscountedPrice) || parseFloat(finalDiscountedPrice) < 0) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid discounted price' },
+        { status: 400 }
+      );
+    }
+
+    if (parseFloat(finalDiscountedPrice) > parseFloat(finalBasePrice)) {
+      return NextResponse.json(
+        { success: false, message: 'Discounted price cannot be greater than base price' },
         { status: 400 }
       );
     }
@@ -131,7 +195,10 @@ export async function POST(request) {
     const spare = new Spare({
       name: name.trim(),
       image: imageUrl,
-      price: parseFloat(price),
+      basePrice: parseFloat(finalBasePrice),
+      baseDiscount: parseFloat(finalBaseDiscount),
+      discountedPrice: parseFloat(finalDiscountedPrice),
+      price: parseFloat(finalBasePrice), // Keep for backward compatibility
       stock: parseInt(stock),
       createdBy: decoded.id,
     });

@@ -20,6 +20,7 @@ export default function AllProductsPage() {
     name: "",
     basePrice: "",
     baseDiscount: "",
+    discountedPrice: "",
   });
   const [newImage, setNewImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
@@ -46,6 +47,9 @@ export default function AllProductsPage() {
 
       const result = await response.json();
       if (result.success) {
+        console.log('Received products data:', result.products);
+        console.log('First product createdBy:', result.products[0]?.createdBy);
+        console.log('First product updatedBy:', result.products[0]?.updatedBy);
         setProducts(result.products || []);
       } else {
         Swal.fire("Error", result.message || "Failed to fetch products!", "error");
@@ -64,10 +68,14 @@ export default function AllProductsPage() {
 
   const handleEdit = (product) => {
     setEditingProduct(product);
+    const calculatedDiscountedPrice = product.discountedPrice || 
+      (product.basePrice * (1 - (product.baseDiscount || 0) / 100));
+    
     setEditFormData({
       name: product.name || "",
       basePrice: (product.basePrice || 0).toString(),
       baseDiscount: (product.baseDiscount || 0).toString(),
+      discountedPrice: calculatedDiscountedPrice.toString(),
     });
     setImagePreview(product.image);
     setNewImage(null);
@@ -75,7 +83,7 @@ export default function AllProductsPage() {
 
   const handleCancelEdit = () => {
     setEditingProduct(null);
-    setEditFormData({ name: "", basePrice: "", baseDiscount: "" });
+    setEditFormData({ name: "", basePrice: "", baseDiscount: "", discountedPrice: "" });
     setNewImage(null);
     setImagePreview(null);
     if (fileInputRef.current) {
@@ -106,7 +114,7 @@ export default function AllProductsPage() {
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     
-    if (!editFormData.name || !editFormData.basePrice || !editFormData.baseDiscount) {
+    if (!editFormData.name || !editFormData.basePrice || !editFormData.baseDiscount || !editFormData.discountedPrice) {
       Swal.fire("Error", "Please fill all fields!", "error");
       return;
     }
@@ -121,6 +129,16 @@ export default function AllProductsPage() {
       return;
     }
 
+    if (parseFloat(editFormData.discountedPrice) < 0) {
+      Swal.fire("Error", "Discounted price must be greater than or equal to 0!", "error");
+      return;
+    }
+
+    if (parseFloat(editFormData.discountedPrice) > parseFloat(editFormData.basePrice)) {
+      Swal.fire("Error", "Discounted price cannot be greater than base price!", "error");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -129,6 +147,7 @@ export default function AllProductsPage() {
       formData.append('name', editFormData.name.trim());
       formData.append('basePrice', editFormData.basePrice);
       formData.append('baseDiscount', editFormData.baseDiscount);
+      formData.append('discountedPrice', editFormData.discountedPrice);
       
       if (newImage) {
         formData.append('image', newImage);
@@ -196,13 +215,20 @@ export default function AllProductsPage() {
   };
 
   const exportToExcel = () => {
-    const exportData = filteredProducts.map(p => ({
-      Name: p.name || 'N/A',
-      'Base Price': p.basePrice || 0,
-      'Base Discount': p.baseDiscount || 0,
-      'Created By': p.createdBy?.name || 'N/A',
-      'Created At': new Date(p.createdAt).toLocaleDateString(),
-    }));
+    const exportData = filteredProducts.map(p => {
+      const discountedPrice = p.discountedPrice || (p.basePrice * (1 - (p.baseDiscount || 0) / 100));
+      return {
+        'Product Name': p.name || 'N/A',
+        'Product Price (₹)': p.basePrice || 0,
+        'Discount (%)': p.baseDiscount || 0,
+        'Discounted Price (₹)': discountedPrice,
+        'Savings (₹)': ((p.basePrice || 0) - discountedPrice),
+        'Created By': (typeof p.createdBy === 'object' && p.createdBy?.name) ? p.createdBy.name : 'Unknown',
+        'Created At': new Date(p.createdAt).toLocaleDateString(),
+        'Updated By': (typeof p.updatedBy === 'object' && p.updatedBy?.name) ? p.updatedBy.name : 'Not Updated',
+        'Updated At': p.updatedAt ? new Date(p.updatedAt).toLocaleDateString() : 'Never',
+      };
+    });
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Products");
@@ -211,22 +237,27 @@ export default function AllProductsPage() {
 
   const exportToPDF = () => {
     try {
-      const doc = new jsPDF();
+      const doc = new jsPDF('l', 'mm', 'a4'); // Landscape orientation for more columns
       doc.text("All Products", 14, 10);
       
       autoTable(doc, {
-        head: [["Name", "Base Price", "Base Discount", "Created By", "Created At"]],
-        body: filteredProducts.map((p) => [
-          p.name || 'N/A',
-          `₹${(p.basePrice || 0).toLocaleString()}`,
-          `${p.baseDiscount || 0}%`,
-          p.createdBy?.name || 'N/A',
-          new Date(p.createdAt).toLocaleDateString(),
-        ]),
+        head: [["Product Name", "Price", "Discount", "Discounted Price", "Savings", "Created By", "Updated By"]],
+        body: filteredProducts.map((p) => {
+          const discountedPrice = p.discountedPrice || (p.basePrice * (1 - (p.baseDiscount || 0) / 100));
+          return [
+            p.name || 'N/A',
+            `₹${(p.basePrice || 0).toLocaleString()}`,
+            `${p.baseDiscount || 0}%`,
+            `₹${discountedPrice.toLocaleString()}`,
+            `₹${((p.basePrice || 0) - discountedPrice).toLocaleString()}`,
+            (typeof p.createdBy === 'object' && p.createdBy?.name) ? p.createdBy.name : 'Unknown',
+            (typeof p.updatedBy === 'object' && p.updatedBy?.name) ? p.updatedBy.name : 'Not Updated',
+          ];
+        }),
         startY: 20,
         styles: {
           fontSize: 8,
-          cellPadding: 2,
+          cellPadding: 1,
         },
         headStyles: {
           fillColor: [255, 140, 0],
@@ -364,14 +395,23 @@ export default function AllProductsPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1">Base Price (₹) *</label>
                     <input
                       type="number"
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                       value={editFormData.basePrice}
-                      onChange={(e) => setEditFormData({ ...editFormData, basePrice: e.target.value })}
+                      onChange={(e) => {
+                        const basePrice = parseFloat(e.target.value) || 0;
+                        const baseDiscount = parseFloat(editFormData.baseDiscount) || 0;
+                        const discountedPrice = basePrice * (1 - baseDiscount / 100);
+                        setEditFormData({ 
+                          ...editFormData, 
+                          basePrice: e.target.value,
+                          discountedPrice: discountedPrice.toFixed(2)
+                        });
+                      }}
                       min="0"
                       step="0.01"
                       required
@@ -385,13 +425,46 @@ export default function AllProductsPage() {
                       type="number"
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                       value={editFormData.baseDiscount}
-                      onChange={(e) => setEditFormData({ ...editFormData, baseDiscount: e.target.value })}
+                      onChange={(e) => {
+                        const basePrice = parseFloat(editFormData.basePrice) || 0;
+                        const baseDiscount = parseFloat(e.target.value) || 0;
+                        const discountedPrice = basePrice * (1 - baseDiscount / 100);
+                        setEditFormData({ 
+                          ...editFormData, 
+                          baseDiscount: e.target.value,
+                          discountedPrice: discountedPrice.toFixed(2)
+                        });
+                      }}
                       min="0"
                       max="100"
                       step="0.01"
                       required
                       disabled={isSubmitting}
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Discounted Price (₹) *</label>
+                    <input
+                      type="number"
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                      value={editFormData.discountedPrice}
+                      onChange={(e) => {
+                        const basePrice = parseFloat(editFormData.basePrice) || 0;
+                        const discountedPrice = parseFloat(e.target.value) || 0;
+                        const discountPercentage = basePrice > 0 ? ((basePrice - discountedPrice) / basePrice * 100) : 0;
+                        setEditFormData({ 
+                          ...editFormData, 
+                          discountedPrice: e.target.value,
+                          baseDiscount: Math.max(0, discountPercentage).toFixed(2)
+                        });
+                      }}
+                      min="0"
+                      step="0.01"
+                      required
+                      disabled={isSubmitting}
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Auto-calculated from price and discount</p>
                   </div>
                 </div>
               </div>
@@ -435,7 +508,7 @@ export default function AllProductsPage() {
         <table className="min-w-full text-left text-sm text-gray-700">
           <thead className="bg-gradient-to-r from-orange-400 to-orange-500 text-white uppercase text-xs">
             <tr>
-              {["Image", "Name", "Base Price", "Base Discount", "Created By", "Actions"].map((head) => (
+              {["Image", "Product Name", "Product Price", "Discount", "Discounted Price", "Created/Updated By", "Actions"].map((head) => (
                 <th key={head} className="px-6 py-4">{head}</th>
               ))}
             </tr>
@@ -470,11 +543,43 @@ export default function AllProductsPage() {
                     </span>
                   </td>
                   <td className="px-6 py-4">
+                    <div className="text-orange-600 font-bold">
+                      ₹{(product.discountedPrice || product.basePrice * (1 - (product.baseDiscount || 0) / 100) || 0).toLocaleString()}
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      Save ₹{((product.basePrice || 0) - (product.discountedPrice || product.basePrice * (1 - (product.baseDiscount || 0) / 100) || 0)).toLocaleString()}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4">
                     <div>
-                      <div className="font-medium">{product.createdBy?.name || 'N/A'}</div>
-                      <div className="text-xs text-gray-500">
-                        {new Date(product.createdAt).toLocaleDateString()}
+                      <div className="font-medium text-blue-600">
+                        Created: {
+                          typeof product.createdBy === 'object' && product.createdBy?.name 
+                            ? product.createdBy.name 
+                            : typeof product.createdBy === 'string' 
+                            ? 'Loading...' 
+                            : 'Unknown'
+                        }
                       </div>
+                      <div className="text-xs text-gray-500">
+                        {product.createdAt ? new Date(product.createdAt).toLocaleDateString() : 'Unknown date'}
+                      </div>
+                      {product.updatedBy && (
+                        <>
+                          <div className="font-medium text-green-600 mt-1">
+                            Updated: {
+                              typeof product.updatedBy === 'object' && product.updatedBy?.name 
+                                ? product.updatedBy.name 
+                                : typeof product.updatedBy === 'string' 
+                                ? 'Loading...' 
+                                : 'Unknown'
+                            }
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {product.updatedAt ? new Date(product.updatedAt).toLocaleDateString() : 'Unknown date'}
+                          </div>
+                        </>
+                      )}
                     </div>
                   </td>
                   <td className="px-6 py-4">
@@ -499,7 +604,7 @@ export default function AllProductsPage() {
               ))
             ) : (
               <tr>
-                <td colSpan="6" className="text-center py-12 text-gray-500">
+                <td colSpan="7" className="text-center py-12 text-gray-500">
                   <div className="flex flex-col items-center">
                     <FaImage className="text-6xl text-gray-300 mb-4" />
                     <p className="text-lg">No products found</p>

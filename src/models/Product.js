@@ -22,10 +22,19 @@ const ProductSchema = new mongoose.Schema({
     max: [100, 'Base discount cannot exceed 100%'],
     default: 0,
   },
+  discountedPrice: {
+    type: Number,
+    required: [true, 'Discounted price is required'],
+    min: [0, 'Discounted price cannot be negative'],
+  },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true,
+  },
+  updatedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
   },
   isActive: {
     type: Boolean,

@@ -26,7 +26,7 @@ export async function GET(request) {
     
     const pricing = await DealerPricing.find(query)
       .populate('dealer', 'name email company roleApplied')
-      .populate('product', 'name image basePrice baseDiscount')
+      .populate('product', 'name image basePrice baseDiscount discountedPrice')
       .populate('createdBy', 'name email')
       .sort({ createdAt: -1 });
     
@@ -67,12 +67,22 @@ export async function POST(request) {
     }
     
     const body = await request.json();
-    const { dealerId, productId, dealerPrice, distributorPrice } = body;
+    const { 
+      dealerId, 
+      productId, 
+      dealerPrice, 
+      distributorPrice,
+      dealerDiscountedPrice,
+      distributorDiscountedPrice,
+      dealerDiscountPercentage,
+      distributorDiscountPercentage
+    } = body;
     
     // Validate required fields
-    if (!dealerId || !productId || dealerPrice === undefined || distributorPrice === undefined) {
+    if (!dealerId || !productId || dealerPrice === undefined || distributorPrice === undefined || 
+        dealerDiscountedPrice === undefined || distributorDiscountedPrice === undefined) {
       return NextResponse.json(
-        { success: false, message: 'Dealer ID, product ID, dealer price, and distributor price are required' },
+        { success: false, message: 'All pricing fields are required' },
         { status: 400 }
       );
     }
@@ -96,7 +106,7 @@ export async function POST(request) {
     }
     
     // Validate prices
-    if (dealerPrice < 0 || distributorPrice < 0) {
+    if (dealerPrice < 0 || distributorPrice < 0 || dealerDiscountedPrice < 0 || distributorDiscountedPrice < 0) {
       return NextResponse.json(
         { success: false, message: 'Prices cannot be negative' },
         { status: 400 }
@@ -106,6 +116,28 @@ export async function POST(request) {
     if (dealerPrice > product.basePrice || distributorPrice > product.basePrice) {
       return NextResponse.json(
         { success: false, message: 'Dealer and distributor prices cannot exceed base product price' },
+        { status: 400 }
+      );
+    }
+    
+    if (dealerDiscountedPrice > dealerPrice || distributorDiscountedPrice > distributorPrice) {
+      return NextResponse.json(
+        { success: false, message: 'Discounted prices cannot exceed their respective base prices' },
+        { status: 400 }
+      );
+    }
+    
+    // Validate discount percentages if provided
+    if (dealerDiscountPercentage !== undefined && (dealerDiscountPercentage < 0 || dealerDiscountPercentage > 100)) {
+      return NextResponse.json(
+        { success: false, message: 'Discount percentages must be between 0 and 100' },
+        { status: 400 }
+      );
+    }
+    
+    if (distributorDiscountPercentage !== undefined && (distributorDiscountPercentage < 0 || distributorDiscountPercentage > 100)) {
+      return NextResponse.json(
+        { success: false, message: 'Discount percentages must be between 0 and 100' },
         { status: 400 }
       );
     }
@@ -123,11 +155,22 @@ export async function POST(request) {
        existingPricing.basePrice = product.basePrice;
        existingPricing.dealerPrice = dealerPrice;
        existingPricing.distributorPrice = distributorPrice;
+       existingPricing.dealerDiscountedPrice = dealerDiscountedPrice;
+       existingPricing.distributorDiscountedPrice = distributorDiscountedPrice;
+       
+       // Calculate discount percentages if not provided
+       existingPricing.dealerDiscountPercentage = dealerDiscountPercentage !== undefined 
+         ? dealerDiscountPercentage 
+         : ((dealerPrice - dealerDiscountedPrice) / dealerPrice * 100);
+       existingPricing.distributorDiscountPercentage = distributorDiscountPercentage !== undefined 
+         ? distributorDiscountPercentage 
+         : ((distributorPrice - distributorDiscountedPrice) / distributorPrice * 100);
+       
       await existingPricing.save();
       
       await existingPricing.populate([
         { path: 'dealer', select: 'name email company roleApplied' },
-        { path: 'product', select: 'name image basePrice baseDiscount' },
+        { path: 'product', select: 'name image basePrice baseDiscount discountedPrice' },
         { path: 'createdBy', select: 'name email' }
       ]);
       
@@ -145,6 +188,14 @@ export async function POST(request) {
          basePrice: product.basePrice,
          dealerPrice: dealerPrice,
          distributorPrice: distributorPrice,
+         dealerDiscountedPrice: dealerDiscountedPrice,
+         distributorDiscountedPrice: distributorDiscountedPrice,
+         dealerDiscountPercentage: dealerDiscountPercentage !== undefined 
+           ? dealerDiscountPercentage 
+           : ((dealerPrice - dealerDiscountedPrice) / dealerPrice * 100),
+         distributorDiscountPercentage: distributorDiscountPercentage !== undefined 
+           ? distributorDiscountPercentage 
+           : ((distributorPrice - distributorDiscountedPrice) / distributorPrice * 100),
          createdBy: decoded.id
        });
       
@@ -152,7 +203,7 @@ export async function POST(request) {
       
       await newPricing.populate([
         { path: 'dealer', select: 'name email company roleApplied' },
-        { path: 'product', select: 'name image basePrice baseDiscount' },
+        { path: 'product', select: 'name image basePrice baseDiscount discountedPrice' },
         { path: 'createdBy', select: 'name email' }
       ]);
       

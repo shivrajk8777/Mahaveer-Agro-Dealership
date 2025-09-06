@@ -153,7 +153,7 @@ export default function DealershipDetailsView() {
     }
   };
 
-  const handlePricingUpdate = async (productId, dealerPrice, distributorPrice) => {
+  const handlePricingUpdate = async (productId, pricingData) => {
     try {
       setSavingPricing(true);
       const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
@@ -177,8 +177,12 @@ export default function DealershipDetailsView() {
         body: JSON.stringify({
           dealerId: dealerId,
           productId: productId,
-          dealerPrice: parseFloat(dealerPrice),
-          distributorPrice: parseFloat(distributorPrice)
+          dealerPrice: pricingData.dealerPrice,
+          distributorPrice: pricingData.distributorPrice,
+          dealerDiscountedPrice: pricingData.dealerDiscountedPrice,
+          distributorDiscountedPrice: pricingData.distributorDiscountedPrice,
+          dealerDiscountPercentage: pricingData.dealerDiscountPercentage,
+          distributorDiscountPercentage: pricingData.distributorDiscountPercentage
         }),
       });
 
@@ -482,6 +486,10 @@ export default function DealershipDetailsView() {
                       const defaultDealerPrice = existingPricing?.dealerPrice || (basePrice * (1 - baseDiscount / 100) * 0.95);
                       const defaultDistributorPrice = existingPricing?.distributorPrice || (basePrice * (1 - baseDiscount / 100) * 0.90);
                       
+                      // Calculate default discounted prices (use base discount as default)
+                      const defaultDealerDiscountedPrice = existingPricing?.dealerDiscountedPrice || (defaultDealerPrice * (1 - baseDiscount / 100));
+                      const defaultDistributorDiscountedPrice = existingPricing?.distributorDiscountedPrice || (defaultDistributorPrice * (1 - baseDiscount / 100));
+                      
                       return (
                         <div key={product._id || index} className="border border-orange-200 rounded-lg p-3 bg-orange-50">
                           {/* Product Header - Compact */}
@@ -497,7 +505,12 @@ export default function DealershipDetailsView() {
                               <h3 className="text-sm font-semibold text-gray-800 truncate">{product.name}</h3>
                               <div className="text-xs text-gray-600 flex gap-4">
                                 <span>Base: ₹{basePrice.toLocaleString()}</span>
-                                <span>Discount: {baseDiscount}%</span>
+                                <span>Product Discount: {baseDiscount}%</span>
+                                {product.discountedPrice && (
+                                  <span className="text-green-600 font-medium">
+                                    Product Discounted: ₹{product.discountedPrice.toLocaleString()}
+                                  </span>
+                                )}
                               </div>
                             </div>
                             <div className="text-xs text-gray-500 text-right">
@@ -510,9 +523,9 @@ export default function DealershipDetailsView() {
                             </div>
                           </div>
                           
-                          {/* Compact Pricing Form */}
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-                            {/* Price Input */}
+                          {/* Enhanced Pricing Form with Discounted Prices */}
+                          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                            {/* Base Price Input */}
                             <div>
                               <label className="block text-xs font-medium text-gray-700 mb-1">
                                 {dealership.roleApplied === 'dealer' ? 'Dealer' : 'Distributor'} Price (₹)
@@ -535,16 +548,60 @@ export default function DealershipDetailsView() {
                                 id={`price-${product._id}`}
                                 onChange={(e) => {
                                   const price = parseFloat(e.target.value) || 0;
-                                  const discount = ((basePrice - price) / basePrice * 100);
-                                  const discountInput = document.getElementById(`discount-${product._id}`);
-                                  if (discountInput) {
-                                    discountInput.value = Math.max(0, discount).toFixed(1);
+                                  const discountedPriceInput = document.getElementById(`discounted-price-${product._id}`);
+                                  const discountPercentageInput = document.getElementById(`discount-percentage-${product._id}`);
+                                  
+                                  // Auto-calculate discounted price based on base discount
+                                  if (discountedPriceInput) {
+                                    const discountedPrice = price * (1 - baseDiscount / 100);
+                                    discountedPriceInput.value = Math.max(0, discountedPrice).toFixed(2);
+                                  }
+                                  
+                                  // Update discount percentage
+                                  if (discountPercentageInput) {
+                                    discountPercentageInput.value = baseDiscount.toFixed(1);
                                   }
                                 }}
                               />
                             </div>
                             
-                            {/* Discount Input */}
+                            {/* Discounted Price Input */}
+                            <div>
+                              <label className="block text-xs font-medium text-gray-700 mb-1">
+                                Discounted Price (₹)
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                defaultValue={dealership.roleApplied === 'dealer' 
+                                  ? (existingPricing?.dealerDiscountedPrice || defaultDealerDiscountedPrice).toFixed(2)
+                                  : (existingPricing?.distributorDiscountedPrice || defaultDistributorDiscountedPrice).toFixed(2)
+                                }
+                                className={`w-full border border-gray-300 px-2 py-1 text-sm rounded focus:ring-1 focus:outline-none ${
+                                  dealership.roleApplied === 'dealer' 
+                                    ? 'focus:ring-orange-500' 
+                                    : 'focus:ring-blue-500'
+                                }`}
+                                placeholder="Discounted price"
+                                id={`discounted-price-${product._id}`}
+                                onChange={(e) => {
+                                  const discountedPrice = parseFloat(e.target.value) || 0;
+                                  const priceInput = document.getElementById(`price-${product._id}`);
+                                  const discountPercentageInput = document.getElementById(`discount-percentage-${product._id}`);
+                                  
+                                  if (priceInput && discountPercentageInput) {
+                                    const basePrice = parseFloat(priceInput.value) || 0;
+                                    if (basePrice > 0) {
+                                      const discountPercentage = ((basePrice - discountedPrice) / basePrice * 100);
+                                      discountPercentageInput.value = Math.max(0, discountPercentage).toFixed(1);
+                                    }
+                                  }
+                                }}
+                              />
+                            </div>
+                            
+                            {/* Discount Percentage Input */}
                             <div>
                               <label className="block text-xs font-medium text-gray-700 mb-1">
                                 Discount (%)
@@ -555,8 +612,8 @@ export default function DealershipDetailsView() {
                                 max="100"
                                 step="0.1"
                                 defaultValue={dealership.roleApplied === 'dealer' 
-                                  ? ((basePrice - (existingPricing?.dealerPrice || defaultDealerPrice)) / basePrice * 100).toFixed(1)
-                                  : ((basePrice - (existingPricing?.distributorPrice || defaultDistributorPrice)) / basePrice * 100).toFixed(1)
+                                  ? (existingPricing?.dealerDiscountPercentage || baseDiscount).toFixed(1)
+                                  : (existingPricing?.distributorDiscountPercentage || baseDiscount).toFixed(1)
                                 }
                                 className={`w-full border border-gray-300 px-2 py-1 text-sm rounded focus:ring-1 focus:outline-none ${
                                   dealership.roleApplied === 'dealer' 
@@ -564,13 +621,16 @@ export default function DealershipDetailsView() {
                                     : 'focus:ring-blue-500'
                                 }`}
                                 placeholder="Discount %"
-                                id={`discount-${product._id}`}
+                                id={`discount-percentage-${product._id}`}
                                 onChange={(e) => {
-                                  const discount = parseFloat(e.target.value) || 0;
-                                  const price = basePrice * (1 - discount / 100);
+                                  const discountPercentage = parseFloat(e.target.value) || 0;
                                   const priceInput = document.getElementById(`price-${product._id}`);
-                                  if (priceInput) {
-                                    priceInput.value = Math.max(0, price).toFixed(2);
+                                  const discountedPriceInput = document.getElementById(`discounted-price-${product._id}`);
+                                  
+                                  if (priceInput && discountedPriceInput) {
+                                    const basePrice = parseFloat(priceInput.value) || 0;
+                                    const discountedPrice = basePrice * (1 - discountPercentage / 100);
+                                    discountedPriceInput.value = Math.max(0, discountedPrice).toFixed(2);
                                   }
                                 }}
                               />
@@ -580,12 +640,14 @@ export default function DealershipDetailsView() {
                             <button
                               onClick={() => {
                                 const price = document.getElementById(`price-${product._id}`).value;
+                                const discountedPrice = document.getElementById(`discounted-price-${product._id}`).value;
+                                const discountPercentage = document.getElementById(`discount-percentage-${product._id}`).value;
                                 
-                                if (!price) {
+                                if (!price || !discountedPrice) {
                                   Swal.fire({
                                     icon: 'error',
                                     title: 'Missing Price',
-                                    text: `Please enter ${dealership.roleApplied} price`,
+                                    text: 'Please enter both base price and discounted price',
                                     confirmButtonColor: '#ef4444',
                                   });
                                   return;
@@ -601,11 +663,27 @@ export default function DealershipDetailsView() {
                                   return;
                                 }
                                 
-                                // Pass the price for the correct role, and base price for the other role
-                                const dealerPrice = dealership.roleApplied === 'dealer' ? price : basePrice;
-                                const distributorPrice = dealership.roleApplied === 'distributor' ? price : basePrice;
+                                if (parseFloat(discountedPrice) > parseFloat(price)) {
+                                  Swal.fire({
+                                    icon: 'error',
+                                    title: 'Invalid Discounted Price',
+                                    text: 'Discounted price cannot exceed base price',
+                                    confirmButtonColor: '#ef4444',
+                                  });
+                                  return;
+                                }
                                 
-                                handlePricingUpdate(product._id, dealerPrice, distributorPrice);
+                                // Prepare pricing data
+                                const pricingData = {
+                                  dealerPrice: dealership.roleApplied === 'dealer' ? parseFloat(price) : basePrice,
+                                  distributorPrice: dealership.roleApplied === 'distributor' ? parseFloat(price) : basePrice,
+                                  dealerDiscountedPrice: dealership.roleApplied === 'dealer' ? parseFloat(discountedPrice) : basePrice,
+                                  distributorDiscountedPrice: dealership.roleApplied === 'distributor' ? parseFloat(discountedPrice) : basePrice,
+                                  dealerDiscountPercentage: dealership.roleApplied === 'dealer' ? parseFloat(discountPercentage) : 0,
+                                  distributorDiscountPercentage: dealership.roleApplied === 'distributor' ? parseFloat(discountPercentage) : 0
+                                };
+                                
+                                handlePricingUpdate(product._id, pricingData);
                               }}
                               disabled={savingPricing}
                               className={`w-full px-3 py-1 text-sm rounded transition font-medium flex items-center justify-center gap-1 ${
@@ -619,14 +697,30 @@ export default function DealershipDetailsView() {
                             </button>
                           </div>
                           
-                          {/* Current Pricing Display - Compact */}
+                          {/* Current Pricing Display - Enhanced */}
                           {existingPricing && (
-                            <div className="mt-2 p-2 bg-green-50 border border-green-200 rounded text-xs">
-                              <span className="text-green-700 font-medium">Current: </span>
-                              <span>₹{(dealership.roleApplied === 'dealer' ? existingPricing.dealerPrice : existingPricing.distributorPrice)?.toLocaleString()}</span>
-                              <span className="text-green-600 ml-2">
-                                ({((basePrice - (dealership.roleApplied === 'dealer' ? existingPricing.dealerPrice : existingPricing.distributorPrice)) / basePrice * 100).toFixed(1)}% off)
-                              </span>
+                            <div className="mt-2 p-3 bg-green-50 border border-green-200 rounded text-xs">
+                              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                                <div>
+                                  <span className="text-green-700 font-medium">Base Price:</span>
+                                  <div className="font-semibold">₹{(dealership.roleApplied === 'dealer' ? existingPricing.dealerPrice : existingPricing.distributorPrice)?.toLocaleString()}</div>
+                                </div>
+                                <div>
+                                  <span className="text-green-700 font-medium">Discounted:</span>
+                                  <div className="font-semibold text-green-600">₹{(dealership.roleApplied === 'dealer' ? existingPricing.dealerDiscountedPrice : existingPricing.distributorDiscountedPrice)?.toLocaleString()}</div>
+                                </div>
+                                <div>
+                                  <span className="text-green-700 font-medium">Discount:</span>
+                                  <div className="font-semibold text-orange-600">{(dealership.roleApplied === 'dealer' ? existingPricing.dealerDiscountPercentage : existingPricing.distributorDiscountPercentage)?.toFixed(1)}%</div>
+                                </div>
+                                <div>
+                                  <span className="text-green-700 font-medium">You Save:</span>
+                                  <div className="font-semibold text-red-600">
+                                    ₹{((dealership.roleApplied === 'dealer' ? existingPricing.dealerPrice : existingPricing.distributorPrice) - 
+                                      (dealership.roleApplied === 'dealer' ? existingPricing.dealerDiscountedPrice : existingPricing.distributorDiscountedPrice)).toLocaleString()}
+                                  </div>
+                                </div>
+                              </div>
                             </div>
                           )}
                         </div>

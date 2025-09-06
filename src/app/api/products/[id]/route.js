@@ -72,10 +72,11 @@ export async function PUT(request, { params }) {
     const name = formData.get('name');
     const basePrice = formData.get('basePrice');
     const baseDiscount = formData.get('baseDiscount');
+    const discountedPrice = formData.get('discountedPrice');
     const image = formData.get('image');
 
     // Validation
-    if (!name || !basePrice || isNaN(basePrice) || parseFloat(basePrice) < 0) {
+    if (!name || !basePrice || !discountedPrice || isNaN(basePrice) || parseFloat(basePrice) < 0) {
       return NextResponse.json(
         { success: false, message: 'Invalid product data' },
         { status: 400 }
@@ -89,12 +90,34 @@ export async function PUT(request, { params }) {
       );
     }
 
+    if (isNaN(discountedPrice) || parseFloat(discountedPrice) < 0) {
+      return NextResponse.json(
+        { success: false, message: 'Discounted price must be greater than or equal to 0' },
+        { status: 400 }
+      );
+    }
+
+    if (parseFloat(discountedPrice) > parseFloat(basePrice)) {
+      return NextResponse.json(
+        { success: false, message: 'Discounted price cannot be greater than base price' },
+        { status: 400 }
+      );
+    }
+
     // Update fields
     product.name = name.trim();
     product.basePrice = parseFloat(basePrice);
+    product.discountedPrice = parseFloat(discountedPrice);
+    product.updatedBy = decoded.id; // Set the user who is updating
+    
     if (baseDiscount !== null && baseDiscount !== undefined) {
       product.baseDiscount = parseFloat(baseDiscount);
     }
+    
+    // Ensure updatedAt is set
+    product.updatedAt = new Date();
+    
+    console.log('Updating product with updatedBy:', decoded.id);
 
     // Handle image update
     if (image && image.size > 0) {
@@ -133,7 +156,10 @@ export async function PUT(request, { params }) {
     }
 
     await product.save();
-    await product.populate('createdBy', 'name email');
+    await product.populate([
+      { path: 'createdBy', select: 'name email' },
+      { path: 'updatedBy', select: 'name email' }
+    ]);
 
     return NextResponse.json({
       success: true,
