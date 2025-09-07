@@ -8,6 +8,7 @@ export default function DealershipOrderRequest() {
   const [remarks, setRemarks] = useState("");
   const [products, setProducts] = useState([]);
   const [dealerInfo, setDealerInfo] = useState(null);
+  const [dealerPricing, setDealerPricing] = useState([]);
   const [loading, setLoading] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
   const router = useRouter();
@@ -22,6 +23,7 @@ export default function DealershipOrderRequest() {
       setAuthLoading(false);
       fetchDealerInfo();
       fetchProducts();
+      fetchDealerPricing();
     };
 
     checkAuth();
@@ -60,6 +62,76 @@ export default function DealershipOrderRequest() {
       }
     } catch (error) {
       console.error('Error fetching products:', error);
+    }
+  };
+
+  const fetchDealerPricing = async () => {
+    try {
+      const token = localStorage.getItem('adminToken');
+      
+      // First, get dealer info to get the dealer ID
+      const dealerResponse = await fetch('/api/dealers/me', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      if (dealerResponse.ok) {
+        const dealerData = await dealerResponse.json();
+        const dealerId = dealerData.dealer._id || dealerData.dealer.id;
+        
+        // Now fetch pricing data for this specific dealer
+        const pricingResponse = await fetch(`/api/dealer-pricing?dealerId=${dealerId}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        
+        if (pricingResponse.ok) {
+          const pricingData = await pricingResponse.json();
+          setDealerPricing(pricingData.data || []);
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching dealer pricing:', error);
+    }
+  };
+
+  // Helper function to get the correct price for a product
+  const getProductPrice = (product) => {
+    // Find dealer-specific pricing for this product
+    const dealerPrice = dealerPricing.find(pricing => {
+      // Try different ways to match the product ID
+      const productId = product.id || product._id;
+      const pricingProductId = pricing.product?._id || pricing.product?.id || pricing.productId;
+      
+      return productId && pricingProductId && (productId === pricingProductId);
+    });
+    
+    if (dealerPrice) {
+      // Return dealer-specific price
+      const roleApplied = dealerInfo?.roleApplied || 'dealer';
+      const price = roleApplied === 'dealer' ? dealerPrice.dealerPrice : dealerPrice.distributorPrice;
+      
+      // Make sure price is a valid number
+      const finalPrice = typeof price === 'number' && price > 0 ? price : product.basePrice || 0;
+      
+      return {
+        price: finalPrice,
+        isCustomPrice: true,
+        label: roleApplied === 'dealer' ? 'Dealer Price' : 'Distributor Price'
+      };
+    } else {
+      // Return discounted base price if no dealer-specific pricing
+      const basePrice = product.basePrice || 0;
+      const baseDiscount = product.baseDiscount || 0;
+      const discountedPrice = basePrice * (1 - baseDiscount / 100);
+      
+      return {
+        price: discountedPrice,
+        isCustomPrice: false,
+        label: baseDiscount > 0 ? 'Discounted Base Price' : 'Base Price'
+      };
     }
   };
 
@@ -155,59 +227,207 @@ export default function DealershipOrderRequest() {
       <form onSubmit={handleSubmit} className="space-y-6">
         <h2 className="text-lg font-semibold text-orange-600">Product Order</h2>
 
-        {orderItems.map((item, index) => (
-          <div key={index} className="grid sm:grid-cols-2 md:grid-cols-3 gap-4 items-end">
-            <div>
-              <label className="block text-sm text-gray-600 mb-1">Select Product</label>
-              <select
-                value={item.productId}
-                onChange={(e) => handleChange(index, "productId", e.target.value)}
-                className="w-full border rounded px-3 py-2"
-                required
-              >
-                <option value="">Select Product</option>
-                {products.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name} - ₹{product.basePrice}
-                  </option>
-                ))}
-              </select>
-            </div>
+        {orderItems.map((item, index) => {
+          const selectedProduct = products.find(p => p.id === item.productId);
+          const priceInfo = selectedProduct ? getProductPrice(selectedProduct) : null;
+          const itemTotal = priceInfo && item.quantity ? priceInfo.price * item.quantity : 0;
 
-            <div>
-              <label className="block text-sm text-gray-600 mb-1">Quantity</label>
-              <input
-                type="number"
-                value={item.quantity}
-                onChange={(e) => handleChange(index, "quantity", parseInt(e.target.value) || "")}
-                className="w-full border rounded px-3 py-2"
-                placeholder="e.g. 5"
-                min="1"
-                required
-              />
-            </div>
+          return (
+            <div key={index} className="border border-gray-200 rounded-lg p-6 bg-gray-50">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                {/* Product Selection - Takes more space */}
+                <div className="lg:col-span-5">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Select Product</label>
+                  <select
+                    value={item.productId}
+                    onChange={(e) => handleChange(index, "productId", e.target.value)}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                    required
+                  >
+                    <option value="">Choose a product...</option>
+                    {products.map((product) => {
+                      const productPriceInfo = getProductPrice(product);
+                      return (
+                        <option key={product.id} value={product.id}>
+                          {product.name}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  
+                  {/* Price Information Display */}
+                  {priceInfo && selectedProduct && (
+                    <div className="mt-3 p-3 bg-white border border-gray-200 rounded-lg">
+                      <div className="grid grid-cols-2 gap-3 text-sm">
+                        <div>
+                          <span className="text-gray-600">Base Price:</span>
+                          <div className="font-semibold text-gray-800">₹{selectedProduct.basePrice?.toLocaleString()}</div>
+                        </div>
+                        <div>
+                          <span className="text-gray-600">{priceInfo.label}:</span>
+                          <div className={`font-semibold ${priceInfo.isCustomPrice ? 'text-green-600' : 'text-blue-600'}`}>
+                            ₹{priceInfo.price.toLocaleString()}
+                            {priceInfo.isCustomPrice && (
+                              <span className="ml-1 text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Custom</span>
+                            )}
+                          </div>
+                        </div>
+                        {priceInfo.isCustomPrice && selectedProduct.basePrice && (
+                          <div className="col-span-2">
+                            <span className="text-gray-600">You Save:</span>
+                            <div className="font-semibold text-red-600">
+                              ₹{(selectedProduct.basePrice - priceInfo.price).toLocaleString()} 
+                              <span className="text-xs ml-1">
+                                ({(((selectedProduct.basePrice - priceInfo.price) / selectedProduct.basePrice) * 100).toFixed(1)}% off)
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
 
-            <div className="flex items-end gap-2">
-              {index === 0 ? (
-                <button
-                  type="button"
-                  onClick={addNewItem}
-                  className="px-4 py-2 bg-orange-600 text-white rounded hover:bg-orange-700 text-sm"
-                >
-                  + Add Item
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => removeItem(index)}
-                  className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 text-sm"
-                >
-                  Remove
-                </button>
-              )}
+                {/* Quantity */}
+                <div className="lg:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Quantity</label>
+                  <input
+                    type="number"
+                    value={item.quantity}
+                    onChange={(e) => handleChange(index, "quantity", parseInt(e.target.value) || "")}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                    placeholder="Qty"
+                    min="1"
+                    required
+                  />
+                </div>
+
+                {/* Item Total */}
+                <div className="lg:col-span-3">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Item Total</label>
+                  <div className="w-full border border-gray-300 rounded-lg px-3 py-2 bg-blue-50 text-blue-800 font-bold text-lg">
+                    ₹{itemTotal.toLocaleString()}
+                  </div>
+                  {priceInfo && item.quantity && (
+                    <div className="text-xs text-gray-500 mt-1">
+                      ₹{priceInfo.price.toLocaleString()} × {item.quantity}
+                    </div>
+                  )}
+                </div>
+
+                {/* Action Button */}
+                <div className="lg:col-span-2 flex items-end">
+                  {index === 0 ? (
+                    <button
+                      type="button"
+                      onClick={addNewItem}
+                      className="w-full px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors font-medium"
+                    >
+                      + Add Item
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => removeItem(index)}
+                      className="w-full px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        {/* Order Summary */}
+        {orderItems.some(item => item.productId && item.quantity) && (
+          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-6 shadow-sm">
+            <h3 className="text-xl font-bold text-blue-800 mb-4 flex items-center">
+              <svg className="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              Order Summary
+            </h3>
+            <div className="space-y-3">
+              {orderItems.filter(item => item.productId && item.quantity).map((item, index) => {
+                const selectedProduct = products.find(p => p.id === item.productId);
+                const priceInfo = selectedProduct ? getProductPrice(selectedProduct) : null;
+                const itemTotal = priceInfo ? priceInfo.price * item.quantity : 0;
+                const baseTotal = selectedProduct ? selectedProduct.basePrice * item.quantity : 0;
+                const savings = baseTotal - itemTotal;
+                
+                return (
+                  <div key={index} className="bg-white rounded-lg p-4 border border-blue-100">
+                    <div className="flex justify-between items-start mb-2">
+                      <div className="flex-1">
+                        <h4 className="font-semibold text-gray-800">{selectedProduct?.name}</h4>
+                        <div className="text-sm text-gray-600 mt-1">
+                          <span>Quantity: {item.quantity}</span>
+                          {priceInfo && (
+                            <span className="ml-4">
+                              Unit Price: ₹{priceInfo.price.toLocaleString()}
+                              {priceInfo.isCustomPrice && (
+                                <span className="ml-1 text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Custom</span>
+                              )}
+                            </span>
+                          )}
+                        </div>
+                        {savings > 0 && (
+                          <div className="text-sm text-green-600 mt-1">
+                            You save: ₹{savings.toLocaleString()} vs base price
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-right">
+                        <div className="font-bold text-lg text-blue-800">₹{itemTotal.toLocaleString()}</div>
+                        {baseTotal > itemTotal && (
+                          <div className="text-sm text-gray-500 line-through">₹{baseTotal.toLocaleString()}</div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              
+              <div className="border-t-2 border-blue-300 pt-4 mt-4">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <span className="text-xl font-bold text-blue-900">Total Amount:</span>
+                    <div className="text-sm text-gray-600">
+                      {orderItems.filter(item => item.productId && item.quantity).length} item(s)
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-2xl font-bold text-blue-900">
+                      ₹{orderItems.reduce((total, item) => {
+                        const selectedProduct = products.find(p => p.id === item.productId);
+                        const priceInfo = selectedProduct ? getProductPrice(selectedProduct) : null;
+                        const itemTotal = priceInfo && item.quantity ? priceInfo.price * item.quantity : 0;
+                        return total + itemTotal;
+                      }, 0).toLocaleString()}
+                    </div>
+                    {(() => {
+                      const totalSavings = orderItems.reduce((savings, item) => {
+                        const selectedProduct = products.find(p => p.id === item.productId);
+                        const priceInfo = selectedProduct ? getProductPrice(selectedProduct) : null;
+                        const itemTotal = priceInfo && item.quantity ? priceInfo.price * item.quantity : 0;
+                        const baseTotal = selectedProduct ? selectedProduct.basePrice * item.quantity : 0;
+                        return savings + (baseTotal - itemTotal);
+                      }, 0);
+                      
+                      return totalSavings > 0 && (
+                        <div className="text-sm text-green-600">
+                          Total Savings: ₹{totalSavings.toLocaleString()}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-        ))}
+        )}
 
         <div>
           <label className="block text-sm text-gray-600 mb-1">Additional Notes</label>

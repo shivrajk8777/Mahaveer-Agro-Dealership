@@ -9,6 +9,8 @@ export default function AcceptOrderRequests() {
   const [authLoading, setAuthLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [dealerPricing, setDealerPricing] = useState({});
+  const [products, setProducts] = useState({});
   const [pagination, setPagination] = useState({
     current: 1,
     total: 1,
@@ -32,6 +34,7 @@ export default function AcceptOrderRequests() {
   useEffect(() => {
     if (!authLoading) {
       fetchOrders();
+      fetchProducts();
     }
   }, [authLoading, pagination.current, search, statusFilter]);
 
@@ -57,6 +60,10 @@ export default function AcceptOrderRequests() {
         const data = await response.json();
         setOrders(data.orders);
         setPagination(data.pagination);
+        
+        // Fetch pricing data for each unique dealer
+        const uniqueDealerIds = [...new Set(data.orders.map(order => order.dealerId))];
+        await fetchDealerPricingForOrders(uniqueDealerIds);
       } else {
         console.error('Failed to fetch orders');
       }
@@ -65,6 +72,83 @@ export default function AcceptOrderRequests() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const fetchProducts = async () => {
+    try {
+      const token = localStorage.getItem('adminToken');
+      const response = await fetch('/api/products', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        const productsMap = {};
+        data.products.forEach(product => {
+          productsMap[product._id || product.id] = product;
+        });
+        setProducts(productsMap);
+      }
+    } catch (error) {
+      console.error('Error fetching products:', error);
+    }
+  };
+
+  const fetchDealerPricingForOrders = async (dealerIds) => {
+    try {
+      const token = localStorage.getItem('adminToken');
+      const pricingPromises = dealerIds.map(async (dealerId) => {
+        const response = await fetch(`/api/dealer-pricing?dealerId=${dealerId}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          return { dealerId, pricing: data.data || [] };
+        }
+        return { dealerId, pricing: [] };
+      });
+      
+      const results = await Promise.all(pricingPromises);
+      const pricingMap = {};
+      results.forEach(({ dealerId, pricing }) => {
+        pricingMap[dealerId] = pricing;
+      });
+      
+      setDealerPricing(pricingMap);
+    } catch (error) {
+      console.error('Error fetching dealer pricing:', error);
+    }
+  };
+
+  // Helper function to get correct price for an item
+  const getCorrectPrice = (item, dealerId, dealerRole) => {
+    const product = products[item.productId];
+    const dealerPricingList = dealerPricing[dealerId] || [];
+    
+    // Find dealer-specific pricing
+    const customPricing = dealerPricingList.find(pricing => 
+      (pricing.product?._id === item.productId || pricing.product?.id === item.productId)
+    );
+    
+    if (customPricing && product) {
+      // Use dealer-specific pricing
+      const unitPrice = dealerRole === 'dealer' ? customPricing.dealerPrice : customPricing.distributorPrice;
+      return unitPrice * item.quantity;
+    } else if (product) {
+      // Use base price with discount
+      const basePrice = product.basePrice || 0;
+      const baseDiscount = product.baseDiscount || 0;
+      const unitPrice = basePrice * (1 - baseDiscount / 100);
+      return unitPrice * item.quantity;
+    }
+    
+    // Fallback to original order data
+    return item.totalPrice;
   };
 
   const handleStatusUpdate = async (orderId, action, remarks = '') => {
@@ -269,7 +353,7 @@ export default function AcceptOrderRequests() {
                     Dealer: {order.dealerName} | {order.dealerLocation}
                   </p>
                   <p className="text-sm text-gray-600">Date: {new Date(order.orderDate).toLocaleDateString()}</p>
-                  <p className="text-sm text-gray-600">Total: ₹{order.totalAmount.toLocaleString()}</p>
+                  <p className="text-sm text-gray-600">Total: ₹{order.items.reduce((total, item) => total + getCorrectPrice(item, order.dealerId, order.dealerRole), 0).toLocaleString()}</p>
                 </div>
                 <span
                   className={`mt-2 md:mt-0 px-3 py-1 rounded-full text-sm font-medium ${statusColors[order.status]}`}
@@ -289,7 +373,7 @@ export default function AcceptOrderRequests() {
                 <ul className="list-disc list-inside">
                   {order.items.map((item, i) => (
                     <li key={i}>
-                      {item.productName} — Qty: {item.quantity} — ₹{item.totalPrice.toLocaleString()}
+                      {item.productName} — Qty: {item.quantity} — ₹{getCorrectPrice(item, order.dealerId, order.dealerRole).toLocaleString()}
                     </li>
                   ))}
                 </ul>
