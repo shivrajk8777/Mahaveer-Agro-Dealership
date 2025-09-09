@@ -35,7 +35,7 @@ export default function AddSpareSerialNumber() {
 
       const result = await response.json();
       if (result.success) {
-        setSpares(result.data);
+        setSpares(result.spares || []);
       } else {
         Swal.fire("Error", result.message || "Failed to fetch spares!", "error");
       }
@@ -233,9 +233,9 @@ export default function AddSpareSerialNumber() {
               disabled={loading}
             >
               <option value="">-- Select Spare --</option>
-              {spares.map((spare) => (
+              {spares && spares.map((spare) => (
                 <option key={spare._id} value={spare._id}>
-                  {spare.name} (₹{spare.price.toLocaleString()})
+                  {spare.name} (₹{(spare.discountedPrice || spare.basePrice || spare.price || 0).toLocaleString()})
                 </option>
               ))}
             </select>
@@ -307,7 +307,7 @@ export default function AddSpareSerialNumber() {
               <h3 className="font-medium text-blue-800 mb-2">Summary:</h3>
               <div className="text-sm text-blue-700">
                 <p>Total Serial Numbers: {serialNumbers.filter(sn => sn.trim()).length}</p>
-                {selectedSpare && (
+                {selectedSpare && spares && (
                   <p>Spare: {spares.find(s => s._id === selectedSpare)?.name}</p>
                 )}
               </div>

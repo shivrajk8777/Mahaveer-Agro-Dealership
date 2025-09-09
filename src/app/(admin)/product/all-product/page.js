@@ -546,9 +546,7 @@ export default function AllProductsPage() {
                     <div className="text-orange-600 font-bold">
                       ₹{(product.discountedPrice || product.basePrice * (1 - (product.baseDiscount || 0) / 100) || 0).toLocaleString()}
                     </div>
-                    <div className="text-xs text-gray-500">
-                      Save ₹{((product.basePrice || 0) - (product.discountedPrice || product.basePrice * (1 - (product.baseDiscount || 0) / 100) || 0)).toLocaleString()}
-                    </div>
+                  
                   </td>
                   <td className="px-6 py-4">
                     <div>

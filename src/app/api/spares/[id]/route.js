@@ -69,11 +69,10 @@ export async function PUT(request, { params }) {
     const baseDiscount = formData.get('baseDiscount');
     const discountedPrice = formData.get('discountedPrice');
     const price = formData.get('price'); // Keep for backward compatibility
-    const stock = formData.get('stock');
     const image = formData.get('image');
 
     // Validation
-    if (!name || (!basePrice && !price) || !stock) {
+    if (!name || (!basePrice && !price)) {
       return NextResponse.json(
         { success: false, message: 'All fields are required' },
         { status: 400 }
@@ -112,12 +111,6 @@ export async function PUT(request, { params }) {
       );
     }
 
-    if (isNaN(stock) || parseInt(stock) < 0) {
-      return NextResponse.json(
-        { success: false, message: 'Invalid stock quantity' },
-        { status: 400 }
-      );
-    }
 
     // Handle image upload if new image provided
     let imageUrl = spare.image; // Keep existing image by default
@@ -152,7 +145,6 @@ export async function PUT(request, { params }) {
     spare.baseDiscount = parseFloat(finalBaseDiscount);
     spare.discountedPrice = parseFloat(finalDiscountedPrice);
     spare.price = parseFloat(finalBasePrice); // Keep for backward compatibility
-    spare.stock = parseInt(stock);
     spare.updatedBy = decoded.id; // Set the user who is updating
     spare.updatedAt = new Date(); // Ensure updatedAt is set
 

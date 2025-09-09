@@ -91,6 +91,36 @@ const OrderSchema = new mongoose.Schema(
       type: String,
       default: ''
     },
+    paymentInfo: {
+      screenshot: {
+        type: String // URL to uploaded screenshot
+      },
+      transactionId: {
+        type: String
+      },
+      paymentMethod: {
+        type: String,
+        enum: ['upi', 'bank', '']
+      },
+      accountName: {
+        type: String
+      },
+      accountNumber: {
+        type: String
+      },
+      bankName: {
+        type: String
+      },
+      ifscCode: {
+        type: String
+      },
+      upiId: {
+        type: String
+      },
+      paidAmount: {
+        type: Number
+      }
+    },
     isActive: {
       type: Boolean,
       default: true,

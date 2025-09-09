@@ -16,12 +16,28 @@ export async function GET(request) {
     
     let query = { isActive: true };
     
-    if (dealerId) {
+    // Validate and add dealerId to query
+    if (dealerId && dealerId !== 'null' && dealerId !== '[object Object]' && dealerId.length === 24) {
       query.dealer = dealerId;
+    } else if (dealerId) {
+      // Invalid dealer ID provided, return empty result
+      return NextResponse.json({
+        success: true,
+        data: [],
+        message: 'Invalid dealer ID provided'
+      });
     }
     
-    if (productId) {
+    // Validate and add productId to query
+    if (productId && productId !== 'null' && productId !== '[object Object]' && productId.length === 24) {
       query.product = productId;
+    } else if (productId) {
+      // Invalid product ID provided, return empty result
+      return NextResponse.json({
+        success: true,
+        data: [],
+        message: 'Invalid product ID provided'
+      });
     }
     
     const pricing = await DealerPricing.find(query)

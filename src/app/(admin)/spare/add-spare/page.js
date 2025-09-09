@@ -13,7 +13,6 @@ export default function AddSparePage() {
     basePrice: "",
     baseDiscount: "",
     discountedPrice: "",
-    stock: "",
   });
   const [selectedImage, setSelectedImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
@@ -101,7 +100,7 @@ export default function AddSparePage() {
     e.preventDefault();
     
     // Validation
-    if (!formData.name || !formData.basePrice || !formData.discountedPrice || !formData.stock || !selectedImage) {
+    if (!formData.name || !formData.basePrice || !formData.discountedPrice || !selectedImage) {
       Swal.fire("Error", "Please fill all fields and select an image!", "error");
       return;
     }
@@ -126,10 +125,6 @@ export default function AddSparePage() {
       return;
     }
 
-    if (parseInt(formData.stock) < 0) {
-      Swal.fire("Error", "Stock cannot be negative!", "error");
-      return;
-    }
 
     setIsLoading(true);
 
@@ -147,7 +142,6 @@ export default function AddSparePage() {
       submitData.append('basePrice', formData.basePrice);
       submitData.append('baseDiscount', formData.baseDiscount || '0');
       submitData.append('discountedPrice', formData.discountedPrice);
-      submitData.append('stock', formData.stock);
       submitData.append('image', selectedImage);
 
       const response = await fetch('/api/spares', {
@@ -164,7 +158,7 @@ export default function AddSparePage() {
         Swal.fire("Success", "Spare added successfully!", "success");
         
         // Reset form
-        setFormData({ name: "", basePrice: "", baseDiscount: "", discountedPrice: "", stock: "" });
+        setFormData({ name: "", basePrice: "", baseDiscount: "", discountedPrice: "" });
         removeImage();
       } else {
         Swal.fire("Error", result.message || "Failed to add spare!", "error");
@@ -314,28 +308,13 @@ export default function AddSparePage() {
                   <span className="ml-2 font-medium text-green-600">₹{parseFloat(formData.discountedPrice || 0).toLocaleString()}</span>
                 </div>
                 <div>
-                  <span className="text-gray-600">You Save:</span>
+                  <span className="text-gray-600">Discount Amount:</span>
                   <span className="ml-2 font-medium text-red-600">₹{((parseFloat(formData.basePrice || 0)) - (parseFloat(formData.discountedPrice || 0))).toLocaleString()}</span>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Stock Quantity */}
-          <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">Stock Quantity *</label>
-            <input
-              type="number"
-              name="stock"
-              className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-              value={formData.stock}
-              onChange={handleInputChange}
-              placeholder="Enter stock quantity"
-              min="0"
-              required
-              disabled={isLoading}
-            />
-          </div>
         </div>
 
         {/* Submit Button */}

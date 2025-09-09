@@ -115,11 +115,10 @@ export async function POST(request) {
     const baseDiscount = formData.get('baseDiscount');
     const discountedPrice = formData.get('discountedPrice');
     const price = formData.get('price'); // Keep for backward compatibility
-    const stock = formData.get('stock');
     const image = formData.get('image');
 
     // Validation
-    if (!name || (!basePrice && !price) || !stock || !image) {
+    if (!name || (!basePrice && !price) || !image) {
       return NextResponse.json(
         { success: false, message: 'All fields are required' },
         { status: 400 }
@@ -158,12 +157,6 @@ export async function POST(request) {
       );
     }
 
-    if (isNaN(stock) || parseInt(stock) < 0) {
-      return NextResponse.json(
-        { success: false, message: 'Invalid stock quantity' },
-        { status: 400 }
-      );
-    }
 
     // Upload image to Cloudinary
     let imageUrl = '';
@@ -199,7 +192,6 @@ export async function POST(request) {
       baseDiscount: parseFloat(finalBaseDiscount),
       discountedPrice: parseFloat(finalDiscountedPrice),
       price: parseFloat(finalBasePrice), // Keep for backward compatibility
-      stock: parseInt(stock),
       createdBy: decoded.id,
     });
 

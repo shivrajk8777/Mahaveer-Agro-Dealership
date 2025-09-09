@@ -34,7 +34,7 @@ const SpareSchema = new mongoose.Schema({
   },
   stock: {
     type: Number,
-    required: [true, 'Stock quantity is required'],
+    required: false,
     min: [0, 'Stock cannot be negative'],
     default: 0,
   },

@@ -217,69 +217,8 @@ export default function DealershipDetailsView() {
   const handleGenerateCertificate = () => {
     if (!dealership) return;
     
-    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(18);
-    doc.setTextColor(30, 30, 120);
-    doc.text("Mahaveer Agro Engineers", 105, 20, { align: "center" });
-    doc.setFontSize(11);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(60, 60, 60);
-    doc.text("123 Mahaveer Street, Jaipur, Rajasthan - 302001, India", 105, 27, { align: "center" });
-    doc.text("Email: support@mahaveeragro.com | Phone: +91-9876543210", 105, 33, { align: "center" });
-    doc.setDrawColor(100);
-    doc.setLineWidth(0.5);
-    doc.line(15, 37, 195, 37);
-
-    doc.setTextColor(220, 220, 220);
-    doc.setFontSize(80);
-    doc.setFont("helvetica", "bold");
-    doc.text("M R", 105, 150, { align: "center", angle: 45 });
-
-    doc.setTextColor(0, 0, 0);
-    doc.setFontSize(12);
-    doc.setFont("times", "normal");
-
-    let y = 50;
-    const lines = [
-      `Date: ${new Date().toLocaleDateString()}`,
-      ``,
-      `To,`,
-      `${dealership.fullName},`,
-      `${dealership.address},`,
-      `${dealership.city}, ${dealership.state}, ${dealership.pincode}`,
-      ``,
-      `Subject: Dealership Verification Confirmation`,
-      ``,
-      `Dear ${dealership.fullName},`,
-      ``,
-      `We are pleased to inform you that your application for a dealership with`,
-      `Mahaveer Agro Engineers has been successfully verified. Based on your`,
-      `submitted details and supporting documents, you are now officially recognized`,
-      `as a verified ${dealership.roleApplied} partner.`,
-      ``,
-      `Company / Shop Name: ${dealership.company}`,
-      `GST Number: ${dealership.gstNumber}`,
-      `PAN Number: ${dealership.panNumber}`,
-      `Aadhar Number: ${dealership.aadharNumber}`,
-      ``,
-      `Thank you for partnering with us. We look forward to a successful collaboration.`,
-      ``,
-      `Sincerely,`,
-      ``,
-      `Authorized Signatory`,
-    ];
-
-    lines.forEach((line) => {
-      doc.text(line, 20, y);
-      y += 7;
-    });
-
-    doc.line(130, y - 10, 190, y - 10);
-    const pdfBlob = doc.output("blob");
-    const blobURL = URL.createObjectURL(pdfBlob);
-    setCertificateURL(blobURL);
+    // Navigate to letterhead page with dealer ID as query parameter
+    router.push(`/dealership/letterhead?id=${dealerId}`);
   };
 
   if (loading) {

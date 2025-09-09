@@ -21,7 +21,6 @@ export default function AllSparesPage() {
     basePrice: "",
     baseDiscount: "",
     discountedPrice: "",
-    stock: "",
   });
   const [newImage, setNewImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
@@ -82,7 +81,6 @@ export default function AllSparesPage() {
       basePrice: (spare.basePrice || spare.price).toString(),
       baseDiscount: (spare.baseDiscount || 0).toString(),
       discountedPrice: fallbackDiscountedPrice.toString(),
-      stock: spare.stock.toString(),
     });
     setImagePreview(spare.image);
     setNewImage(null);
@@ -90,7 +88,7 @@ export default function AllSparesPage() {
 
   const handleCancelEdit = () => {
     setEditingSpare(null);
-    setEditFormData({ name: "", basePrice: "", baseDiscount: "", discountedPrice: "", stock: "" });
+    setEditFormData({ name: "", basePrice: "", baseDiscount: "", discountedPrice: "" });
     setNewImage(null);
     setImagePreview(null);
     if (fileInputRef.current) {
@@ -121,7 +119,7 @@ export default function AllSparesPage() {
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     
-    if (!editFormData.name || !editFormData.basePrice || !editFormData.discountedPrice || !editFormData.stock) {
+    if (!editFormData.name || !editFormData.basePrice || !editFormData.discountedPrice) {
       Swal.fire("Error", "Please fill all fields!", "error");
       return;
     }
@@ -146,10 +144,6 @@ export default function AllSparesPage() {
       return;
     }
 
-    if (parseInt(editFormData.stock) < 0) {
-      Swal.fire("Error", "Stock cannot be negative!", "error");
-      return;
-    }
 
     setIsSubmitting(true);
 
@@ -160,7 +154,6 @@ export default function AllSparesPage() {
       formData.append('basePrice', editFormData.basePrice);
       formData.append('baseDiscount', editFormData.baseDiscount || '0');
       formData.append('discountedPrice', editFormData.discountedPrice);
-      formData.append('stock', editFormData.stock);
       
       if (newImage) {
         formData.append('image', newImage);
@@ -236,7 +229,6 @@ export default function AllSparesPage() {
         'Discount (%)': s.baseDiscount || 0,
         'Discounted Price (₹)': discountedPrice,
         'Savings (₹)': ((s.basePrice || s.price || 0) - discountedPrice),
-        'Stock': s.stock,
         'Created By': (typeof s.createdBy === 'object' && s.createdBy?.name) ? s.createdBy.name : 'Unknown',
         'Created At': new Date(s.createdAt).toLocaleDateString(),
         'Updated By': (typeof s.updatedBy === 'object' && s.updatedBy?.name) ? s.updatedBy.name : 'Not Updated',
@@ -255,7 +247,7 @@ export default function AllSparesPage() {
       doc.text("All Spares", 14, 10);
       
       autoTable(doc, {
-        head: [["Name", "Base Price", "Discount", "Final Price", "Savings", "Stock", "Created By", "Updated By"]],
+        head: [["Name", "Base Price", "Discount", "Final Price", "Savings", "Created By", "Updated By"]],
         body: filteredSpares.map((s) => {
           const discountedPrice = s.discountedPrice || calculateDiscountedPrice(s.basePrice || s.price, s.baseDiscount || 0);
           return [
@@ -264,7 +256,6 @@ export default function AllSparesPage() {
             `${s.baseDiscount || 0}%`,
             `₹${discountedPrice.toLocaleString()}`,
             `₹${((s.basePrice || s.price || 0) - discountedPrice).toLocaleString()}`,
-            s.stock.toString(),
             (typeof s.createdBy === 'object' && s.createdBy?.name) ? s.createdBy.name : 'Unknown',
             (typeof s.updatedBy === 'object' && s.updatedBy?.name) ? s.updatedBy.name : 'Not Updated',
           ];
@@ -487,18 +478,6 @@ export default function AllSparesPage() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1">Stock *</label>
-                  <input
-                    type="number"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    value={editFormData.stock}
-                    onChange={(e) => setEditFormData({ ...editFormData, stock: e.target.value })}
-                    min="0"
-                    required
-                    disabled={isSubmitting}
-                  />
-                </div>
               </div>
 
               {/* Buttons */}
@@ -540,7 +519,7 @@ export default function AllSparesPage() {
         <table className="min-w-full text-left text-sm text-gray-700">
           <thead className="bg-gradient-to-r from-orange-400 to-orange-500 text-white uppercase text-xs">
             <tr>
-              {["Image", "Spare Name", "Base Price", "Discount", "Discounted Price", "Stock", "Created/Updated By", "Actions"].map((head) => (
+              {["Image", "Spare Name", "Base Price", "Discount", "Discounted Price", "Created/Updated By", "Actions"].map((head) => (
                 <th key={head} className="px-6 py-4">{head}</th>
               ))}
             </tr>
@@ -574,22 +553,8 @@ export default function AllSparesPage() {
                     <div>
                       <div className="font-bold text-green-600">
                         ₹{(spare.discountedPrice || calculateDiscountedPrice(spare.basePrice || spare.price, spare.baseDiscount || 0)).toLocaleString()}
-                      </div>
-                      <div className="text-xs text-gray-500">
-                        Save ₹{((spare.basePrice || spare.price || 0) - (spare.discountedPrice || calculateDiscountedPrice(spare.basePrice || spare.price, spare.baseDiscount || 0))).toLocaleString()}
-                      </div>
+                      </div>                    
                     </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className={`px-2 py-1 rounded-full text-xs ${
-                      spare.stock > 10 
-                        ? 'bg-green-100 text-green-800' 
-                        : spare.stock > 0 
-                        ? 'bg-yellow-100 text-yellow-800'
-                        : 'bg-red-100 text-red-800'
-                    }`}>
-                      {spare.stock} units
-                    </span>
                   </td>
                   <td className="px-6 py-4">
                     <div>
@@ -645,7 +610,7 @@ export default function AllSparesPage() {
               ))
             ) : (
               <tr>
-                <td colSpan="8" className="text-center py-12 text-gray-500">
+                <td colSpan="7" className="text-center py-12 text-gray-500">
                   <div className="flex flex-col items-center">
                     <FaImage className="text-6xl text-gray-300 mb-4" />
                     <p className="text-lg">No spares found</p>

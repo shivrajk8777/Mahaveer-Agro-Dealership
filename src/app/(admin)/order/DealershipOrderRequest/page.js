@@ -11,6 +11,18 @@ export default function DealershipOrderRequest() {
   const [dealerPricing, setDealerPricing] = useState([]);
   const [loading, setLoading] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [paymentData, setPaymentData] = useState({
+    screenshot: null,
+    transactionId: "",
+    paymentMethod: "",
+    accountName: "",
+    accountNumber: "",
+    bankName: "",
+    ifscCode: "",
+    upiId: ""
+  });
+  const [orderTotal, setOrderTotal] = useState(0);
   const router = useRouter();
 
   useEffect(() => {
@@ -160,19 +172,60 @@ export default function DealershipOrderRequest() {
       return;
     }
 
+    // Calculate total
+    const total = orderItems.reduce((total, item) => {
+      const selectedProduct = products.find(p => p.id === item.productId);
+      const priceInfo = selectedProduct ? getProductPrice(selectedProduct) : null;
+      const itemTotal = priceInfo && item.quantity ? priceInfo.price * item.quantity : 0;
+      return total + itemTotal;
+    }, 0);
+
+    setOrderTotal(total);
+    setShowPaymentModal(true);
+  };
+
+  const handlePaymentSubmit = async () => {
+    // Validate payment data
+    if (!paymentData.screenshot || !paymentData.transactionId || !paymentData.paymentMethod) {
+      Swal.fire("Error", "Please fill all payment details and upload screenshot", "error");
+      return;
+    }
+
+    if (paymentData.paymentMethod === 'bank' && (!paymentData.accountName || !paymentData.accountNumber || !paymentData.bankName || !paymentData.ifscCode)) {
+      Swal.fire("Error", "Please fill all bank details for bank transfer", "error");
+      return;
+    }
+
+    if (paymentData.paymentMethod === 'upi' && !paymentData.upiId) {
+      Swal.fire("Error", "Please provide UPI ID for UPI payment", "error");
+      return;
+    }
+
     setLoading(true);
     try {
       const token = localStorage.getItem('adminToken');
+      const validItems = orderItems.filter(item => item.productId && item.quantity > 0);
+      
+      // Create FormData for file upload
+      const formData = new FormData();
+      formData.append('items', JSON.stringify(validItems));
+      formData.append('remarks', remarks);
+      formData.append('paymentScreenshot', paymentData.screenshot);
+      formData.append('transactionId', paymentData.transactionId);
+      formData.append('paymentMethod', paymentData.paymentMethod);
+      formData.append('accountName', paymentData.accountName);
+      formData.append('accountNumber', paymentData.accountNumber);
+      formData.append('bankName', paymentData.bankName);
+      formData.append('ifscCode', paymentData.ifscCode);
+      formData.append('upiId', paymentData.upiId);
+      formData.append('totalAmount', orderTotal);
+
       const response = await fetch('/api/orders', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({
-          items: validItems,
-          remarks
-        })
+        body: formData
       });
 
       const data = await response.json();
@@ -188,6 +241,17 @@ export default function DealershipOrderRequest() {
         // Reset form
         setOrderItems([{ productId: "", quantity: "" }]);
         setRemarks("");
+        setPaymentData({
+          screenshot: null,
+          transactionId: "",
+          paymentMethod: "",
+          accountName: "",
+          accountNumber: "",
+          bankName: "",
+          ifscCode: "",
+          upiId: ""
+        });
+        setShowPaymentModal(false);
       } else {
         Swal.fire("Error", data.message || "Failed to submit order", "error");
       }
@@ -249,43 +313,11 @@ export default function DealershipOrderRequest() {
                       const productPriceInfo = getProductPrice(product);
                       return (
                         <option key={product.id} value={product.id}>
-                          {product.name}
+                          {product.name} - ₹{productPriceInfo.price.toLocaleString()}
                         </option>
                       );
                     })}
                   </select>
-                  
-                  {/* Price Information Display */}
-                  {priceInfo && selectedProduct && (
-                    <div className="mt-3 p-3 bg-white border border-gray-200 rounded-lg">
-                      <div className="grid grid-cols-2 gap-3 text-sm">
-                        <div>
-                          <span className="text-gray-600">Base Price:</span>
-                          <div className="font-semibold text-gray-800">₹{selectedProduct.basePrice?.toLocaleString()}</div>
-                        </div>
-                        <div>
-                          <span className="text-gray-600">{priceInfo.label}:</span>
-                          <div className={`font-semibold ${priceInfo.isCustomPrice ? 'text-green-600' : 'text-blue-600'}`}>
-                            ₹{priceInfo.price.toLocaleString()}
-                            {priceInfo.isCustomPrice && (
-                              <span className="ml-1 text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">Custom</span>
-                            )}
-                          </div>
-                        </div>
-                        {priceInfo.isCustomPrice && selectedProduct.basePrice && (
-                          <div className="col-span-2">
-                            <span className="text-gray-600">You Save:</span>
-                            <div className="font-semibold text-red-600">
-                              ₹{(selectedProduct.basePrice - priceInfo.price).toLocaleString()} 
-                              <span className="text-xs ml-1">
-                                ({(((selectedProduct.basePrice - priceInfo.price) / selectedProduct.basePrice) * 100).toFixed(1)}% off)
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
                 </div>
 
                 {/* Quantity */}
@@ -454,6 +486,214 @@ export default function DealershipOrderRequest() {
           </button>
         </div>
       </form>
+
+      {/* Payment Modal */}
+      {showPaymentModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-orange-700">Payment Details</h2>
+              <button
+                onClick={() => setShowPaymentModal(false)}
+                className="text-gray-500 hover:text-gray-700 text-2xl"
+              >
+                ×
+              </button>
+            </div>
+
+            {/* Total Amount */}
+            <div className="bg-gradient-to-r from-green-50 to-green-100 border border-green-200 rounded-lg p-4 mb-6">
+              <h3 className="text-lg font-bold text-green-800 mb-2">Order Total</h3>
+              <div className="text-3xl font-bold text-green-900">₹{orderTotal.toLocaleString()}</div>
+            </div>
+
+            {/* Company Bank Details & QR Code */}
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 mb-6">
+              <h3 className="text-lg font-bold text-blue-800 mb-4">Payment Information</h3>
+              
+              <div className="grid md:grid-cols-2 gap-6">
+                {/* QR Code */}
+                <div className="text-center">
+                  <h4 className="font-semibold text-blue-700 mb-3">Scan QR Code to Pay</h4>
+                  <div className="bg-white p-4 rounded-lg border-2 border-blue-300 inline-block">
+                    {/* Replace this with your actual QR code */}
+                    <div className="w-40 h-40 bg-gray-200 flex items-center justify-center text-gray-500">
+                      QR Code
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bank Details */}
+                <div>
+                  <h4 className="font-semibold text-blue-700 mb-3">Bank Details</h4>
+                  <div className="space-y-2 text-sm">
+                    <div><strong>Bank Name:</strong> State Bank of India</div>
+                    <div><strong>Account Name:</strong> Mahaveer Agro Dealership</div>
+                    <div><strong>Account Number:</strong> 1234567890123456</div>
+                    <div><strong>IFSC Code:</strong> SBIN0001234</div>
+                    <div><strong>UPI ID:</strong> mahaveer@sbi</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Payment Form */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-bold text-gray-800 mb-4">Upload Payment Proof</h3>
+              
+              {/* Payment Screenshot */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Payment Screenshot *
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setPaymentData({...paymentData, screenshot: e.target.files[0]})}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                  required
+                />
+              </div>
+
+              {/* Transaction ID */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Transaction ID *
+                </label>
+                <input
+                  type="text"
+                  value={paymentData.transactionId}
+                  onChange={(e) => setPaymentData({...paymentData, transactionId: e.target.value})}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                  placeholder="Enter transaction ID"
+                  required
+                />
+              </div>
+
+              {/* Payment Method */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Payment Method *
+                </label>
+                <select
+                  value={paymentData.paymentMethod}
+                  onChange={(e) => setPaymentData({...paymentData, paymentMethod: e.target.value})}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                  required
+                >
+                  <option value="">Select Payment Method</option>
+                  <option value="upi">UPI Payment</option>
+                  <option value="bank">Bank Transfer</option>
+                </select>
+              </div>
+
+              {/* UPI ID (conditional) */}
+              {paymentData.paymentMethod === 'upi' && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Your UPI ID *
+                  </label>
+                  <input
+                    type="text"
+                    value={paymentData.upiId}
+                    onChange={(e) => setPaymentData({...paymentData, upiId: e.target.value})}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                    placeholder="yourname@paytm"
+                    required
+                  />
+                </div>
+              )}
+
+              {/* Bank Details (conditional) */}
+              {paymentData.paymentMethod === 'bank' && (
+                <div className="space-y-4">
+                  <h4 className="text-sm font-medium text-gray-700 mb-2">Your Bank Details *</h4>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Account Name *
+                      </label>
+                      <input
+                        type="text"
+                        value={paymentData.accountName}
+                        onChange={(e) => setPaymentData({...paymentData, accountName: e.target.value})}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                        placeholder="Account Holder Name"
+                        required
+                      />
+                    </div>
+                    
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Account Number *
+                      </label>
+                      <input
+                        type="text"
+                        value={paymentData.accountNumber}
+                        onChange={(e) => setPaymentData({...paymentData, accountNumber: e.target.value})}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                        placeholder="Account Number"
+                        required
+                      />
+                    </div>
+                    
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Bank Name *
+                      </label>
+                      <input
+                        type="text"
+                        value={paymentData.bankName}
+                        onChange={(e) => setPaymentData({...paymentData, bankName: e.target.value})}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                        placeholder="Bank Name"
+                        required
+                      />
+                    </div>
+                    
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        IFSC Code *
+                      </label>
+                      <input
+                        type="text"
+                        value={paymentData.ifscCode}
+                        onChange={(e) => setPaymentData({...paymentData, ifscCode: e.target.value.toUpperCase()})}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                        placeholder="IFSC Code"
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Submit Buttons */}
+            <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
+              <button
+                onClick={() => setShowPaymentModal(false)}
+                className="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+                disabled={loading}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handlePaymentSubmit}
+                disabled={loading}
+                className={`px-6 py-2 rounded-lg text-white transition ${
+                  loading 
+                    ? 'bg-gray-400 cursor-not-allowed' 
+                    : 'bg-green-600 hover:bg-green-700'
+                }`}
+              >
+                {loading ? "Submitting..." : "Submit Order with Payment"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
