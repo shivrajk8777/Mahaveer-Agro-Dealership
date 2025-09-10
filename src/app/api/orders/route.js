@@ -125,11 +125,11 @@ export async function POST(request) {
         screenshot: formData.get('paymentScreenshot'),
         transactionId: formData.get('transactionId'),
         paymentMethod: formData.get('paymentMethod'),
-        accountName: formData.get('accountName'),
-        accountNumber: formData.get('accountNumber'),
-        bankName: formData.get('bankName'),
-        ifscCode: formData.get('ifscCode'),
-        upiId: formData.get('upiId'),
+        // accountName: formData.get('accountName'),
+        // accountNumber: formData.get('accountNumber'),
+        // bankName: formData.get('bankName'),
+        // ifscCode: formData.get('ifscCode'),
+        // upiId: formData.get('upiId'),
         totalAmount: formData.get('totalAmount')
       };
     } else {
@@ -242,11 +242,11 @@ export async function POST(request) {
         screenshot: paymentScreenshotUrl,
         transactionId: paymentData.transactionId,
         paymentMethod: paymentData.paymentMethod,
-        accountName: paymentData.accountName,
-        accountNumber: paymentData.accountNumber,
-        bankName: paymentData.bankName,
-        ifscCode: paymentData.ifscCode,
-        upiId: paymentData.upiId,
+        // accountName: paymentData.accountName,
+        // accountNumber: paymentData.accountNumber,
+        // bankName: paymentData.bankName,
+        // ifscCode: paymentData.ifscCode,
+        // upiId: paymentData.upiId,
         paidAmount: parseFloat(paymentData.totalAmount) || totalAmount
       }
     });

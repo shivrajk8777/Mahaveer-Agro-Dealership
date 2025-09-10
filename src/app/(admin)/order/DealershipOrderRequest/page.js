@@ -191,13 +191,8 @@ export default function DealershipOrderRequest() {
       return;
     }
 
-    if (paymentData.paymentMethod === 'bank' && (!paymentData.accountName || !paymentData.accountNumber || !paymentData.bankName || !paymentData.ifscCode)) {
-      Swal.fire("Error", "Please fill all bank details for bank transfer", "error");
-      return;
-    }
-
-    if (paymentData.paymentMethod === 'upi' && !paymentData.upiId) {
-      Swal.fire("Error", "Please provide UPI ID for UPI payment", "error");
+    if (paymentData.paymentMethod === '') {
+      Swal.fire("Error", "Please select a payment method", "error");
       return;
     }
 
@@ -213,11 +208,11 @@ export default function DealershipOrderRequest() {
       formData.append('paymentScreenshot', paymentData.screenshot);
       formData.append('transactionId', paymentData.transactionId);
       formData.append('paymentMethod', paymentData.paymentMethod);
-      formData.append('accountName', paymentData.accountName);
-      formData.append('accountNumber', paymentData.accountNumber);
-      formData.append('bankName', paymentData.bankName);
-      formData.append('ifscCode', paymentData.ifscCode);
-      formData.append('upiId', paymentData.upiId);
+      // formData.append('accountName', paymentData.accountName);
+      // formData.append('accountNumber', paymentData.accountNumber);
+      // formData.append('bankName', paymentData.bankName);
+      // formData.append('ifscCode', paymentData.ifscCode);
+      // formData.append('upiId', paymentData.upiId);
       formData.append('totalAmount', orderTotal);
 
       const response = await fetch('/api/orders', {
@@ -587,87 +582,6 @@ export default function DealershipOrderRequest() {
                 </select>
               </div>
 
-              {/* UPI ID (conditional) */}
-              {paymentData.paymentMethod === 'upi' && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Your UPI ID *
-                  </label>
-                  <input
-                    type="text"
-                    value={paymentData.upiId}
-                    onChange={(e) => setPaymentData({...paymentData, upiId: e.target.value})}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-                    placeholder="yourname@paytm"
-                    required
-                  />
-                </div>
-              )}
-
-              {/* Bank Details (conditional) */}
-              {paymentData.paymentMethod === 'bank' && (
-                <div className="space-y-4">
-                  <h4 className="text-sm font-medium text-gray-700 mb-2">Your Bank Details *</h4>
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Account Name *
-                      </label>
-                      <input
-                        type="text"
-                        value={paymentData.accountName}
-                        onChange={(e) => setPaymentData({...paymentData, accountName: e.target.value})}
-                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-                        placeholder="Account Holder Name"
-                        required
-                      />
-                    </div>
-                    
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Account Number *
-                      </label>
-                      <input
-                        type="text"
-                        value={paymentData.accountNumber}
-                        onChange={(e) => setPaymentData({...paymentData, accountNumber: e.target.value})}
-                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-                        placeholder="Account Number"
-                        required
-                      />
-                    </div>
-                    
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Bank Name *
-                      </label>
-                      <input
-                        type="text"
-                        value={paymentData.bankName}
-                        onChange={(e) => setPaymentData({...paymentData, bankName: e.target.value})}
-                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-                        placeholder="Bank Name"
-                        required
-                      />
-                    </div>
-                    
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        IFSC Code *
-                      </label>
-                      <input
-                        type="text"
-                        value={paymentData.ifscCode}
-                        onChange={(e) => setPaymentData({...paymentData, ifscCode: e.target.value.toUpperCase()})}
-                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-                        placeholder="IFSC Code"
-                        required
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* Submit Buttons */}

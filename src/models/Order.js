@@ -102,21 +102,21 @@ const OrderSchema = new mongoose.Schema(
         type: String,
         enum: ['upi', 'bank', '']
       },
-      accountName: {
-        type: String
-      },
-      accountNumber: {
-        type: String
-      },
-      bankName: {
-        type: String
-      },
-      ifscCode: {
-        type: String
-      },
-      upiId: {
-        type: String
-      },
+      // accountName: {
+      //   type: String
+      // },
+      // accountNumber: {
+      //   type: String
+      // },
+      // bankName: {
+      //   type: String
+      // },
+      // ifscCode: {
+      //   type: String
+      // },
+      // upiId: {
+      //   type: String
+      // },
       paidAmount: {
         type: Number
       }
