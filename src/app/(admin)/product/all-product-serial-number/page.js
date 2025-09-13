@@ -10,7 +10,7 @@ import Swal from "sweetalert2";
 
 export default function AllProductSerialNumbers() {
   const router = useRouter();
-  
+
   const [data, setData] = useState([]);
   const [search, setSearch] = useState("");
   const [filterProduct, setFilterProduct] = useState("");
@@ -49,10 +49,10 @@ export default function AllProductSerialNumbers() {
       const result = await response.json();
       if (result.success) {
         setData(result.data);
-        
+
         // Extract unique products for filter dropdown
         const uniqueProducts = result.data.reduce((acc, item) => {
-          if (!acc.find(p => p._id === item.product._id)) {
+          if (item.product && !acc.find(p => p._id === item.product._id)) {
             acc.push(item.product);
           }
           return acc;
@@ -110,11 +110,12 @@ export default function AllProductSerialNumbers() {
 
   const exportToExcel = () => {
     const worksheet = XLSX.utils.json_to_sheet(allData.map(item => ({
-      "Product Name": item.product.name,
+      "Product Name": item.product?.name || "N/A",
       "Serial Number": item.serialNumber,
-      "Created By": item.createdBy?.name || 'N/A',
+      "Created By": item.createdBy?.name || "N/A",
       "Date & Time": new Date(item.createdAt).toLocaleString()
     })));
+    
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Serial Numbers");
     XLSX.writeFile(workbook, "ProductSerialNumbers.xlsx");
@@ -124,14 +125,14 @@ export default function AllProductSerialNumbers() {
     try {
       const doc = new jsPDF();
       doc.text("Product Serial Numbers", 14, 10);
-      
+
       autoTable(doc, {
         head: [["S.No", "Product Name", "Serial Number", "Created By", "Date & Time"]],
         body: allData.map((item, index) => [
           (index + 1).toString(),
-          item.product.name,
+          item.product?.name || "N/A",
           item.serialNumber,
-          item.createdBy?.name || 'N/A',
+          item.createdBy?.name || "N/A",
           new Date(item.createdAt).toLocaleString(),
         ]),
         startY: 20,
@@ -155,7 +156,7 @@ export default function AllProductSerialNumbers() {
           4: { cellWidth: 50 }, // Date & Time
         },
       });
-      
+
       doc.save("ProductSerialNumbers.pdf");
     } catch (error) {
       console.error('PDF export error:', error);
@@ -189,7 +190,7 @@ export default function AllProductSerialNumbers() {
               All Product Serial Numbers ({data.length})
             </h1>
           </div>
-          
+
           <button
             onClick={() => router.push('/product/add-product-serial-number')}
             className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg shadow-lg transition"
@@ -265,21 +266,28 @@ export default function AllProductSerialNumbers() {
                 data.map((item, index) => (
                   <tr
                     key={item._id}
-                    className={`${
-                      index % 2 === 0 ? "bg-orange-50" : "bg-white"
-                    } border-b hover:bg-orange-100 transition`}
+                    className={`${index % 2 === 0 ? "bg-orange-50" : "bg-white"
+                      } border-b hover:bg-orange-100 transition`}
                   >
                     <td className="px-6 py-4 font-semibold">
                       {(currentPage - 1) * itemsPerPage + index + 1}
                     </td>
                     <td className="px-6 py-4">
-                      <img
-                        src={item.product.image}
-                        alt={item.product.name}
-                        className="w-12 h-12 object-cover rounded-lg border"
-                      />
+                      {item.product ? (
+                        <img
+                          src={item.product.image}
+                          alt={item.product.name}
+                          className="w-12 h-12 object-cover rounded-lg border"
+                        />
+                      ) : (
+                        <span className="text-gray-400 italic">No Product</span>
+                      )}
                     </td>
-                    <td className="px-6 py-4 font-medium">{item.product.name}</td>
+
+                    <td className="px-6 py-4 font-medium">
+                      {item.product?.name || "N/A"}
+                    </td>
+
                     <td className="px-6 py-4">
                       <span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-xs font-mono font-bold">
                         {item.serialNumber}
@@ -354,7 +362,7 @@ export default function AllProductSerialNumbers() {
             Showing {data.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to{' '}
             {Math.min(currentPage * itemsPerPage, data.length)} of {data.length} serial numbers
           </div>
-          
+
           <div className="flex gap-2">
             <button
               onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}

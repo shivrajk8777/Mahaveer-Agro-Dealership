@@ -1,12 +1,211 @@
 "use client";
-import React from "react";
+import React, { useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Swal from "sweetalert2";
 
 export default function InvoicePage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const orderId = searchParams.get('orderId');
+
+  const [loading, setLoading] = useState(true);
+  const [order, setOrder] = useState(null);
+  const [products, setProducts] = useState({});
+  const [createdProducts, setCreatedProducts] = useState([]);
+
+  useEffect(() => {
+    if (orderId) {
+      fetchOrderData();
+    } else {
+      Swal.fire({
+        icon: 'error',
+        title: 'No Order Selected',
+        text: 'Please select an order to generate invoice.',
+        confirmButtonColor: '#ea580c'
+      }).then(() => {
+        router.push('/order/view-order-requests');
+      });
+    }
+  }, [orderId, router]);
+
+  const fetchOrderData = async () => {
+    try {
+      setLoading(true);
+      const token = localStorage.getItem('adminToken');
+      if (!token) {
+        router.push('/login');
+        return;
+      }
+
+      // Fetch order details
+      const orderResponse = await fetch(`/api/orders/${orderId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (!orderResponse.ok) {
+        throw new Error('Failed to fetch order details');
+      }
+
+      const orderData = await orderResponse.json();
+      setOrder(orderData.order);
+
+      // Fetch products data
+      const productsResponse = await fetch('/api/products', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (productsResponse.ok) {
+        const productsData = await productsResponse.json();
+        const productsMap = {};
+        productsData.products.forEach(product => {
+          productsMap[product._id] = product;
+        });
+        setProducts(productsMap);
+      }
+
+      // Fetch created products for serial numbers
+      const createdProductsResponse = await fetch('/api/created-products', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (createdProductsResponse.ok) {
+        const createdProductsData = await createdProductsResponse.json();
+        setCreatedProducts(createdProductsData.data || []);
+      }
+
+    } catch (error) {
+      console.error('Error fetching order data:', error);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to load order data. Please try again.',
+        confirmButtonColor: '#ea580c'
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getSerialNumbersForProduct = (productId) => {
+    if (!order.dispatchDetails || !order.dispatchDetails.productSerials) {
+      return [];
+    }
+    return order.dispatchDetails.productSerials
+      .filter(serial => serial.productId === productId)
+      .map(serial => serial.serial);
+  };
+
+  const generateInvoiceNumber = () => {
+    const date = new Date();
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+    return `MAE/${day}${month}${year.toString().slice(-2)}-${random}`;
+  };
+
+  const formatCurrency = (amount) => {
+    return amount.toLocaleString('en-IN');
+  };
+
+  const convertToWords = (num) => {
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    const teens = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    
+    if (num === 0) return 'Zero';
+    
+    const convertHundreds = (n) => {
+      let result = '';
+      if (n > 99) {
+        result += ones[Math.floor(n / 100)] + ' Hundred ';
+        n %= 100;
+      }
+      if (n > 19) {
+        result += tens[Math.floor(n / 10)] + ' ';
+        n %= 10;
+      } else if (n > 9) {
+        result += teens[n - 10] + ' ';
+        return result;
+      }
+      if (n > 0) {
+        result += ones[n] + ' ';
+      }
+      return result;
+    };
+
+    if (num >= 10000000) {
+      return convertHundreds(Math.floor(num / 10000000)) + 'Crore ' + convertHundreds(num % 10000000);
+    }
+    if (num >= 100000) {
+      return convertHundreds(Math.floor(num / 100000)) + 'Lakh ' + convertHundreds(num % 100000);
+    }
+    if (num >= 1000) {
+      return convertHundreds(Math.floor(num / 1000)) + 'Thousand ' + convertHundreds(num % 1000);
+    }
+    return convertHundreds(num);
+  };
+
+  const handleSubmit = () => {
+    Swal.fire({
+      icon: 'success',
+      title: 'Invoice Generated!',
+      text: 'Invoice has been generated successfully!',
+      confirmButtonColor: '#ea580c'
+    });
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-orange-600 mx-auto mb-4"></div>
+          <p className="text-lg text-gray-600">Loading invoice data...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!order) {
+    return (
+      <div className="flex justify-center items-center min-h-screen">
+        <div className="text-center">
+          <p className="text-lg text-gray-600">Order not found</p>
+          <button
+            onClick={() => router.push('/order/view-order-requests')}
+            className="mt-4 px-6 py-2 bg-orange-600 text-white rounded hover:bg-orange-700"
+          >
+            Back to Orders
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Calculate totals
+  const totalAmount = order.items.reduce((sum, item) => sum + item.totalPrice, 0);
+  const cgstRate = 9;
+  const sgstRate = 9;
+  const cgstAmount = (totalAmount * cgstRate) / 100;
+  const sgstAmount = (totalAmount * sgstRate) / 100;
+  const roundOff = 0;
+  const grandTotal = totalAmount + cgstAmount + sgstAmount + roundOff;
+
+  // Prepare invoice data
   const invoice = {
     company: {
       name: "MAHAVEER AGRO ENGINEERS",
-      address:
-        "3/852/3, ADARSH NAGAR, RAMPURA DABRI AMER, JAIPUR RAJASTHAN -303704",
+      address: "3/852/3, ADARSH NAGAR, RAMPURA DABRI AMER, JAIPUR RAJASTHAN -303704",
       gst: "08AIOPJ6531D1Z9",
       stateName: "Rajasthan",
       stateCode: "08",
@@ -14,90 +213,47 @@ export default function InvoicePage() {
       pan: "AIOPJ6531D",
     },
     buyer: {
-      name: "Macro Paints Private Ltd",
-      address: "Jhotwara",
-      gst: "08AAMCM0147P1ZZ",
-      stateName: "Rajasthan",
-      stateCode: "08",
-      contact: "9610123002,9314513335",
+      name: order.dealerName || "Dealer Name",
+      address: order.dealerLocation || "Dealer Address",
+      gst: order.dealerGST || "GST Number",
+      stateName: order.dealerState || "State Name",
+      stateCode: order.dealerStateCode || "State Code",
+      contact: order.dealerPhone || "Contact Number",
     },
-    invoiceNo: "MAE/208/25-26",
-    date: "13-Aug-25",
-    ewayBillNo: "RJ41GA1953",
-    ewayBillDate: "13-Aug-25",
+    invoiceNo: generateInvoiceNumber(),
+    date: new Date().toLocaleDateString('en-GB'),
+    ewayBillNo: order.dispatchDetails?.ewayBillNumber || "",
+    ewayBillDate: order.dispatchDetails ? new Date(order.dispatchedDate).toLocaleDateString('en-GB') : "",
     deliveryNote: "",
     termsOfPayment: "",
-    referenceNo: "",
+    referenceNo: order.orderId,
     otherReferences: "",
-    dispatchDocNo: "",
-    deliveryNoteDate: "",
-    dispatchedThrough: "RJ41GA1953",
-    destination: "",
-    vesselNo: "RJ41GA1953",
+    dispatchDocNo: order.orderId,
+    deliveryNoteDate: order.dispatchedDate ? new Date(order.dispatchedDate).toLocaleDateString('en-GB') : "",
+    dispatchedThrough: order.dispatchDetails?.transportName || "",
+    destination: order.dealerLocation || "",
+    vesselNo: order.dispatchDetails?.vehicleNumber || "",
     receiptPlace: "",
     portLoading: "",
     portDischarge: "",
     termsOfDelivery: "",
-    products: [
-      {
-        id: 1,
-        description: "OIL PAINT\nPu Enamel Golden Yellow",
-        hsn: "320820",
-        qty: "100",
-        rateIncl: 265.5,
-        rate: 225,
-        per: "LTR",
-        amount: 22500,
-      },
-      {
-        id: 2,
-        description: "OIL PAINT\nPu Enamel Golden Yellow",
-        hsn: "320820",
-        qty: "100 ",
-        rateIncl: 265.5,
-        rate: 225,
-        per: "LTR",
-        amount: 22500,
-      },
-      {
-        id: 3,
-        description: "OIL PAINT\nPu Enamel Golden Yellow",
-        hsn: "320820",
-        qty: "100",
-        rateIncl: 265.5,
-        rate: 225,
-        per: "LTR",
-        amount: 22500,
-      },
-      {
-        id: 4,
-        description: "OIL PAINT\nPu Enamel Golden Yellow",
-        hsn: "320820",
-        qty: "100 ",
-        rateIncl: 265.5,
-        rate: 225,
-        per: "LTR",
-        amount: 22500,
-      },
-     
-     
-    ],
-    cgstRate: 9,
-    sgstRate: 9,
-  };
-
-  const totalAmount = invoice.products.reduce((sum, p) => sum + p.amount, 0);
-  const cgstAmount = (totalAmount * invoice.cgstRate) / 100;
-  const sgstAmount = (totalAmount * invoice.sgstRate) / 100;
-  const roundOff = 0;
-  const grandTotal = totalAmount + cgstAmount + sgstAmount + roundOff;
-
-  const handleSubmit = () => {
-    alert("✅ Invoice submitted successfully!");
-  };
-
-  const handlePrint = () => {
-    window.print();
+    products: order.items.map((item, index) => {
+      const product = products[item.productId];
+      const serials = getSerialNumbersForProduct(item.productId);
+      
+      return {
+        id: index + 1,
+        description: `${item.productName}\n${serials.length > 0 ? `Serial Numbers: ${serials.join(', ')}` : ''}`,
+        hsn: product?.hsnCode || "320820",
+        qty: item.quantity.toString(),
+        rateIncl: (item.totalPrice / item.quantity) * 1.18, // Including 18% GST
+        rate: item.totalPrice / item.quantity,
+        per: "PCS",
+        amount: item.totalPrice,
+      };
+    }),
+    cgstRate,
+    sgstRate,
   };
 
   return (
@@ -355,8 +511,7 @@ export default function InvoicePage() {
           {/* ===== Tax Summary ===== */}
           <div className="border-black p-2 text-xs">
             <p className="font-bold">
-              <b>Amount Chargeable (in words):</b> Indian Rupees Twenty Six
-              Thousand Five Hundred Fifty Only &nbsp; <b>E. & O.E</b>
+              <b>Amount Chargeable (in words):</b> Indian Rupees {convertToWords(Math.floor(grandTotal))} Only &nbsp; <b>E. & O.E</b>
             </p>
 
             <table className="w-full border-collapse border border-black mt-2">
@@ -393,7 +548,7 @@ export default function InvoicePage() {
               </tbody>
             </table>
             <p className="mt-2">
-              <b>Tax Amount (in words):</b> Indian Rupees Four Thousand Fifty Only
+              <b>Tax Amount (in words):</b> Indian Rupees {convertToWords(Math.floor(cgstAmount + sgstAmount))} Only
             </p>
           </div>
 
@@ -401,7 +556,7 @@ export default function InvoicePage() {
           <div className="grid grid-cols-2 border-t border-black p-2 text-xs">
             <div>
               <p>
-                <b>Company’s PAN:</b> {invoice.company.pan}
+                <b>Company's PAN:</b> {invoice.company.pan}
               </p>
               <p className="mt-2">
                 <b>Declaration:</b> We declare that this invoice shows the
@@ -427,6 +582,12 @@ export default function InvoicePage() {
 
         {/* ===== Buttons ===== */}
         <div className="flex gap-4 mt-6 print:hidden">
+          <button
+            onClick={() => router.back()}
+            className="px-6 py-2 bg-gray-500 text-white text-sm font-semibold rounded shadow hover:bg-gray-600"
+          >
+            Back
+          </button>
           <button
             onClick={handleSubmit}
             className="px-6 py-2 bg-blue-600 text-white text-sm font-semibold rounded shadow hover:bg-blue-700"

@@ -107,7 +107,12 @@ export default function DispatchOrders() {
 
   const handleDispatchRedirect = (order) => {
     // Navigate to DispatchNow page with order ID as query parameter
-    router.push(`/admin/order/DispatchNow?orderId=${order._id}`);
+    router.push(`/order/dispatch-now?orderId=${order._id}`);
+  };
+
+  const handleDownloadInvoice = (order) => {
+    // Navigate to invoice page with order ID
+    window.open(`/order/product-invoice?orderId=${order._id}`, '_blank');
   };
 
   const handlePageChange = (page) => {
@@ -247,6 +252,16 @@ export default function DispatchOrders() {
                     onClick={() => handleDispatchRedirect(order)}
                   >
                     🚚 Dispatch Now
+                  </button>
+                )}
+                
+                {/* Invoice Download Button for dispatched and delivered orders */}
+                {(order.status === 'dispatched' || order.status === 'delivered') && (
+                  <button
+                    onClick={() => handleDownloadInvoice(order)}
+                    className="px-5 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+                  >
+                    📄 Download Invoice
                   </button>
                 )}
               </div>

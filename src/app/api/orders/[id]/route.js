@@ -74,10 +74,10 @@ export async function PATCH(request, { params }) {
     }
 
     const { id } = await params;
-    const { action, remarks } = await request.json();
+    const { action, remarks, dispatchDetails } = await request.json();
 
     // Validate action
-    const validActions = ['approve', 'reject', 'start_production', 'complete_manufacturing', 'dispatch', 'deliver'];
+    const validActions = ['approve', 'reject', 'start_production', 'complete_manufacturing', 'dispatch', 'deliver', 'reject_delivery'];
     if (!validActions.includes(action)) {
       return NextResponse.json({ success: false, message: 'Invalid action' }, { status: 400 });
     }
@@ -93,8 +93,8 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });
     }
 
-    // Only admin, subadmin, manager can update order status
-    if (!['admin', 'subadmin', 'manager'].includes(user.role)) {
+    // Only admin, subadmin, manager, manufacturing_plant, crm, service_engineer can update order status
+    if (!['admin', 'subadmin', 'manager', 'manufacturing_plant', 'crm', 'service_engineer'].includes(user.role)) {
       return NextResponse.json({ success: false, message: 'Access denied' }, { status: 403 });
     }
 
@@ -137,12 +137,53 @@ export async function PATCH(request, { params }) {
         break;
 
       case 'dispatch':
-        if (order.status !== 'manufacturing_completed') {
-          return NextResponse.json({ success: false, message: 'Order can only be dispatched when manufacturing is completed' }, { status: 400 });
+        if (order.status !== 'manufacturing_completed' && order.status !== 'approved') {
+          return NextResponse.json({ success: false, message: 'Order can only be dispatched when manufacturing is completed or approved' }, { status: 400 });
         }
+        
+        // Validate serial numbers if dispatchDetails are provided
+        if (dispatchDetails && dispatchDetails.productSerials) {
+          const CreatedProduct = (await import('@/models/CreatedProduct')).default;
+          
+          for (const serialData of dispatchDetails.productSerials) {
+            // Check if serial exists in created products for this product
+            const createdProduct = await CreatedProduct.findOne({
+              productSerial: serialData.serial,
+              product: serialData.productId,
+              isActive: true
+            });
+
+            if (!createdProduct) {
+              return NextResponse.json({ 
+                success: false, 
+                message: `Serial number "${serialData.serial}" does not exist in created products for product "${serialData.productName}"` 
+              }, { status: 400 });
+            }
+
+            // Check if serial has already been dispatched in other orders
+            const existingDispatch = await Order.findOne({
+              _id: { $ne: id }, // Exclude current order
+              'dispatchDetails.productSerials.serial': serialData.serial,
+              isActive: true
+            });
+
+            if (existingDispatch) {
+              return NextResponse.json({ 
+                success: false, 
+                message: `Serial number "${serialData.serial}" has already been dispatched in order "${existingDispatch.orderId}"` 
+              }, { status: 400 });
+            }
+          }
+        }
+
         order.status = 'dispatched';
         order.dispatchedDate = new Date();
         order.adminRemarks = remarks || order.adminRemarks;
+        
+        // Store dispatch details if provided
+        if (dispatchDetails) {
+          order.dispatchDetails = dispatchDetails;
+        }
         break;
 
       case 'deliver':
@@ -151,6 +192,15 @@ export async function PATCH(request, { params }) {
         }
         order.status = 'delivered';
         order.deliveryDate = new Date();
+        order.adminRemarks = remarks || order.adminRemarks;
+        break;
+
+      case 'reject_delivery':
+        if (order.status !== 'dispatched') {
+          return NextResponse.json({ success: false, message: 'Order can only be rejected when dispatched' }, { status: 400 });
+        }
+        order.status = 'delivery_rejected';
+        order.deliveryRejectionDate = new Date();
         order.adminRemarks = remarks || order.adminRemarks;
         break;
 

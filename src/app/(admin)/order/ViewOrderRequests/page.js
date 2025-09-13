@@ -68,6 +68,79 @@ export default function ViewOrderRequests() {
     }
   };
 
+  const handleStatusUpdate = async (orderId, action, remarks = '') => {
+    try {
+      const token = localStorage.getItem('adminToken');
+      const response = await fetch(`/api/orders/${orderId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ action, remarks })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        Swal.fire({
+          title: "Success!",
+          text: data.message,
+          icon: "success",
+          confirmButtonText: "OK"
+        });
+        fetchOrders(); // Refresh orders
+      } else {
+        Swal.fire("Error", data.message || "Failed to update order", "error");
+      }
+    } catch (error) {
+      console.error('Error updating order:', error);
+      Swal.fire("Error", "Failed to update order", "error");
+    }
+  };
+
+  const handleAcceptDelivery = (order) => {
+    Swal.fire({
+      title: "Accept Delivery?",
+      text: `Do you want to accept delivery for order ${order.orderId}?`,
+      icon: "question",
+      input: "textarea",
+      inputLabel: "Delivery Notes (optional)",
+      inputPlaceholder: "Enter any delivery notes...",
+      showCancelButton: true,
+      confirmButtonText: "Accept Delivery",
+      cancelButtonText: "Cancel"
+    }).then((result) => {
+      if (result.isConfirmed) {
+        handleStatusUpdate(order._id, 'deliver', result.value);
+      }
+    });
+  };
+
+  const handleRejectDelivery = (order) => {
+    Swal.fire({
+      title: "Reject Delivery?",
+      text: `Do you want to reject delivery for order ${order.orderId}?`,
+      icon: "warning",
+      input: "textarea",
+      inputLabel: "Rejection Reason (required)",
+      inputPlaceholder: "Enter rejection reason...",
+      inputValidator: (value) => {
+        if (!value) {
+          return 'You need to provide a rejection reason!';
+        }
+      },
+      showCancelButton: true,
+      confirmButtonText: "Reject Delivery",
+      cancelButtonText: "Cancel",
+      confirmButtonColor: "#d33"
+    }).then((result) => {
+      if (result.isConfirmed) {
+        handleStatusUpdate(order._id, 'reject_delivery', result.value);
+      }
+    });
+  };
+
   const handleViewDetails = (order) => {
     const statusColors = {
       pending: 'bg-yellow-100 text-yellow-700',
@@ -103,11 +176,25 @@ export default function ViewOrderRequests() {
           <ul class="list-disc list-inside">
             ${order.items.map(item => `<li>${item.productName} - Qty: ${item.quantity} - ₹${item.totalPrice.toLocaleString()}</li>`).join('')}
           </ul>
+          ${order.dispatchDetails ? `
+            <p><strong>Dispatch Details:</strong></p>
+            <ul class="list-disc list-inside">
+              <li>Transport: ${order.dispatchDetails.transportName}</li>
+              <li>Driver: ${order.dispatchDetails.driverName} (${order.dispatchDetails.driverMobile})</li>
+              <li>Vehicle: ${order.dispatchDetails.vehicleNumber}</li>
+              ${order.dispatchDetails.ewayBillNumber ? `<li>E-Way Bill: ${order.dispatchDetails.ewayBillNumber}</li>` : ''}
+            </ul>
+          ` : ''}
         </div>
       `,
       width: '600px',
       confirmButtonText: 'Close'
     });
+  };
+
+  const handleDownloadInvoice = (order) => {
+    // Navigate to invoice page with order ID
+    window.open(`/order/product-invoice?orderId=${order._id}`, '_blank');
   };
 
   const handlePageChange = (page) => {
@@ -229,13 +316,43 @@ export default function ViewOrderRequests() {
                 </div>
               )}
 
-              <div className="flex justify-end">
+              <div className="flex justify-between items-center">
                 <button 
                   onClick={() => handleViewDetails(order)}
                   className="text-orange-600 hover:underline text-sm font-medium"
                 >
                   View Details →
                 </button>
+                
+                <div className="flex gap-2">
+                  {/* Download Invoice Button - Available for dispatched and delivered orders */}
+                  {(order.status === 'dispatched' || order.status === 'delivered') && (
+                    <button
+                      onClick={() => handleDownloadInvoice(order)}
+                      className="px-3 py-1 bg-blue-500 text-white text-xs rounded hover:bg-blue-600"
+                    >
+                      📄 Invoice
+                    </button>
+                  )}
+                  
+                  {/* Accept/Reject Delivery Buttons - Only for dispatched orders */}
+                  {order.status === 'dispatched' && (
+                    <>
+                      <button
+                        onClick={() => handleRejectDelivery(order)}
+                        className="px-3 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600"
+                      >
+                        ❌ Reject
+                      </button>
+                      <button
+                        onClick={() => handleAcceptDelivery(order)}
+                        className="px-3 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600"
+                      >
+                        ✅ Accept
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           ))}

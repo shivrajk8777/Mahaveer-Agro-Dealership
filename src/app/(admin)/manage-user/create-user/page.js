@@ -134,44 +134,49 @@ export default function CreateUserPage() {
     });
   };
 
-  // Toggles a submenu and updates main if all submenus checked
+  // Toggles a submenu and updates main if any submenu is checked
   const toggleSubPermission = (mainKey, subKey) => {
     setPermissions((prev) => {
       const newSubValue = !prev[subKey];
       const updated = { ...prev, [subKey]: newSubValue };
 
-      if (!newSubValue) {
-        updated[mainKey] = false;
+      const subKeysMap = {
+        dealership: ["dealershipDetails"],
+        order: [
+          "dealershipOrderRequest",
+          "viewOrderRequests",
+          "acceptOrderRequests",
+          "manufacturingOrders",
+          "dispatchedOrders",
+        ],
+        stock: ["managePartsStock"],
+        customer: ["customerRegistration", "allCustomer"],
+        product: [
+          "addProduct",
+          "allProduct",
+          "addProductSerialNumber",
+          "allProductSerialNumber",
+          "addSpare",
+          "allSpare",
+          "addSparePartsSerialNumber",
+          "allSparePartsSerialNumber",
+          "createProduct",
+          "allCreatedProduct",
+        ],
+      };
+
+      // If any submenu is checked, activate the main menu
+      const anySubChecked = subKeysMap[mainKey].some(
+        (k) => k === subKey ? newSubValue : prev[k]
+      );
+      
+      if (anySubChecked) {
+        updated[mainKey] = true;
       } else {
-        const subKeysMap = {
-          dealership: ["dealershipDetails"],
-          order: [
-            "dealershipOrderRequest",
-            "viewOrderRequests",
-            "acceptOrderRequests",
-            "manufacturingOrders",
-            "dispatchedOrders",
-          ],
-          stock: ["managePartsStock"],
-          customer: ["customerRegistration", "allCustomer"],
-          product: [
-            "addProduct",
-            "allProduct",
-            "addProductSerialNumber",
-            "allProductSerialNumber",
-            "addSpare",
-            "allSpare",
-            "addSparePartsSerialNumber",
-            "allSparePartsSerialNumber",
-            "createProduct",
-            "allCreatedProduct",
-          ],
-        };
-        const allSubsChecked = subKeysMap[mainKey].every(
-          (k) => k === subKey ? newSubValue : prev[k]
-        );
-        if (allSubsChecked) updated[mainKey] = true;
+        // If no submenu is checked, deactivate the main menu
+        updated[mainKey] = false;
       }
+
       return updated;
     });
   };
@@ -328,6 +333,9 @@ export default function CreateUserPage() {
                 <option value="">Select role</option>
                 <option value="subadmin">Sub Admin</option>
                 <option value="manager">Manager</option>
+                <option value="manufacturing_plant">Manufacturing Plant</option>
+                <option value="crm">CRM</option>
+                <option value="service_engineer">Service Engineer</option>
               </select>
             </div>
             <div className="grid sm:grid-cols-2 gap-4">
@@ -388,22 +396,25 @@ export default function CreateUserPage() {
                 subs: [
                   { key: "dealershipDetails", label: "Dealership Details" },
                 ],
+                showFor: ["subadmin", "manager", "manufacturing_plant", "crm", "service_engineer"]
               },
               {
                 key: "order",
                 label: "Order",
                 subs: [
-                  { key: "dealershipOrderRequest", label: "Dealership Order Request" },
-                  { key: "viewOrderRequests", label: "View Order Requests" },
-                  { key: "acceptOrderRequests", label: "Accept Order Requests" },
-                  { key: "manufacturingOrders", label: "Manufacturing Orders" },
-                  { key: "dispatchedOrders", label: "Dispatched Orders" },
+                  { key: "dealershipOrderRequest", label: "Dealership Order Request", showFor: ["dealer", "distributor"] },
+                  { key: "viewOrderRequests", label: "View Order Requests", showFor: ["dealer", "distributor"] },
+                  { key: "acceptOrderRequests", label: "Accept Order Requests", showFor: ["subadmin", "manager", "manufacturing_plant", "crm", "service_engineer"] },
+                  { key: "manufacturingOrders", label: "Manufacturing Orders", showFor: ["subadmin", "manager", "manufacturing_plant"] },
+                  { key: "dispatchedOrders", label: "Dispatched Orders", showFor: ["subadmin", "manager", "manufacturing_plant", "crm"] },
                 ],
+                showFor: ["subadmin", "manager", "manufacturing_plant", "crm", "service_engineer", "dealer", "distributor"]
               },
               {
                 key: "stock",
                 label: "Stock",
                 subs: [{ key: "managePartsStock", label: "Manage Parts Stock" }],
+                showFor: ["subadmin", "manager", "manufacturing_plant", "crm", "service_engineer"]
               },
               {
                 key: "customer",
@@ -412,6 +423,7 @@ export default function CreateUserPage() {
                   { key: "customerRegistration", label: "Customer Registration" },
                   { key: "allCustomer", label: "All Customer" },
                 ],
+                showFor: ["dealer", "distributor"] // Only visible to dealer/distributor
               },
               {
                 key: "product",
@@ -428,8 +440,9 @@ export default function CreateUserPage() {
                   { key: "createProduct", label: "Create Product" },
                   { key: "allCreatedProduct", label: "All Created Product" },
                 ],
+                showFor: ["subadmin", "manager", "manufacturing_plant", "crm", "service_engineer"]
               },
-            ].map(({ key, label, subs }) => (
+            ].filter(({ showFor }) => !showFor || showFor.includes(role)).map(({ key, label, subs }) => (
               <div key={key} className="border rounded-md shadow-sm mb-4">
                 <div
                   className="flex items-center justify-between p-3 cursor-pointer select-none hover:bg-orange-50"
@@ -468,7 +481,7 @@ export default function CreateUserPage() {
                       key === "product" ? "max-h-80 overflow-y-auto" : ""
                     }`}
                   >
-                    {subs.map(({ key: subKey, label: subLabel }) => (
+                    {subs.filter(({ showFor }) => !showFor || showFor.includes(role)).map(({ key: subKey, label: subLabel }) => (
                       <div
                         key={subKey}
                         className="flex items-center justify-between cursor-pointer"

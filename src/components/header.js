@@ -216,12 +216,28 @@ export default function Header() {
     
     // For admin - show all menus except Customer (which is only for dealers/distributors)
     if (role === "admin") {
-      return baseMenuItems.filter((item) => item.label !== "Customer");
+      return baseMenuItems.map((item) => {
+        // Filter Order menu items for admin - exclude dealer-specific items
+        if (item.label === "Order" && item.children) {
+          const filteredChildren = item.children.filter((child) => {
+            const path = child.href.split('/').pop();
+            // Exclude dealer-specific order items for admin
+            return !['DealershipOrderRequest', 'ViewOrderRequests'].includes(path);
+          });
+          return { ...item, children: filteredChildren };
+        }
+        return item;
+      }).filter((item) => item.label !== "Customer");
     }
     
-    // For subadmin and manager - filter by permissions
-    if (["subadmin", "manager"].includes(role)) {
+    // For subadmin, manager, manufacturing_plant, crm, service_engineer - filter by permissions
+    if (["subadmin", "manager", "manufacturing_plant", "crm", "service_engineer"].includes(role)) {
       return baseMenuItems.filter((item) => {
+        // Hide Customer and Product Range from non-dealer roles
+        if (["Customer", "Product Range"].includes(item.label)) {
+          return false;
+        }
+        
         if (item.href === "/dashboard") return permissions.dashboard !== false;
         if (item.label === "Dealership") return permissions.dealership;
         if (item.label === "Order") return permissions.order;

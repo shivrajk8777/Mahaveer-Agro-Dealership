@@ -24,7 +24,7 @@ export async function GET(request, { params }) {
     }
 
     const requestingUser = await User.findById(payload.id).lean();
-    if (!requestingUser || !['admin', 'subadmin', 'manager'].includes(requestingUser.role)) {
+    if (!requestingUser || !['admin', 'subadmin', 'manager', 'manufacturing_plant', 'crm', 'service_engineer'].includes(requestingUser.role)) {
       return NextResponse.json({ success: false, message: 'Access denied' }, { status: 403 });
     }
 
@@ -90,8 +90,8 @@ export async function PATCH(request, { params }) {
 
     // Check if user has permission to update dealer status
     const requestingUser = await User.findById(payload.id).lean();
-    if (!requestingUser || !['admin', 'subadmin', 'manager'].includes(requestingUser.role)) {
-      return NextResponse.json({ success: false, message: 'Access denied. Only admin, subadmin, and manager can update dealer status.' }, { status: 403 });
+    if (!requestingUser || !['admin', 'subadmin', 'manager', 'manufacturing_plant', 'crm', 'service_engineer'].includes(requestingUser.role)) {
+      return NextResponse.json({ success: false, message: 'Access denied. Only admin, subadmin, manager, manufacturing_plant, crm, and service_engineer can update dealer status.' }, { status: 403 });
     }
 
     const { action } = await request.json();

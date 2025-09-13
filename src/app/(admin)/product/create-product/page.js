@@ -147,6 +147,50 @@ export default function CreateProduct() {
     return usedSerials.includes(serial.toUpperCase());
   };
 
+  // Check if product serial exists in product-serials for the selected product
+  const checkProductSerialValidation = async (serial, productId) => {
+    try {
+      const token = localStorage.getItem('adminToken');
+      if (!token) return { valid: false, error: 'No authentication token' };
+
+      const response = await fetch('/api/product-serials', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      const result = await response.json();
+      if (!result.success) return { valid: false, error: result.message };
+
+      // Find the serial number in the product-serials data
+      const serialItem = result.data.find(item => 
+        item.serialNumber && item.serialNumber.toUpperCase() === serial.toUpperCase()
+      );
+
+      if (!serialItem) {
+        return { 
+          valid: false, 
+          error: `This serial number "${serial}" is not registered yet in the product serial numbers system. Please add it first.`
+        };
+      }
+
+      // Check if the serial exists for the selected product
+      const isForSelectedProduct = serialItem.product && serialItem.product._id === productId;
+      
+      if (!isForSelectedProduct) {
+        return { 
+          valid: false, 
+          error: `This serial number "${serial}" is registered for product "${serialItem.product?.name || 'Unknown Product'}", not for the selected product.`
+        };
+      }
+
+      return { valid: true, serialItem };
+    } catch (error) {
+      console.error('Error checking product serial:', error);
+      return { valid: false, error: 'Failed to check product serial' };
+    }
+  };
+
   // Get available spare serials (not used)
   const getAvailableSpareSerials = () => {
     return spareSerials.filter(serial => 
@@ -189,12 +233,24 @@ export default function CreateProduct() {
     // Sanitize product serial
     const sanitizedProductSerial = productSerial.trim().toUpperCase();
     
-    // Check if product serial already exists
+    // Check if product serial already exists in created products
     if (isSerialUsed(sanitizedProductSerial)) {
       Swal.fire({
         icon: 'error',
         title: 'Serial Already Exists',
-        text: 'This product serial number is already used in another product.',
+        text: 'This product serial number is already used in another created product.',
+        confirmButtonColor: '#ea580c'
+      });
+      return;
+    }
+
+    // Check if product serial is registered and valid for the selected product
+    const productSerialValidation = await checkProductSerialValidation(sanitizedProductSerial, selectedProduct);
+    if (!productSerialValidation.valid) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Product Serial Validation Failed',
+        text: productSerialValidation.error,
         confirmButtonColor: '#ea580c'
       });
       return;
@@ -357,19 +413,10 @@ export default function CreateProduct() {
             type="text"
             value={productSerial}
             onChange={(e) => setProductSerial(e.target.value)}
-            className={`w-full border rounded px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:outline-none ${
-              productSerial && isSerialUsed(productSerial) ? 'border-red-500' : 
-              productSerial && !isSerialUsed(productSerial) ? 'border-green-500' : ''
-            }`}
+            className="w-full border rounded px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:outline-none"
             placeholder="Enter product serial number"
             required
           />
-          {productSerial && isSerialUsed(productSerial) && (
-            <p className="text-sm text-red-500 mt-1">This serial number is already used</p>
-          )}
-          {productSerial && !isSerialUsed(productSerial) && (
-            <p className="text-sm text-green-500 mt-1">✓ Product serial is available</p>
-          )}
         </div>
 
         {/* Spare Parts */}

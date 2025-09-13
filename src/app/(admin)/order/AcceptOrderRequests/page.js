@@ -260,6 +260,11 @@ export default function AcceptOrderRequests() {
     });
   };
 
+  const handleDownloadInvoice = (order) => {
+    // Navigate to invoice page with order ID
+    window.open(`/order/product-invoice?orderId=${order._id}`, '_blank');
+  };
+
   const handlePageChange = (page) => {
     setPagination(prev => ({ ...prev, current: page }));
   };
@@ -441,12 +446,30 @@ export default function AcceptOrderRequests() {
               )}
 
               {order.status === "approved" && (
-                <div className="flex justify-end">
+                <div className="flex justify-end gap-4">
+                  <button
+                    onClick={() => router.push(`/order/dispatch-now?orderId=${order._id}`)}
+                    className="px-5 py-2 bg-orange-600 text-white rounded hover:bg-orange-700"
+                  >
+                    🚚 Dispatch Now
+                  </button>
                   <button
                     onClick={() => handleForwardToManufacturing(order)}
                     className="px-5 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
                   >
                     Start Production
+                  </button>
+                </div>
+              )}
+
+              {/* Invoice Download Button for dispatched and delivered orders */}
+              {(order.status === 'dispatched' || order.status === 'delivered') && (
+                <div className="flex justify-end gap-4">
+                  <button
+                    onClick={() => handleDownloadInvoice(order)}
+                    className="px-5 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+                  >
+                    📄 Download Invoice
                   </button>
                 </div>
               )}

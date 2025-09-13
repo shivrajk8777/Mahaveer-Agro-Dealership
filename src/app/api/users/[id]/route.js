@@ -93,7 +93,14 @@ export async function PATCH(request, { params }) {
 
     // Update user fields
     if (name !== undefined) user.name = name;
-    if (role !== undefined && ['subadmin', 'manager'].includes(role)) user.role = role;
+    if (role !== undefined) {
+      const validRoles = ['subadmin', 'manager', 'manufacturing_plant', 'crm', 'service_engineer'];
+      if (validRoles.includes(role)) {
+        user.role = role;
+      } else {
+        return NextResponse.json({ success: false, message: 'Invalid role. Only subadmin, manager, manufacturing_plant, crm, and service_engineer roles are allowed.' }, { status: 400 });
+      }
+    }
     if (permissions !== undefined) user.permissions = permissions;
     if (isActive !== undefined) user.isActive = isActive;
 
