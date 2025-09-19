@@ -523,6 +523,8 @@ export default function InvoicePage() {
                   <th className="border border-black p-1">CGST Amount</th>
                   <th className="border border-black p-1">Rate</th>
                   <th className="border border-black p-1">SGST Amount</th>
+                  <th className="border border-black p-1">Rate</th>
+                  <th className="border border-black p-1">IGST Amount</th>
                   <th className="border border-black p-1">Total Tax</th>
                 </tr>
               </thead>
@@ -534,6 +536,8 @@ export default function InvoicePage() {
                   <td className="border border-black text-right p-1">{cgstAmount.toFixed(2)}</td>
                   <td className="border border-black text-right p-1">{invoice.sgstRate}%</td>
                   <td className="border border-black text-right p-1">{sgstAmount.toFixed(2)}</td>
+                  <td className="border border-black text-right p-1">0%</td>
+                  <td className="border border-black text-right p-1">0</td>
                   <td className="border border-black text-right p-1">{(cgstAmount + sgstAmount).toFixed(2)}</td>
                 </tr>
                 <tr className="font-bold">
@@ -543,6 +547,8 @@ export default function InvoicePage() {
                   <td className="border border-black text-right p-1">{cgstAmount.toFixed(2)}</td>
                   <td className="border border-black text-right p-1">{invoice.sgstRate}%</td>
                   <td className="border border-black text-right p-1">{sgstAmount.toFixed(2)}</td>
+                  <td className="border border-black text-right p-1">0%</td>
+                  <td className="border border-black text-right p-1">0</td>
                   <td className="border border-black text-right p-1">{(cgstAmount + sgstAmount).toFixed(2)}</td>
                 </tr>
               </tbody>
