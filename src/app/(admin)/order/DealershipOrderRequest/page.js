@@ -121,12 +121,12 @@ export default function DealershipOrderRequest() {
     });
     
     if (dealerPrice) {
-      // Return dealer-specific price
+      // Return dealer-specific price from DealerPricing model
       const roleApplied = dealerInfo?.roleApplied || 'dealer';
       const price = roleApplied === 'dealer' ? dealerPrice.dealerPrice : dealerPrice.distributorPrice;
       
       // Make sure price is a valid number
-      const finalPrice = typeof price === 'number' && price > 0 ? price : product.basePrice || 0;
+      const finalPrice = typeof price === 'number' && price > 0 ? price : (product.dealershipPrice || product.customerPrice || 0);
       
       return {
         price: finalPrice,
@@ -134,15 +134,23 @@ export default function DealershipOrderRequest() {
         label: roleApplied === 'dealer' ? 'Dealer Price' : 'Distributor Price'
       };
     } else {
-      // Return discounted base price if no dealer-specific pricing
-      const basePrice = product.basePrice || 0;
-      const baseDiscount = product.baseDiscount || 0;
-      const discountedPrice = basePrice * (1 - baseDiscount / 100);
+      // Use product's dealership pricing (from new Product model)
+      const roleApplied = dealerInfo?.roleApplied || 'dealer';
+      let price = 0;
+      let label = 'Base Price';
+      
+      if (roleApplied === 'dealer') {
+        price = product.dealershipDiscountPrice || product.dealershipPrice || 0;
+        label = product.dealershipDiscount > 0 ? 'Dealership Discount Price' : 'Dealership Price';
+      } else {
+        price = product.customerDiscountPrice || product.customerPrice || 0;
+        label = product.customerDiscount > 0 ? 'Customer Discount Price' : 'Customer Price';
+      }
       
       return {
-        price: discountedPrice,
+        price: price,
         isCustomPrice: false,
-        label: baseDiscount > 0 ? 'Discounted Base Price' : 'Base Price'
+        label: label
       };
     }
   };
@@ -381,7 +389,17 @@ export default function DealershipOrderRequest() {
                 const selectedProduct = products.find(p => p.id === item.productId);
                 const priceInfo = selectedProduct ? getProductPrice(selectedProduct) : null;
                 const itemTotal = priceInfo ? priceInfo.price * item.quantity : 0;
-                const baseTotal = selectedProduct ? selectedProduct.basePrice * item.quantity : 0;
+                
+                // Calculate base total using the appropriate base price
+                let baseTotal = 0;
+                if (selectedProduct) {
+                  const roleApplied = dealerInfo?.roleApplied || 'dealer';
+                  if (roleApplied === 'dealer') {
+                    baseTotal = (selectedProduct.dealershipPrice || 0) * item.quantity;
+                  } else {
+                    baseTotal = (selectedProduct.customerPrice || 0) * item.quantity;
+                  }
+                }
                 const savings = baseTotal - itemTotal;
                 
                 return (
@@ -439,7 +457,18 @@ export default function DealershipOrderRequest() {
                         const selectedProduct = products.find(p => p.id === item.productId);
                         const priceInfo = selectedProduct ? getProductPrice(selectedProduct) : null;
                         const itemTotal = priceInfo && item.quantity ? priceInfo.price * item.quantity : 0;
-                        const baseTotal = selectedProduct ? selectedProduct.basePrice * item.quantity : 0;
+                        
+                        // Calculate base total using the appropriate base price
+                        let baseTotal = 0;
+                        if (selectedProduct) {
+                          const roleApplied = dealerInfo?.roleApplied || 'dealer';
+                          if (roleApplied === 'dealer') {
+                            baseTotal = (selectedProduct.dealershipPrice || 0) * item.quantity;
+                          } else {
+                            baseTotal = (selectedProduct.customerPrice || 0) * item.quantity;
+                          }
+                        }
+                        
                         return savings + (baseTotal - itemTotal);
                       }, 0);
                       

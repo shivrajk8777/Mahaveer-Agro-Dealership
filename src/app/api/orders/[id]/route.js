@@ -93,9 +93,22 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });
     }
 
-    // Only admin, subadmin, manager, manufacturing_plant, crm, service_engineer can update order status
-    if (!['admin', 'subadmin', 'manager', 'manufacturing_plant', 'crm', 'service_engineer'].includes(user.role)) {
-      return NextResponse.json({ success: false, message: 'Access denied' }, { status: 403 });
+    // Check permissions based on action
+    if (action === 'deliver') {
+      // For delivery acceptance, allow dealers to accept delivery of their own orders
+      if (user.role === 'dealer' || user.role === 'distributor') {
+        const dealer = await Dealer.findOne({ userId: payload.id });
+        if (!dealer || order.dealerId.toString() !== dealer._id.toString()) {
+          return NextResponse.json({ success: false, message: 'Access denied' }, { status: 403 });
+        }
+      } else if (!['admin', 'subadmin', 'manager', 'manufacturing_plant', 'crm', 'service_engineer'].includes(user.role)) {
+        return NextResponse.json({ success: false, message: 'Access denied' }, { status: 403 });
+      }
+    } else {
+      // For all other actions, only admin roles can update order status
+      if (!['admin', 'subadmin', 'manager', 'manufacturing_plant', 'crm', 'service_engineer'].includes(user.role)) {
+        return NextResponse.json({ success: false, message: 'Access denied' }, { status: 403 });
+      }
     }
 
     // Update order based on action

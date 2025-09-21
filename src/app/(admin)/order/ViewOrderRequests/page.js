@@ -117,29 +117,6 @@ export default function ViewOrderRequests() {
     });
   };
 
-  const handleRejectDelivery = (order) => {
-    Swal.fire({
-      title: "Reject Delivery?",
-      text: `Do you want to reject delivery for order ${order.orderId}?`,
-      icon: "warning",
-      input: "textarea",
-      inputLabel: "Rejection Reason (required)",
-      inputPlaceholder: "Enter rejection reason...",
-      inputValidator: (value) => {
-        if (!value) {
-          return 'You need to provide a rejection reason!';
-        }
-      },
-      showCancelButton: true,
-      confirmButtonText: "Reject Delivery",
-      cancelButtonText: "Cancel",
-      confirmButtonColor: "#d33"
-    }).then((result) => {
-      if (result.isConfirmed) {
-        handleStatusUpdate(order._id, 'reject_delivery', result.value);
-      }
-    });
-  };
 
   const handleViewDetails = (order) => {
     const statusColors = {
@@ -335,22 +312,14 @@ export default function ViewOrderRequests() {
                     </button>
                   )}
                   
-                  {/* Accept/Reject Delivery Buttons - Only for dispatched orders */}
+                  {/* Accept Delivery Button - Only for dispatched orders */}
                   {order.status === 'dispatched' && (
-                    <>
-                      <button
-                        onClick={() => handleRejectDelivery(order)}
-                        className="px-3 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600"
-                      >
-                        ❌ Reject
-                      </button>
-                      <button
-                        onClick={() => handleAcceptDelivery(order)}
-                        className="px-3 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600"
-                      >
-                        ✅ Accept
-                      </button>
-                    </>
+                    <button
+                      onClick={() => handleAcceptDelivery(order)}
+                      className="px-3 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600"
+                    >
+                      ✅ Accept
+                    </button>
                   )}
                 </div>
               </div>

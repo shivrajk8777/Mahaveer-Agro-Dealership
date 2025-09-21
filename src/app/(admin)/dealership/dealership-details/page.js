@@ -6,6 +6,423 @@ import { jsPDF } from "jspdf";
 import Image from 'next/image';
 import { FaSpinner } from "react-icons/fa";
 
+// Product Applications Section Component
+function ProductApplicationsSection({ dealerId, showApproved = true, onApplicationApproved }) {
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedApplication, setSelectedApplication] = useState(null);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [pricing, setPricing] = useState({
+    dealerPrice: '',
+    distributorPrice: '',
+    dealerDiscountedPrice: '',
+    distributorDiscountedPrice: '',
+    dealerDiscountPercentage: '',
+    distributorDiscountPercentage: ''
+  });
+
+  useEffect(() => {
+    fetchApplications();
+  }, [dealerId]);
+
+  const fetchApplications = async () => {
+    try {
+      const token = localStorage.getItem('adminToken');
+      const response = await fetch(`/api/product-applications?dealerId=${dealerId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json();
+      
+      if (data.success) {
+        setApplications(data.applications);
+      }
+    } catch (error) {
+      console.error('Error fetching applications:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleApplicationAction = async (applicationId, action) => {
+    try {
+      setActionLoading(true);
+      const token = localStorage.getItem('adminToken');
+      
+      const requestBody = { action };
+      
+      // If approving, include pricing information
+      if (action === 'approve') {
+        requestBody.pricing = {
+          dealerPrice: parseFloat(pricing.dealerPrice) || 0,
+          distributorPrice: parseFloat(pricing.distributorPrice) || 0,
+          dealerDiscountedPrice: parseFloat(pricing.dealerDiscountedPrice) || 0,
+          distributorDiscountedPrice: parseFloat(pricing.distributorDiscountedPrice) || 0,
+          dealerDiscountPercentage: parseFloat(pricing.dealerDiscountPercentage) || 0,
+          distributorDiscountPercentage: parseFloat(pricing.distributorDiscountPercentage) || 0
+        };
+      }
+      
+      const response = await fetch(`/api/product-applications/${applicationId}`, {
+        method: 'PATCH',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(requestBody)
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        await Swal.fire({
+          icon: 'success',
+          title: 'Success!',
+          text: `Application ${action}d successfully`,
+          confirmButtonColor: '#10b981'
+        });
+        
+        // Refresh applications and approved products
+        await fetchApplications();
+        if (onApplicationApproved) {
+          onApplicationApproved();
+        }
+        setSelectedApplication(null);
+        setPricing({
+          dealerPrice: '',
+          distributorPrice: '',
+          dealerDiscountedPrice: '',
+          distributorDiscountedPrice: '',
+          dealerDiscountPercentage: '',
+          distributorDiscountPercentage: ''
+        });
+      } else {
+        throw new Error(data.message);
+      }
+    } catch (error) {
+      await Swal.fire({
+        icon: 'error',
+        title: 'Error!',
+        text: error.message || `Failed to ${action} application`,
+        confirmButtonColor: '#ef4444'
+      });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="text-center py-4">
+        <FaSpinner className="text-xl text-orange-600 animate-spin mx-auto mb-2" />
+        <p className="text-sm text-gray-600">Loading applications...</p>
+      </div>
+    );
+  }
+
+  // Group applications by status
+  const pendingApplications = applications.filter(app => app.status === 'pending');
+  const approvedApplications = showApproved ? applications.filter(app => app.status === 'approved') : [];
+  const rejectedApplications = applications.filter(app => app.status === 'rejected');
+
+  return (
+    <div className="space-y-6">
+      {/* Pending Applications */}
+      {pendingApplications.length > 0 && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
+          <h3 className="text-lg font-semibold text-yellow-800 mb-4">Pending Applications</h3>
+          <div className="space-y-3">
+            {pendingApplications.map((application) => (
+              <div key={application._id} className="bg-white border border-yellow-200 rounded-lg p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 relative">
+                      <Image
+                        src={application.productId.image || "/images/placeholder.jpg"}
+                        alt={application.productId.name}
+                        fill
+                        className="object-cover rounded-md"
+                      />
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-gray-800">{application.productId.name}</h4>
+                      <p className="text-sm text-gray-600">Base Price: ₹{application.productId.basePrice?.toLocaleString() || 'N/A'}</p>
+                      <p className="text-xs text-gray-500">Applied: {new Date(application.appliedAt).toLocaleDateString()}</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setSelectedApplication(application)}
+                      className="px-3 py-1 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                    >
+                      Review
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Approved Applications */}
+      {approvedApplications.length > 0 && (
+        <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+          <h3 className="text-lg font-semibold text-green-800 mb-4">Approved Products</h3>
+          <div className="space-y-3">
+            {approvedApplications.map((application) => (
+              <div key={application._id} className="bg-white border border-green-200 rounded-lg p-4">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 relative">
+                    <Image
+                      src={application.productId.image || "/images/placeholder.jpg"}
+                      alt={application.productId.name}
+                      fill
+                      className="object-cover rounded-md"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-semibold text-gray-800">{application.productId.name}</h4>
+                    <p className="text-sm text-gray-600">Base Price: ₹{application.productId.basePrice?.toLocaleString() || 'N/A'}</p>
+                    <p className="text-xs text-green-600">Approved: {new Date(application.reviewedAt).toLocaleDateString()}</p>
+                  </div>
+                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
+                    Approved
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Rejected Applications */}
+      {rejectedApplications.length > 0 && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4">
+          <h3 className="text-lg font-semibold text-red-800 mb-4">Rejected Applications</h3>
+          <div className="space-y-3">
+            {rejectedApplications.map((application) => (
+              <div key={application._id} className="bg-white border border-red-200 rounded-lg p-4">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 relative">
+                    <Image
+                      src={application.productId.image || "/images/placeholder.jpg"}
+                      alt={application.productId.name}
+                      fill
+                      className="object-cover rounded-md"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-semibold text-gray-800">{application.productId.name}</h4>
+                    <p className="text-sm text-gray-600">Base Price: ₹{application.productId.basePrice?.toLocaleString() || 'N/A'}</p>
+                    <p className="text-xs text-red-600">Rejected: {new Date(application.reviewedAt).toLocaleDateString()}</p>
+                    {application.reviewNotes && (
+                      <p className="text-xs text-gray-500 mt-1">Note: {application.reviewNotes}</p>
+                    )}
+                  </div>
+                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">
+                    Rejected
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* No Applications */}
+      {applications.length === 0 && (
+        <div className="text-center py-8 text-gray-500">
+          <p>No product applications found for this dealership</p>
+        </div>
+      )}
+
+      {/* Review Modal */}
+      {selectedApplication && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden relative">
+            {/* Header */}
+            <div className="bg-gradient-to-r from-orange-500 to-red-500 p-4 text-white flex justify-between items-center">
+              <h3 className="text-lg font-semibold">Review Application</h3>
+              <button
+                onClick={() => {
+                  setSelectedApplication(null);
+                  setPricing({
+                    dealerPrice: '',
+                    distributorPrice: '',
+                    dealerDiscountedPrice: '',
+                    distributorDiscountedPrice: '',
+                    dealerDiscountPercentage: '',
+                    distributorDiscountPercentage: ''
+                  });
+                }}
+                className="text-white text-lg hover:scale-110 transition"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-6 max-h-[80vh] overflow-y-auto">
+              {/* Product Info */}
+              <div className="flex items-center gap-6 mb-6">
+                <div className="w-28 h-28 relative rounded-xl overflow-hidden shadow-lg">
+                  <Image
+                    src={selectedApplication.productId.image || "/images/placeholder.jpg"}
+                    alt={selectedApplication.productId.name}
+                    fill
+                    className="object-cover"
+                  />
+                </div>
+                <div>
+                  <p className="text-xl font-bold text-gray-800">
+                    {selectedApplication.productId.name}
+                  </p>
+                  <p className="text-gray-600 font-medium">
+                    Base Price: ₹ {selectedApplication.productId.basePrice?.toLocaleString() || 'N/A'}
+                  </p>
+                  <p className="text-sm text-gray-500">
+                    Base Discount: {selectedApplication.productId.baseDiscount || 0}%
+                  </p>
+                </div>
+              </div>
+
+              {/* Application Details */}
+              <div className="bg-blue-50 p-4 rounded-lg border mb-6">
+                <h4 className="font-semibold text-gray-800 mb-2">Application Details</h4>
+                <div className="text-sm">
+                  <p><span className="font-medium">Applied Date:</span> {new Date(selectedApplication.appliedAt).toLocaleString()}</p>
+                  <p><span className="font-medium">Application Type:</span> {selectedApplication.isAdditionalApplication ? 'Additional Product' : 'Initial Registration'}</p>
+                </div>
+              </div>
+
+              {/* Pricing Section - Same as Product Price Management */}
+              <div className="bg-orange-50 p-4 rounded-lg border mb-6">
+                <h4 className="font-semibold text-gray-800 mb-4">Set Pricing (Required for Approval)</h4>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                  {/* Dealer/Distributor Price Input */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      {selectedApplication.dealerId.roleApplied === 'dealer' ? 'Dealer' : 'Distributor'} Price (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max={selectedApplication.productId.basePrice}
+                      step="0.01"
+                      value={pricing.dealerPrice}
+                      onChange={(e) => {
+                        const dealerPrice = parseFloat(e.target.value) || 0;
+                        const basePrice = selectedApplication.productId.basePrice || 0;
+                        const discountPrice = basePrice - dealerPrice;
+                        const discountPercentage = basePrice > 0 ? (discountPrice / basePrice) * 100 : 0;
+                        
+                        setPricing({
+                          ...pricing,
+                          dealerPrice: e.target.value,
+                          dealerDiscountedPrice: discountPrice.toFixed(2),
+                          dealerDiscountPercentage: discountPercentage.toFixed(1)
+                        });
+                      }}
+                      className="w-full border border-gray-300 px-3 py-2 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm"
+                      placeholder={`${selectedApplication.dealerId.roleApplied} price`}
+                    />
+                  </div>
+                  
+                  {/* Discount Price Input */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Discount Price (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max={selectedApplication.productId.basePrice}
+                      step="0.01"
+                      value={pricing.dealerDiscountedPrice}
+                      onChange={(e) => {
+                        const discountPrice = parseFloat(e.target.value) || 0;
+                        const basePrice = selectedApplication.productId.basePrice || 0;
+                        const dealerPrice = basePrice - discountPrice;
+                        const discountPercentage = basePrice > 0 ? (discountPrice / basePrice) * 100 : 0;
+                        
+                        setPricing({
+                          ...pricing,
+                          dealerDiscountedPrice: e.target.value,
+                          dealerPrice: dealerPrice.toFixed(2),
+                          dealerDiscountPercentage: discountPercentage.toFixed(1)
+                        });
+                      }}
+                      className="w-full border border-gray-300 px-3 py-2 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm"
+                      placeholder="Discount amount"
+                    />
+                  </div>
+                  
+                  {/* Discount Percentage Input */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Discount (%)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.1"
+                      value={pricing.dealerDiscountPercentage}
+                      onChange={(e) => {
+                        const discountPercentage = parseFloat(e.target.value) || 0;
+                        const basePrice = selectedApplication.productId.basePrice || 0;
+                        const discountPrice = (discountPercentage / 100) * basePrice;
+                        const dealerPrice = basePrice - discountPrice;
+                        
+                        setPricing({
+                          ...pricing,
+                          dealerDiscountPercentage: e.target.value,
+                          dealerDiscountedPrice: discountPrice.toFixed(2),
+                          dealerPrice: dealerPrice.toFixed(2)
+                        });
+                      }}
+                      className="w-full border border-gray-300 px-3 py-2 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm"
+                      placeholder="Discount %"
+                    />
+                  </div>
+                  
+                  {/* Base Price Display */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Base Price (₹)
+                    </label>
+                    <div className="w-full border border-gray-300 px-3 py-2 rounded-lg bg-gray-100 text-sm text-gray-600">
+                      {selectedApplication.productId.basePrice?.toLocaleString() || 'N/A'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex gap-3 justify-end">
+                <button
+                  onClick={() => handleApplicationAction(selectedApplication._id, 'reject')}
+                  disabled={actionLoading}
+                  className="px-5 py-2 rounded-lg bg-red-600 text-white font-semibold shadow-md hover:bg-red-700 disabled:opacity-50 transition"
+                >
+                  {actionLoading ? 'Processing...' : 'Reject'}
+                </button>
+                <button
+                  onClick={() => handleApplicationAction(selectedApplication._id, 'approve')}
+                  disabled={actionLoading}
+                  className="px-5 py-2 rounded-lg bg-gradient-to-r from-green-500 to-emerald-600 text-white font-semibold shadow-md hover:scale-105 disabled:opacity-50 transition"
+                >
+                  {actionLoading ? 'Processing...' : 'Approve'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function DealershipDetailsView() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -20,11 +437,13 @@ export default function DealershipDetailsView() {
   const [pricingData, setPricingData] = useState([]);
   const [loadingPricing, setLoadingPricing] = useState(false);
   const [savingPricing, setSavingPricing] = useState(false);
+  const [approvedProducts, setApprovedProducts] = useState([]);
 
   useEffect(() => {
     if (dealerId) {
       fetchDealershipDetails();
       fetchPricingData();
+      fetchApprovedProducts();
     } else {
       setError('No dealer ID provided');
       setLoading(false);
@@ -150,6 +569,33 @@ export default function DealershipDetailsView() {
       console.error('Error fetching pricing data:', err);
     } finally {
       setLoadingPricing(false);
+    }
+  };
+
+  const fetchApprovedProducts = async () => {
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
+      
+      if (!token) {
+        console.error('Authorization token not found');
+        return;
+      }
+
+      const response = await fetch(`/api/product-applications?dealerId=${dealerId}&status=approved`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setApprovedProducts(data.applications || []);
+      } else {
+        console.error('Failed to fetch approved products');
+      }
+    } catch (error) {
+      console.error('Error fetching approved products:', error);
     }
   };
 
@@ -392,6 +838,27 @@ export default function DealershipDetailsView() {
           </div>
         </section>
 
+        {/* Product Applications Section - Only Pending and Rejected */}
+        {dealership.status === 'approved' && (
+          <section className="bg-white border border-orange-100 p-8 rounded-3xl shadow-lg transition hover:shadow-xl">
+            <div className="flex items-center gap-4 mb-8">
+              <div className="bg-orange-100 text-orange-700 p-3 rounded-full">
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                </svg>
+              </div>
+              <h2 className="text-1xl font-bold text-orange-700 tracking-wide">Product Applications</h2>
+            </div>
+
+            {/* Fetch and display product applications (excluding approved ones) */}
+            <ProductApplicationsSection 
+              dealerId={dealerId} 
+              showApproved={false} 
+              onApplicationApproved={fetchApprovedProducts}
+            />
+          </section>
+        )}
+
         {/* Product Pricing Management Section */}
         {dealership.status === 'approved' && (
           <section className="bg-white border border-orange-100 p-4 rounded-2xl shadow-lg">
@@ -414,9 +881,10 @@ export default function DealershipDetailsView() {
               </div>
             ) : (
               <div className="space-y-3">
-                {dealership.productRange && dealership.productRange.length > 0 ? (
+                {approvedProducts && approvedProducts.length > 0 ? (
                   <div className="grid gap-3">
-                    {dealership.productRange.map((product, index) => {
+                    {approvedProducts.map((application, index) => {
+                      const product = application.productId;
                       const existingPricing = pricingData.find(p => p.product._id === product._id);
                       const basePrice = product.basePrice || 0;
                       const baseDiscount = product.baseDiscount || 0;

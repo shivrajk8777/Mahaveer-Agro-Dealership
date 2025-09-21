@@ -192,43 +192,57 @@ export default function Header() {
       return []; // No menu items for inactive users
     }
     
-    if (role === "dealer" || role === "distributor") {
-      // If not approved, only show dashboard
-      if (dealerStatus !== 'approved') {
-        return baseMenuItems.filter((m) => m.href === "/dashboard");
-      }
-      // If approved, show limited menus with specific filtering
-                  return baseMenuItems.filter((item) =>
-              !["Dealership", "Manage User", "Product", "Spare", "Stock"].includes(item.label)
-            ).map((item) => {
-        // Filter Order menu items for dealers/distributors
-        if (item.label === "Order" && item.children) {
-          const filteredChildren = item.children.filter((child) => {
-            const path = child.href.split('/').pop();
-            // Only show specific order items to dealers/distributors
-            return ['DealershipOrderRequest', 'ViewOrderRequests'].includes(path);
+        if (role === "dealer" || role === "distributor") {
+          // If not approved, only show dashboard
+          if (dealerStatus !== 'approved') {
+            return baseMenuItems.filter((m) => m.href === "/dashboard");
+          }
+          // If approved, show limited menus with specific filtering
+                      return baseMenuItems.filter((item) =>
+                  !["Dealership", "Manage User", "Product", "Spare", "Stock"].includes(item.label)
+                ).map((item) => {
+            // Filter Order menu items for dealers/distributors
+            if (item.label === "Order" && item.children) {
+              const filteredChildren = item.children.filter((child) => {
+                const path = child.href.split('/').pop();
+                // Only show specific order items to dealers/distributors
+                return ['DealershipOrderRequest', 'ViewOrderRequests'].includes(path);
+              });
+              return { ...item, children: filteredChildren };
+            }
+            // Filter Product Range menu items for dealers/distributors - only show My Product Range
+            if (item.label === "Product Range" && item.children) {
+              const filteredChildren = item.children.filter((child) => {
+                return child.href === "/product-range";
+              });
+              return { ...item, children: filteredChildren };
+            }
+            return item;
           });
-          return { ...item, children: filteredChildren };
         }
-        return item;
-      });
-    }
     
-    // For admin - show all menus except Customer (which is only for dealers/distributors)
-    if (role === "admin") {
-      return baseMenuItems.map((item) => {
-        // Filter Order menu items for admin - exclude dealer-specific items
-        if (item.label === "Order" && item.children) {
-          const filteredChildren = item.children.filter((child) => {
-            const path = child.href.split('/').pop();
-            // Exclude dealer-specific order items for admin
-            return !['DealershipOrderRequest', 'ViewOrderRequests'].includes(path);
-          });
-          return { ...item, children: filteredChildren };
+        // For admin - show all menus except Customer (which is only for dealers/distributors)
+        if (role === "admin") {
+          return baseMenuItems.map((item) => {
+            // Filter Order menu items for admin - exclude dealer-specific items
+            if (item.label === "Order" && item.children) {
+              const filteredChildren = item.children.filter((child) => {
+                const path = child.href.split('/').pop();
+                // Exclude dealer-specific order items for admin
+                return !['DealershipOrderRequest', 'ViewOrderRequests'].includes(path);
+              });
+              return { ...item, children: filteredChildren };
+            }
+            // Filter Product Range menu items for admin - only show New Product Request
+            if (item.label === "Product Range" && item.children) {
+              const filteredChildren = item.children.filter((child) => {
+                return child.href === "/product-range/new-product-request";
+              });
+              return { ...item, children: filteredChildren };
+            }
+            return item;
+          }).filter((item) => item.label !== "Customer");
         }
-        return item;
-      }).filter((item) => item.label !== "Customer");
-    }
     
     // For subadmin, manager, manufacturing_plant, crm, service_engineer - filter by permissions
     if (["subadmin", "manager", "manufacturing_plant", "crm", "service_engineer"].includes(role)) {

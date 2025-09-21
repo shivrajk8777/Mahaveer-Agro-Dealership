@@ -171,43 +171,57 @@ export async function POST(request) {
     
     const formData = await request.formData();
     const name = formData.get('name');
-    const basePrice = formData.get('basePrice');
-    const baseDiscount = formData.get('baseDiscount');
-    const discountedPrice = formData.get('discountedPrice');
+    const dealershipPrice = formData.get('dealershipPrice');
+    const dealershipDiscount = formData.get('dealershipDiscount');
+    const dealershipDiscountPrice = formData.get('dealershipDiscountPrice');
+    const customerPrice = formData.get('customerPrice');
+    const customerDiscount = formData.get('customerDiscount');
+    const customerDiscountPrice = formData.get('customerDiscountPrice');
+    const gst = formData.get('gst');
+    const hsnCode = formData.get('hsnCode');
     const image = formData.get('image');
     
     // Validation
-    if (!name || !basePrice || !baseDiscount || !discountedPrice || !image) {
+    if (!name || !dealershipPrice || !dealershipDiscount || !dealershipDiscountPrice || 
+        !customerPrice || !customerDiscount || !customerDiscountPrice || 
+        !gst || !hsnCode || !image) {
       return NextResponse.json(
         { success: false, message: 'All fields are required' },
         { status: 400 }
       );
     }
     
-    if (isNaN(basePrice) || parseFloat(basePrice) <= 0) {
+    if (isNaN(dealershipPrice) || parseFloat(dealershipPrice) <= 0) {
       return NextResponse.json(
-        { success: false, message: 'Base price must be greater than 0' },
+        { success: false, message: 'Dealership price must be greater than 0' },
         { status: 400 }
       );
     }
     
-    if (isNaN(baseDiscount) || parseFloat(baseDiscount) < 0 || parseFloat(baseDiscount) > 100) {
+    if (isNaN(customerPrice) || parseFloat(customerPrice) <= 0) {
       return NextResponse.json(
-        { success: false, message: 'Base discount must be between 0 and 100' },
+        { success: false, message: 'Customer price must be greater than 0' },
         { status: 400 }
       );
     }
     
-    if (isNaN(discountedPrice) || parseFloat(discountedPrice) < 0) {
+    if (isNaN(dealershipDiscount) || parseFloat(dealershipDiscount) < 0 || parseFloat(dealershipDiscount) > 100) {
       return NextResponse.json(
-        { success: false, message: 'Discounted price must be greater than or equal to 0' },
+        { success: false, message: 'Dealership discount must be between 0 and 100' },
         { status: 400 }
       );
     }
     
-    if (parseFloat(discountedPrice) > parseFloat(basePrice)) {
+    if (isNaN(customerDiscount) || parseFloat(customerDiscount) < 0 || parseFloat(customerDiscount) > 100) {
       return NextResponse.json(
-        { success: false, message: 'Discounted price cannot be greater than base price' },
+        { success: false, message: 'Customer discount must be between 0 and 100' },
+        { status: 400 }
+      );
+    }
+    
+    if (isNaN(gst) || parseFloat(gst) < 0 || parseFloat(gst) > 100) {
+      return NextResponse.json(
+        { success: false, message: 'GST must be between 0 and 100' },
         { status: 400 }
       );
     }
@@ -236,9 +250,14 @@ export async function POST(request) {
     // Create product
     const productData = {
       name: name.trim(),
-      basePrice: parseFloat(basePrice),
-      baseDiscount: parseFloat(baseDiscount),
-      discountedPrice: parseFloat(discountedPrice),
+      dealershipPrice: parseFloat(dealershipPrice),
+      dealershipDiscount: parseFloat(dealershipDiscount),
+      dealershipDiscountPrice: parseFloat(dealershipDiscountPrice),
+      customerPrice: parseFloat(customerPrice),
+      customerDiscount: parseFloat(customerDiscount),
+      customerDiscountPrice: parseFloat(customerDiscountPrice),
+      gst: parseFloat(gst),
+      hsnCode: hsnCode.trim(),
       image: uploadResponse.secure_url,
       createdBy: decoded.id
     };

@@ -4,6 +4,7 @@ import { connectToDatabase } from '@/lib/mongoose';
 import cloudinary from '@/lib/cloudinary';
 import Dealer from '@/models/Dealer';
 import User from '@/models/User';
+import ProductApplication from '@/models/ProductApplication';
 import { signJwt } from '@/lib/jwt';
 
 export const dynamic = 'force-dynamic';
@@ -114,6 +115,19 @@ export async function POST(request) {
       documents: { aadharUrl, panUrl, gstUrl },
       status: 'pending',
     });
+
+    // Create product applications for initial registration products (all pending)
+    if (productRange.length > 0) {
+      const productApplications = productRange.map(productId => ({
+        dealerId: dealer._id,
+        productId,
+        status: 'pending', // All products start as pending
+        isInitialRegistration: true,
+        reviewNotes: 'Applied during initial dealership registration'
+      }));
+
+      await ProductApplication.insertMany(productApplications);
+    }
 
     const token = await signJwt({ id: String(user._id), email: user.email, name: user.name, role: user.role });
 
