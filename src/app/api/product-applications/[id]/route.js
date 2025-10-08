@@ -73,7 +73,7 @@ export async function PATCH(request, { params }) {
       updateData,
       { new: true }
     ).populate('dealerId', 'name email company roleApplied')
-     .populate('productId', 'name image basePrice baseDiscount')
+     .populate('productId', 'name image dealershipPrice dealershipDiscount customerPrice customerDiscount')
      .populate('reviewedBy', 'name email')
      .lean();
 
@@ -100,24 +100,23 @@ export async function PATCH(request, { params }) {
           if (existingPricing) {
             // Update existing pricing
             await DealerPricing.findByIdAndUpdate(existingPricing._id, {
+              dealershipPrice: application.productId.dealershipPrice,
+              customerPrice: application.productId.customerPrice,
               dealerPrice: pricing.dealerPrice,
-              distributorPrice: pricing.distributorPrice,
               dealerDiscountedPrice: pricing.dealerDiscountedPrice,
-              distributorDiscountedPrice: pricing.distributorDiscountedPrice,
-              dealerDiscountPercentage: pricing.dealerDiscountPercentage,
-              distributorDiscountPercentage: pricing.distributorDiscountPercentage
+              dealerDiscountPercentage: pricing.dealerDiscountPercentage
             });
           } else {
             // Create new pricing entry
             await DealerPricing.create({
               dealerId: application.dealerId._id,
               productId: application.productId._id,
+              dealershipPrice: application.productId.dealershipPrice,
+              customerPrice: application.productId.customerPrice,
               dealerPrice: pricing.dealerPrice,
-              distributorPrice: pricing.distributorPrice,
               dealerDiscountedPrice: pricing.dealerDiscountedPrice,
-              distributorDiscountedPrice: pricing.distributorDiscountedPrice,
               dealerDiscountPercentage: pricing.dealerDiscountPercentage,
-              distributorDiscountPercentage: pricing.distributorDiscountPercentage
+              createdBy: payload.id
             });
           }
         } catch (pricingError) {
@@ -162,7 +161,7 @@ export async function GET(request, { params }) {
     // Find the application
     const application = await ProductApplication.findById(id)
       .populate('dealerId', 'name email company roleApplied status')
-      .populate('productId', 'name image basePrice baseDiscount')
+      .populate('productId', 'name image dealershipPrice dealershipDiscount customerPrice customerDiscount')
       .populate('reviewedBy', 'name email')
       .lean();
 

@@ -54,7 +54,7 @@ export async function GET(request) {
     // Fetch applications with populated data
     const applications = await ProductApplication.find(query)
       .populate('dealerId', 'name email company roleApplied status')
-      .populate('productId', 'name image basePrice baseDiscount')
+      .populate('productId', 'name image dealershipPrice dealershipDiscount dealershipDiscountPrice customerPrice customerDiscount customerDiscountPrice')
       .populate('reviewedBy', 'name email')
       .sort({ appliedAt: -1 })
       .lean();
@@ -139,7 +139,7 @@ export async function POST(request) {
         
         const updatedApplication = await ProductApplication.findById(existingApplication._id)
           .populate('dealerId', 'name email company roleApplied')
-          .populate('productId', 'name image basePrice baseDiscount')
+          .populate('productId', 'name image dealershipPrice dealershipDiscount dealershipDiscountPrice customerPrice customerDiscount customerDiscountPrice')
           .lean();
 
         return NextResponse.json({ 
@@ -163,7 +163,7 @@ export async function POST(request) {
     // Populate the response
     const populatedApplication = await ProductApplication.findById(application._id)
       .populate('dealerId', 'name email company roleApplied')
-      .populate('productId', 'name image basePrice baseDiscount')
+      .populate('productId', 'name image dealershipPrice dealershipDiscount dealershipDiscountPrice customerPrice customerDiscount customerDiscountPrice')
       .lean();
 
     return NextResponse.json({ 

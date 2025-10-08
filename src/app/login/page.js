@@ -117,12 +117,29 @@ export default function Login() {
 
           <button
             onClick={handleLogin}
-            className="w-full bg-orange-600 hover:bg-orange-700 text-white py-3 rounded-full font-semibold transition mb-5"
+            className="w-full bg-orange-600 hover:bg-orange-700 text-white py-3 rounded-full font-semibold transition mb-4"
             disabled={loading}
           >
             {loading ? 'Logging in...' : 'Login'}
           </button>
-          <a href='./dealership-registration'>Register</a>
+          
+          <div className="text-center mb-4">
+            <a 
+              href="/forgot-password" 
+              className="text-orange-600 hover:text-orange-700 text-sm font-medium transition-colors"
+            >
+              Forgot your password?
+            </a>
+          </div>
+          
+          <div className="text-center">
+            <a 
+              href="./dealership-registration"
+              className="text-gray-600 hover:text-gray-700 text-sm transition-colors"
+            >
+              Don't have an account? Register
+            </a>
+          </div>
         </div>
       </div>
     </div>

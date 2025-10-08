@@ -47,11 +47,8 @@ const ProductApplicationSchema = new mongoose.Schema(
     // Pricing information set during approval
     approvedPricing: {
       dealerPrice: { type: Number },
-      distributorPrice: { type: Number },
       dealerDiscountedPrice: { type: Number },
-      distributorDiscountedPrice: { type: Number },
-      dealerDiscountPercentage: { type: Number },
-      distributorDiscountPercentage: { type: Number }
+      dealerDiscountPercentage: { type: Number }
     }
   },
   { timestamps: true }

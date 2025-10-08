@@ -18,7 +18,7 @@ export async function GET(request) {
     
     // Validate and add dealerId to query
     if (dealerId && dealerId !== 'null' && dealerId !== '[object Object]' && dealerId.length === 24) {
-      query.dealer = dealerId;
+      query.dealerId = dealerId;
     } else if (dealerId) {
       // Invalid dealer ID provided, return empty result
       return NextResponse.json({
@@ -30,7 +30,7 @@ export async function GET(request) {
     
     // Validate and add productId to query
     if (productId && productId !== 'null' && productId !== '[object Object]' && productId.length === 24) {
-      query.product = productId;
+      query.productId = productId;
     } else if (productId) {
       // Invalid product ID provided, return empty result
       return NextResponse.json({
@@ -41,8 +41,8 @@ export async function GET(request) {
     }
     
     const pricing = await DealerPricing.find(query)
-      .populate('dealer', 'name email company roleApplied')
-      .populate('product', 'name image basePrice baseDiscount discountedPrice')
+      .populate('dealerId', 'name email company roleApplied')
+      .populate('productId', 'name image dealershipPrice dealershipDiscount dealershipDiscountPrice customerPrice customerDiscount customerDiscountPrice')
       .populate('createdBy', 'name email')
       .sort({ createdAt: -1 });
     
@@ -87,16 +87,12 @@ export async function POST(request) {
       dealerId, 
       productId, 
       dealerPrice, 
-      distributorPrice,
       dealerDiscountedPrice,
-      distributorDiscountedPrice,
-      dealerDiscountPercentage,
-      distributorDiscountPercentage
+      dealerDiscountPercentage
     } = body;
     
     // Validate required fields
-    if (!dealerId || !productId || dealerPrice === undefined || distributorPrice === undefined || 
-        dealerDiscountedPrice === undefined || distributorDiscountedPrice === undefined) {
+    if (!dealerId || !productId || dealerPrice === undefined || dealerDiscountedPrice === undefined) {
       return NextResponse.json(
         { success: false, message: 'All pricing fields are required' },
         { status: 400 }
@@ -122,23 +118,23 @@ export async function POST(request) {
     }
     
     // Validate prices
-    if (dealerPrice < 0 || distributorPrice < 0 || dealerDiscountedPrice < 0 || distributorDiscountedPrice < 0) {
+    if (dealerPrice < 0 || dealerDiscountedPrice < 0) {
       return NextResponse.json(
         { success: false, message: 'Prices cannot be negative' },
         { status: 400 }
       );
     }
     
-    if (dealerPrice > product.basePrice || distributorPrice > product.basePrice) {
+    if (dealerPrice > product.dealershipPrice) {
       return NextResponse.json(
-        { success: false, message: 'Dealer and distributor prices cannot exceed base product price' },
+        { success: false, message: 'Dealer price cannot exceed dealership price' },
         { status: 400 }
       );
     }
     
-    if (dealerDiscountedPrice > dealerPrice || distributorDiscountedPrice > distributorPrice) {
+    if (dealerDiscountedPrice > dealerPrice) {
       return NextResponse.json(
-        { success: false, message: 'Discounted prices cannot exceed their respective base prices' },
+        { success: false, message: 'Discounted price cannot exceed dealer price' },
         { status: 400 }
       );
     }
@@ -151,42 +147,30 @@ export async function POST(request) {
       );
     }
     
-    if (distributorDiscountPercentage !== undefined && (distributorDiscountPercentage < 0 || distributorDiscountPercentage > 100)) {
-      return NextResponse.json(
-        { success: false, message: 'Discount percentages must be between 0 and 100' },
-        { status: 400 }
-      );
-    }
-    
     // Check if pricing already exists for this dealer-product combination
     let existingPricing = await DealerPricing.findOne({
-      dealer: dealerId,
-      product: productId,
+      dealerId: dealerId,
+      productId: productId,
       isActive: true
     });
     
          if (existingPricing) {
        // Update existing pricing
-       // Base price is automatically updated from the product's current price
-       existingPricing.basePrice = product.basePrice;
+       existingPricing.dealershipPrice = product.dealershipPrice;
+       existingPricing.customerPrice = product.customerPrice;
        existingPricing.dealerPrice = dealerPrice;
-       existingPricing.distributorPrice = distributorPrice;
        existingPricing.dealerDiscountedPrice = dealerDiscountedPrice;
-       existingPricing.distributorDiscountedPrice = distributorDiscountedPrice;
        
        // Calculate discount percentages if not provided
        existingPricing.dealerDiscountPercentage = dealerDiscountPercentage !== undefined 
          ? dealerDiscountPercentage 
          : ((dealerPrice - dealerDiscountedPrice) / dealerPrice * 100);
-       existingPricing.distributorDiscountPercentage = distributorDiscountPercentage !== undefined 
-         ? distributorDiscountPercentage 
-         : ((distributorPrice - distributorDiscountedPrice) / distributorPrice * 100);
        
       await existingPricing.save();
       
       await existingPricing.populate([
-        { path: 'dealer', select: 'name email company roleApplied' },
-        { path: 'product', select: 'name image basePrice baseDiscount discountedPrice' },
+        { path: 'dealerId', select: 'name email company roleApplied' },
+        { path: 'productId', select: 'name image dealershipPrice dealershipDiscount dealershipDiscountPrice customerPrice customerDiscount customerDiscountPrice' },
         { path: 'createdBy', select: 'name email' }
       ]);
       
@@ -197,29 +181,24 @@ export async function POST(request) {
       });
          } else {
        // Create new pricing
-       // Base price is automatically set from the product's price
        const newPricing = new DealerPricing({
-         dealer: dealerId,
-         product: productId,
-         basePrice: product.basePrice,
+         dealerId: dealerId,
+         productId: productId,
+         dealershipPrice: product.dealershipPrice,
+         customerPrice: product.customerPrice,
          dealerPrice: dealerPrice,
-         distributorPrice: distributorPrice,
          dealerDiscountedPrice: dealerDiscountedPrice,
-         distributorDiscountedPrice: distributorDiscountedPrice,
          dealerDiscountPercentage: dealerDiscountPercentage !== undefined 
            ? dealerDiscountPercentage 
            : ((dealerPrice - dealerDiscountedPrice) / dealerPrice * 100),
-         distributorDiscountPercentage: distributorDiscountPercentage !== undefined 
-           ? distributorDiscountPercentage 
-           : ((distributorPrice - distributorDiscountedPrice) / distributorPrice * 100),
          createdBy: decoded.id
        });
       
       await newPricing.save();
       
       await newPricing.populate([
-        { path: 'dealer', select: 'name email company roleApplied' },
-        { path: 'product', select: 'name image basePrice baseDiscount discountedPrice' },
+        { path: 'dealerId', select: 'name email company roleApplied' },
+        { path: 'productId', select: 'name image dealershipPrice dealershipDiscount dealershipDiscountPrice customerPrice customerDiscount customerDiscountPrice' },
         { path: 'createdBy', select: 'name email' }
       ]);
       

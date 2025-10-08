@@ -14,11 +14,11 @@ function ProductApplicationsSection({ dealerId, showApproved = true, onApplicati
   const [actionLoading, setActionLoading] = useState(false);
   const [pricing, setPricing] = useState({
     dealerPrice: '',
-    distributorPrice: '',
+    customerPrice: '',
     dealerDiscountedPrice: '',
-    distributorDiscountedPrice: '',
+    customerDiscountedPrice: '',
     dealerDiscountPercentage: '',
-    distributorDiscountPercentage: ''
+    customerDiscountPercentage: ''
   });
 
   useEffect(() => {
@@ -54,11 +54,8 @@ function ProductApplicationsSection({ dealerId, showApproved = true, onApplicati
       if (action === 'approve') {
         requestBody.pricing = {
           dealerPrice: parseFloat(pricing.dealerPrice) || 0,
-          distributorPrice: parseFloat(pricing.distributorPrice) || 0,
           dealerDiscountedPrice: parseFloat(pricing.dealerDiscountedPrice) || 0,
-          distributorDiscountedPrice: parseFloat(pricing.distributorDiscountedPrice) || 0,
-          dealerDiscountPercentage: parseFloat(pricing.dealerDiscountPercentage) || 0,
-          distributorDiscountPercentage: parseFloat(pricing.distributorDiscountPercentage) || 0
+          dealerDiscountPercentage: parseFloat(pricing.dealerDiscountPercentage) || 0
         };
       }
       
@@ -89,11 +86,11 @@ function ProductApplicationsSection({ dealerId, showApproved = true, onApplicati
         setSelectedApplication(null);
         setPricing({
           dealerPrice: '',
-          distributorPrice: '',
+          customerPrice: '',
           dealerDiscountedPrice: '',
-          distributorDiscountedPrice: '',
+          customerDiscountedPrice: '',
           dealerDiscountPercentage: '',
-          distributorDiscountPercentage: ''
+          customerDiscountPercentage: ''
         });
       } else {
         throw new Error(data.message);
@@ -145,13 +142,30 @@ function ProductApplicationsSection({ dealerId, showApproved = true, onApplicati
                     </div>
                     <div>
                       <h4 className="font-semibold text-gray-800">{application.productId.name}</h4>
-                      <p className="text-sm text-gray-600">Base Price: ₹{application.productId.basePrice?.toLocaleString() || 'N/A'}</p>
                       <p className="text-xs text-gray-500">Applied: {new Date(application.appliedAt).toLocaleDateString()}</p>
                     </div>
                   </div>
                   <div className="flex gap-2">
                     <button
-                      onClick={() => setSelectedApplication(application)}
+                      onClick={() => {
+                        setSelectedApplication(application);
+                        // Auto-populate pricing fields based on product pricing
+                        const product = application.productId;
+                        const dealershipPrice = product.dealershipPrice || 0;
+                        const dealershipDiscount = product.dealershipDiscount || 0;
+                        
+                        // Calculate default dealer price (dealership price - discount)
+                        const defaultDealerPrice = dealershipPrice - (dealershipPrice * dealershipDiscount / 100);
+                        
+                        setPricing({
+                          dealerPrice: defaultDealerPrice.toFixed(2),
+                          customerPrice: '',
+                          dealerDiscountedPrice: (dealershipPrice * dealershipDiscount / 100).toFixed(2),
+                          customerDiscountedPrice: '',
+                          dealerDiscountPercentage: dealershipDiscount.toFixed(1),
+                          customerDiscountPercentage: ''
+                        });
+                      }}
                       className="px-3 py-1 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                     >
                       Review
@@ -182,7 +196,6 @@ function ProductApplicationsSection({ dealerId, showApproved = true, onApplicati
                   </div>
                   <div className="flex-1">
                     <h4 className="font-semibold text-gray-800">{application.productId.name}</h4>
-                    <p className="text-sm text-gray-600">Base Price: ₹{application.productId.basePrice?.toLocaleString() || 'N/A'}</p>
                     <p className="text-xs text-green-600">Approved: {new Date(application.reviewedAt).toLocaleDateString()}</p>
                   </div>
                   <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
@@ -213,7 +226,6 @@ function ProductApplicationsSection({ dealerId, showApproved = true, onApplicati
                   </div>
                   <div className="flex-1">
                     <h4 className="font-semibold text-gray-800">{application.productId.name}</h4>
-                    <p className="text-sm text-gray-600">Base Price: ₹{application.productId.basePrice?.toLocaleString() || 'N/A'}</p>
                     <p className="text-xs text-red-600">Rejected: {new Date(application.reviewedAt).toLocaleDateString()}</p>
                     {application.reviewNotes && (
                       <p className="text-xs text-gray-500 mt-1">Note: {application.reviewNotes}</p>
@@ -248,11 +260,11 @@ function ProductApplicationsSection({ dealerId, showApproved = true, onApplicati
                   setSelectedApplication(null);
                   setPricing({
                     dealerPrice: '',
-                    distributorPrice: '',
+                    customerPrice: '',
                     dealerDiscountedPrice: '',
-                    distributorDiscountedPrice: '',
+                    customerDiscountedPrice: '',
                     dealerDiscountPercentage: '',
-                    distributorDiscountPercentage: ''
+                    customerDiscountPercentage: ''
                   });
                 }}
                 className="text-white text-lg hover:scale-110 transition"
@@ -277,12 +289,17 @@ function ProductApplicationsSection({ dealerId, showApproved = true, onApplicati
                   <p className="text-xl font-bold text-gray-800">
                     {selectedApplication.productId.name}
                   </p>
-                  <p className="text-gray-600 font-medium">
-                    Base Price: ₹ {selectedApplication.productId.basePrice?.toLocaleString() || 'N/A'}
-                  </p>
-                  <p className="text-sm text-gray-500">
-                    Base Discount: {selectedApplication.productId.baseDiscount || 0}%
-                  </p>
+                  <div className="mt-2">
+                    <p className="text-gray-600 font-medium">
+                      Dealership Price: ₹{selectedApplication.productId.dealershipPrice?.toLocaleString() || 'N/A'}
+                    </p>
+                    <p className="text-sm text-gray-500">
+                      Base Discount: {selectedApplication.productId.dealershipDiscount || 0}%
+                    </p>
+                    <p className="text-sm text-gray-500">
+                      Final Price: ₹{selectedApplication.productId.dealershipDiscountPrice?.toLocaleString() || 'N/A'}
+                    </p>
+                  </div>
                 </div>
               </div>
 
@@ -295,105 +312,124 @@ function ProductApplicationsSection({ dealerId, showApproved = true, onApplicati
                 </div>
               </div>
 
-              {/* Pricing Section - Same as Product Price Management */}
+              {/* Pricing Section - Only Dealership Pricing */}
               <div className="bg-orange-50 p-4 rounded-lg border mb-6">
-                <h4 className="font-semibold text-gray-800 mb-4">Set Pricing (Required for Approval)</h4>
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-                  {/* Dealer/Distributor Price Input */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      {selectedApplication.dealerId.roleApplied === 'dealer' ? 'Dealer' : 'Distributor'} Price (₹)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      max={selectedApplication.productId.basePrice}
-                      step="0.01"
-                      value={pricing.dealerPrice}
-                      onChange={(e) => {
-                        const dealerPrice = parseFloat(e.target.value) || 0;
-                        const basePrice = selectedApplication.productId.basePrice || 0;
-                        const discountPrice = basePrice - dealerPrice;
-                        const discountPercentage = basePrice > 0 ? (discountPrice / basePrice) * 100 : 0;
-                        
-                        setPricing({
-                          ...pricing,
-                          dealerPrice: e.target.value,
-                          dealerDiscountedPrice: discountPrice.toFixed(2),
-                          dealerDiscountPercentage: discountPercentage.toFixed(1)
-                        });
-                      }}
-                      className="w-full border border-gray-300 px-3 py-2 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm"
-                      placeholder={`${selectedApplication.dealerId.roleApplied} price`}
-                    />
-                  </div>
-                  
-                  {/* Discount Price Input */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Discount Price (₹)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      max={selectedApplication.productId.basePrice}
-                      step="0.01"
-                      value={pricing.dealerDiscountedPrice}
-                      onChange={(e) => {
-                        const discountPrice = parseFloat(e.target.value) || 0;
-                        const basePrice = selectedApplication.productId.basePrice || 0;
-                        const dealerPrice = basePrice - discountPrice;
-                        const discountPercentage = basePrice > 0 ? (discountPrice / basePrice) * 100 : 0;
-                        
-                        setPricing({
-                          ...pricing,
-                          dealerDiscountedPrice: e.target.value,
-                          dealerPrice: dealerPrice.toFixed(2),
-                          dealerDiscountPercentage: discountPercentage.toFixed(1)
-                        });
-                      }}
-                      className="w-full border border-gray-300 px-3 py-2 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm"
-                      placeholder="Discount amount"
-                    />
-                  </div>
-                  
-                  {/* Discount Percentage Input */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Discount (%)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.1"
-                      value={pricing.dealerDiscountPercentage}
-                      onChange={(e) => {
-                        const discountPercentage = parseFloat(e.target.value) || 0;
-                        const basePrice = selectedApplication.productId.basePrice || 0;
-                        const discountPrice = (discountPercentage / 100) * basePrice;
-                        const dealerPrice = basePrice - discountPrice;
-                        
-                        setPricing({
-                          ...pricing,
-                          dealerDiscountPercentage: e.target.value,
-                          dealerDiscountedPrice: discountPrice.toFixed(2),
-                          dealerPrice: dealerPrice.toFixed(2)
-                        });
-                      }}
-                      className="w-full border border-gray-300 px-3 py-2 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm"
-                      placeholder="Discount %"
-                    />
-                  </div>
-                  
-                  {/* Base Price Display */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Base Price (₹)
-                    </label>
-                    <div className="w-full border border-gray-300 px-3 py-2 rounded-lg bg-gray-100 text-sm text-gray-600">
-                      {selectedApplication.productId.basePrice?.toLocaleString() || 'N/A'}
+                <h4 className="font-semibold text-gray-800 mb-4">Set Custom Pricing (Required for Approval)</h4>
+                <p className="text-sm text-gray-600 mb-4">
+                  Set custom pricing for this {selectedApplication.dealerId.roleApplied}. 
+                  The dealer price should not exceed the dealership price (₹{selectedApplication.productId.dealershipPrice?.toLocaleString() || 'N/A'}).
+                </p>
+                
+                <div className="max-w-2xl">
+                  {/* Dealer Price Section */}
+                  <div className="bg-white p-4 rounded-lg border border-orange-200">
+                    <h5 className="font-semibold text-orange-800 mb-3">
+                      {selectedApplication.dealerId.roleApplied === 'dealer' ? 'Dealer' : 'Distributor'} Pricing
+                    </h5>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Custom {selectedApplication.dealerId.roleApplied === 'dealer' ? 'Dealer' : 'Distributor'} Price (₹)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          max={selectedApplication.productId.dealershipPrice}
+                          step="0.01"
+                          value={pricing.dealerPrice}
+                          onChange={(e) => {
+                            const dealerPrice = parseFloat(e.target.value) || 0;
+                            const dealershipPrice = selectedApplication.productId.dealershipPrice || 0;
+                            const discountPrice = dealershipPrice - dealerPrice;
+                            const discountPercentage = dealershipPrice > 0 ? (discountPrice / dealershipPrice) * 100 : 0;
+                            
+                            setPricing({
+                              ...pricing,
+                              dealerPrice: e.target.value,
+                              dealerDiscountedPrice: discountPrice.toFixed(2),
+                              dealerDiscountPercentage: discountPercentage.toFixed(1)
+                            });
+                          }}
+                          className="w-full border border-gray-300 px-3 py-2 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm"
+                          placeholder={`Custom ${selectedApplication.dealerId.roleApplied} price`}
+                        />
+                        <p className="text-xs text-gray-500 mt-1">
+                          Max: ₹{selectedApplication.productId.dealershipPrice?.toLocaleString() || 'N/A'}
+                        </p>
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Discount Amount (₹)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          max={selectedApplication.productId.dealershipPrice}
+                          step="0.01"
+                          value={pricing.dealerDiscountedPrice}
+                          onChange={(e) => {
+                            const discountPrice = parseFloat(e.target.value) || 0;
+                            const dealershipPrice = selectedApplication.productId.dealershipPrice || 0;
+                            const dealerPrice = dealershipPrice - discountPrice;
+                            const discountPercentage = dealershipPrice > 0 ? (discountPrice / dealershipPrice) * 100 : 0;
+                            
+                            setPricing({
+                              ...pricing,
+                              dealerDiscountedPrice: e.target.value,
+                              dealerPrice: dealerPrice.toFixed(2),
+                              dealerDiscountPercentage: discountPercentage.toFixed(1)
+                            });
+                          }}
+                          className="w-full border border-gray-300 px-3 py-2 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm"
+                          placeholder="Discount amount"
+                        />
+                      </div>
+                      
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Discount Percentage (%)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.1"
+                          value={pricing.dealerDiscountPercentage}
+                          onChange={(e) => {
+                            const discountPercentage = parseFloat(e.target.value) || 0;
+                            const dealershipPrice = selectedApplication.productId.dealershipPrice || 0;
+                            const discountPrice = (discountPercentage / 100) * dealershipPrice;
+                            const dealerPrice = dealershipPrice - discountPrice;
+                            
+                            setPricing({
+                              ...pricing,
+                              dealerDiscountPercentage: e.target.value,
+                              dealerDiscountedPrice: discountPrice.toFixed(2),
+                              dealerPrice: dealerPrice.toFixed(2)
+                            });
+                          }}
+                          className="w-full border border-gray-300 px-3 py-2 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm"
+                          placeholder="Discount %"
+                        />
+                      </div>
                     </div>
+                  </div>
+                </div>
+
+                {/* Base Dealership Price Display */}
+                <div className="mt-4 max-w-2xl">
+                  <div className="bg-orange-100 p-3 rounded-lg border border-orange-300">
+                    <h6 className="font-semibold text-orange-800 text-sm">Base Dealership Price</h6>
+                    <p className="text-lg font-bold text-orange-700">
+                      ₹{selectedApplication.productId.dealershipPrice?.toLocaleString() || 'N/A'}
+                    </p>
+                    <p className="text-xs text-orange-600">
+                      Base Discount: {selectedApplication.productId.dealershipDiscount || 0}%
+                    </p>
+                    <p className="text-xs text-orange-600">
+                      Final Price: ₹{selectedApplication.productId.dealershipDiscountPrice?.toLocaleString() || 'N/A'}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -624,11 +660,8 @@ export default function DealershipDetailsView() {
           dealerId: dealerId,
           productId: productId,
           dealerPrice: pricingData.dealerPrice,
-          distributorPrice: pricingData.distributorPrice,
           dealerDiscountedPrice: pricingData.dealerDiscountedPrice,
-          distributorDiscountedPrice: pricingData.distributorDiscountedPrice,
-          dealerDiscountPercentage: pricingData.dealerDiscountPercentage,
-          distributorDiscountPercentage: pricingData.distributorDiscountPercentage
+          dealerDiscountPercentage: pricingData.dealerDiscountPercentage
         }),
       });
 
@@ -870,7 +903,7 @@ export default function DealershipDetailsView() {
               </div>
               <div>
                 <h2 className="text-lg font-bold text-orange-700">Product Pricing Management</h2>
-                <p className="text-xs text-gray-600">Set custom {dealership.roleApplied} pricing. Max: base price.</p>
+                <p className="text-xs text-gray-600">Set custom {dealership.roleApplied} pricing. Max: dealership price.</p>
               </div>
             </div>
 
@@ -886,8 +919,8 @@ export default function DealershipDetailsView() {
                     {approvedProducts.map((application, index) => {
                       const product = application.productId;
                       const existingPricing = pricingData.find(p => p.product._id === product._id);
-                      const basePrice = product.basePrice || 0;
-                      const baseDiscount = product.baseDiscount || 0;
+                      const basePrice = product.dealershipPrice || 0;
+                      const baseDiscount = product.dealershipDiscount || 0;
                       
                       // Calculate default values based on new logic: dealer price = base price - discount price
                       const defaultDiscountPrice = existingPricing?.dealerDiscountedPrice 
@@ -895,7 +928,7 @@ export default function DealershipDetailsView() {
                         : (basePrice * baseDiscount / 100); // Default discount amount
                       
                       const defaultDealerPrice = existingPricing?.dealerPrice || (basePrice - defaultDiscountPrice);
-                      const defaultDistributorPrice = existingPricing?.distributorPrice || (basePrice - defaultDiscountPrice);
+                      // Removed distributorPrice as we only handle dealer pricing now
                       
                       return (
                         <div key={product._id || index} className="border border-orange-200 rounded-lg p-3 bg-orange-50">
@@ -911,7 +944,7 @@ export default function DealershipDetailsView() {
                             <div className="flex-1 min-w-0">
                               <h3 className="text-sm font-semibold text-gray-800 truncate">{product.name}</h3>
                               <div className="text-xs text-gray-600 flex gap-4">
-                                <span>Base Price: ₹{basePrice.toLocaleString()}</span>
+                                <span>Dealership Price: ₹{basePrice.toLocaleString()}</span>
                                 <span>Base Discount: {baseDiscount}%</span>
                                
                               </div>
@@ -938,10 +971,7 @@ export default function DealershipDetailsView() {
                                 min="0"
                                 max={basePrice}
                                 step="0.01"
-                                defaultValue={dealership.roleApplied === 'dealer' 
-                                  ? defaultDealerPrice.toFixed(2)
-                                  : defaultDistributorPrice.toFixed(2)
-                                }
+                                defaultValue={defaultDealerPrice.toFixed(2)}
                                 className={`w-full border border-gray-300 px-2 py-1 text-sm rounded focus:ring-1 focus:outline-none ${
                                   dealership.roleApplied === 'dealer' 
                                     ? 'focus:ring-orange-500' 
@@ -960,7 +990,7 @@ export default function DealershipDetailsView() {
                                     Swal.fire({
                                       icon: 'warning',
                                       title: 'Price Limit Exceeded',
-                                      text: `Dealer price cannot exceed base price of ₹${basePrice.toLocaleString()}`,
+                                      text: `Dealer price cannot exceed dealership price of ₹${basePrice.toLocaleString()}`,
                                       confirmButtonColor: '#f59e0b',
                                       timer: 3000,
                                       timerProgressBar: true
@@ -1014,7 +1044,7 @@ export default function DealershipDetailsView() {
                                     Swal.fire({
                                       icon: 'warning',
                                       title: 'Invalid Discount Price',
-                                      text: `Discount price cannot exceed base price of ₹${basePrice.toLocaleString()}`,
+                                      text: `Discount price cannot exceed dealership price of ₹${basePrice.toLocaleString()}`,
                                       confirmButtonColor: '#f59e0b',
                                       timer: 3000,
                                       timerProgressBar: true
@@ -1117,7 +1147,7 @@ export default function DealershipDetailsView() {
                                   Swal.fire({
                                     icon: 'error',
                                     title: 'Invalid Dealer Price',
-                                    text: `Dealer price cannot exceed base price of ₹${basePrice.toLocaleString()}`,
+                                    text: `Dealer price cannot exceed dealership price of ₹${basePrice.toLocaleString()}`,
                                     confirmButtonColor: '#ef4444',
                                   });
                                   return;
@@ -1127,7 +1157,7 @@ export default function DealershipDetailsView() {
                                   Swal.fire({
                                     icon: 'error',
                                     title: 'Invalid Discount Price',
-                                    text: `Discount price cannot exceed base price of ₹${basePrice.toLocaleString()}`,
+                                    text: `Discount price cannot exceed dealership price of ₹${basePrice.toLocaleString()}`,
                                     confirmButtonColor: '#ef4444',
                                   });
                                   return;
@@ -1149,7 +1179,7 @@ export default function DealershipDetailsView() {
                                   Swal.fire({
                                     icon: 'error',
                                     title: 'Calculation Error',
-                                    text: `Dealer price (₹${parseFloat(dealerPrice).toLocaleString()}) + Discount price (₹${parseFloat(discountPrice).toLocaleString()}) should equal base price (₹${basePrice.toLocaleString()})`,
+                                    text: `Dealer price (₹${parseFloat(dealerPrice).toLocaleString()}) + Discount price (₹${parseFloat(discountPrice).toLocaleString()}) should equal dealership price (₹${basePrice.toLocaleString()})`,
                                     confirmButtonColor: '#ef4444',
                                   });
                                   return;
@@ -1160,12 +1190,9 @@ export default function DealershipDetailsView() {
                                 
                                 // Prepare pricing data
                                 const pricingData = {
-                                  dealerPrice: dealership.roleApplied === 'dealer' ? parseFloat(dealerPrice) : basePrice,
-                                  distributorPrice: dealership.roleApplied === 'distributor' ? parseFloat(dealerPrice) : basePrice,
-                                  dealerDiscountedPrice: dealership.roleApplied === 'dealer' ? finalDiscountedPrice : basePrice,
-                                  distributorDiscountedPrice: dealership.roleApplied === 'distributor' ? finalDiscountedPrice : basePrice,
-                                  dealerDiscountPercentage: dealership.roleApplied === 'dealer' ? parseFloat(discountPercentage) : 0,
-                                  distributorDiscountPercentage: dealership.roleApplied === 'distributor' ? parseFloat(discountPercentage) : 0
+                                  dealerPrice: parseFloat(dealerPrice),
+                                  dealerDiscountedPrice: finalDiscountedPrice,
+                                  dealerDiscountPercentage: parseFloat(discountPercentage)
                                 };
                                 
                                 handlePricingUpdate(product._id, pricingData);
@@ -1188,15 +1215,15 @@ export default function DealershipDetailsView() {
                               <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                                 <div>
                                   <span className="text-green-700 font-medium">Dealer Price:</span>
-                                  <div className="font-semibold">₹{(dealership.roleApplied === 'dealer' ? existingPricing.dealerPrice : existingPricing.distributorPrice)?.toLocaleString()}</div>
+                                  <div className="font-semibold">₹{existingPricing.dealerPrice?.toLocaleString()}</div>
                                 </div>
                                 <div>
                                   <span className="text-green-700 font-medium">Discount Price:</span>
-                                  <div className="font-semibold text-orange-600">₹{(basePrice - (dealership.roleApplied === 'dealer' ? existingPricing.dealerPrice : existingPricing.distributorPrice))?.toLocaleString()}</div>
+                                  <div className="font-semibold text-orange-600">₹{(basePrice - existingPricing.dealerPrice)?.toLocaleString()}</div>
                                 </div>
                                 <div>
                                   <span className="text-green-700 font-medium">Discount %:</span>
-                                  <div className="font-semibold text-orange-600">{(dealership.roleApplied === 'dealer' ? existingPricing.dealerDiscountPercentage : existingPricing.distributorDiscountPercentage)?.toFixed(1)}%</div>
+                                  <div className="font-semibold text-orange-600">{existingPricing.dealerDiscountPercentage?.toFixed(1)}%</div>
                                 </div>
                                 <div>
                                   <span className="text-green-700 font-medium">Base Price:</span>
