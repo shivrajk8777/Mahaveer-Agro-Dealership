@@ -11,8 +11,8 @@ export default function Page() {
   const [loading, setLoading] = useState(true);
   const [availableProducts, setAvailableProducts] = useState([]);
   const [applications, setApplications] = useState([]);
+  const [approvedApplications, setApprovedApplications] = useState([]);
   const [showApplicationForm, setShowApplicationForm] = useState(false);
-  const [pricingData, setPricingData] = useState([]);
 
   // Check authentication and user role
   useEffect(() => {
@@ -90,16 +90,9 @@ export default function Page() {
       
       if (applicationsData.success) {
         setApplications(applicationsData.applications);
-      }
-
-      // Fetch pricing data for approved products
-      const pricingResponse = await fetch(`/api/dealer-pricing?dealerId=${dealerId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const pricingData = await pricingResponse.json();
-      
-      if (pricingData.success) {
-        setPricingData(pricingData.data || []);
+        // Separate approved applications
+        const approved = applicationsData.applications.filter(app => app.status === 'approved');
+        setApprovedApplications(approved);
       }
     } catch (error) {
       console.error('Error fetching dealer data:', error);
@@ -199,8 +192,7 @@ export default function Page() {
     !appliedProductIds.includes(String(product._id))
   );
 
-  // Group applications by status
-  const approvedApplications = applications.filter(app => app.status === 'approved');
+  // Group applications by status (approvedApplications already set in state)
   const pendingApplications = applications.filter(app => app.status === 'pending');
   const rejectedApplications = applications.filter(app => app.status === 'rejected');
 
@@ -262,12 +254,10 @@ export default function Page() {
               <tbody className="bg-white divide-y divide-gray-100">
                 {approvedApplications.map((application) => {
                   // Use the approved pricing from the application itself
-                  let displayPrice = application.productId.basePrice; // fallback
+                  let displayPrice = application.productId.dealershipPrice; // fallback
                   
-                  if (application.approvedPricing) {
-                    displayPrice = dealer.roleApplied === 'dealer' ? 
-                      application.approvedPricing.dealerPrice : 
-                      application.approvedPricing.distributorPrice;
+                  if (application.approvedPricing && application.approvedPricing.dealerPrice) {
+                    displayPrice = application.approvedPricing.dealerPrice;
                   }
                   
                   return (

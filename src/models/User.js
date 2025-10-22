@@ -28,6 +28,8 @@ const UserSchema = new mongoose.Schema(
       dispatchedOrders: { type: Boolean, default: false },
       stock: { type: Boolean, default: false },
       managePartsStock: { type: Boolean, default: false },
+      accounts: { type: Boolean, default: false },
+      addTransaction: { type: Boolean, default: false },
       customer: { type: Boolean, default: false },
       customerRegistration: { type: Boolean, default: false },
       allCustomer: { type: Boolean, default: false },

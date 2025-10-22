@@ -21,7 +21,11 @@ export default function DispatchNowPage() {
   const [driverName, setDriverName] = useState("");
   const [driverMobile, setDriverMobile] = useState("");
   const [vehicleNumber, setVehicleNumber] = useState("");
+  const [lrNumber, setLrNumber] = useState("");
+  const [distance, setDistance] = useState("");
   const [ewayBillNumber, setEwayBillNumber] = useState("");
+  const [generateEwayBill, setGenerateEwayBill] = useState(false);
+  const [generatingEwayBill, setGeneratingEwayBill] = useState(false);
   const [productSerials, setProductSerials] = useState({});
 
   useEffect(() => {
@@ -215,6 +219,68 @@ export default function DispatchNowPage() {
       setSubmitting(true);
       const token = localStorage.getItem('adminToken');
 
+      let ewbNo = ewayBillNumber;
+
+      // Generate E-way bill if requested
+      if (generateEwayBill && !ewayBillNumber) {
+        setGeneratingEwayBill(true);
+        
+        const ewayBillResponse = await fetch('/api/ewaybill/generate', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            orderId: orderId,
+            dispatchDetails: {
+              transportName,
+              driverName,
+              driverMobile,
+              vehicleNumber,
+              lrNumber,
+              distance: distance || '100'
+            }
+          })
+        });
+
+        const ewayBillResult = await ewayBillResponse.json();
+        
+        if (ewayBillResult.success) {
+          ewbNo = ewayBillResult.ewayBill.ewbNo;
+          
+          await Swal.fire({
+            title: "✅ E-way Bill Generated",
+            html: `
+              <div class="text-left">
+                <p><strong>E-way Bill No:</strong> ${ewayBillResult.ewayBill.ewbNo}</p>
+                <p><strong>Date:</strong> ${ewayBillResult.ewayBill.ewbDate}</p>
+                <p><strong>Valid Upto:</strong> ${ewayBillResult.ewayBill.validUpto}</p>
+              </div>
+            `,
+            icon: "success",
+            confirmButtonColor: '#ea580c'
+          });
+        } else {
+          // E-way bill generation failed, but allow dispatch to continue
+          await Swal.fire({
+            title: "E-way Bill Generation Failed",
+            text: ewayBillResult.error || 'Failed to generate E-way bill. You can continue with dispatch and add E-way bill later.',
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: 'Continue Dispatch',
+            cancelButtonText: 'Cancel',
+            confirmButtonColor: '#ea580c'
+          }).then((result) => {
+            if (!result.isConfirmed) {
+              throw new Error('Dispatch cancelled');
+            }
+          });
+        }
+        
+        setGeneratingEwayBill(false);
+      }
+
       const response = await fetch(`/api/orders/${orderId}`, {
         method: 'PATCH',
         headers: {
@@ -223,15 +289,17 @@ export default function DispatchNowPage() {
         },
         body: JSON.stringify({
           action: 'dispatch',
-          remarks: `Dispatched via ${transportName}. Driver: ${driverName} (${driverMobile}). Vehicle: ${vehicleNumber}${ewayBillNumber ? `. E-Way Bill: ${ewayBillNumber}` : ''}`,
+          remarks: `Dispatched via ${transportName}. Driver: ${driverName} (${driverMobile}). Vehicle: ${vehicleNumber}${ewbNo ? `. E-Way Bill: ${ewbNo}` : ''}`,
           dispatchDetails: {
             transportName,
             driverName,
             driverMobile,
             vehicleNumber,
-            ewayBillNumber,
+            lrNumber,
+            distance,
             productSerials: allSerials
-          }
+          },
+          ewayBillNumber: ewbNo
         })
       });
 
@@ -434,18 +502,95 @@ export default function DispatchNowPage() {
                   required
                 />
               </div>
-              <div className="md:col-span-2">
+              <div>
                 <label className="block text-gray-700 font-medium mb-2">
-                  E-Way Bill Number (Optional)
+                  LR Number (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={lrNumber}
+                  onChange={(e) => setLrNumber(e.target.value)}
+                  placeholder="Enter LR Number"
+                  className="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-400 outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-gray-700 font-medium mb-2">
+                  Distance (KM)
+                </label>
+                <input
+                  type="number"
+                  value={distance}
+                  onChange={(e) => setDistance(e.target.value)}
+                  placeholder="Enter Distance in KM"
+                  className="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-400 outline-none"
+                />
+              </div>
+            </div>
+          </motion.div>
+
+          {/* E-Way Bill Section */}
+          <motion.div
+            initial={{ opacity: 0, x: -50 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.6 }}
+            className="bg-blue-50 p-6 rounded-2xl shadow-md border-2 border-blue-200"
+          >
+            <h2 className="text-2xl font-bold text-blue-800 mb-6">
+              📄 E-Way Bill Details
+            </h2>
+            
+            {/* Auto-generate E-way Bill Option */}
+            <div className="mb-6">
+              <label className="flex items-center space-x-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={generateEwayBill}
+                  onChange={(e) => {
+                    setGenerateEwayBill(e.target.checked);
+                    if (e.target.checked) {
+                      setEwayBillNumber(''); // Clear manual entry
+                    }
+                  }}
+                  className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                />
+                <span className="text-gray-700 font-medium">
+                  Auto-generate E-way Bill (GST Portal Integration)
+                </span>
+              </label>
+              <p className="text-sm text-gray-500 ml-8 mt-1">
+                System will automatically generate E-way bill using GST portal API
+              </p>
+            </div>
+
+            {/* Manual E-way Bill Entry */}
+            {!generateEwayBill && (
+              <div>
+                <label className="block text-gray-700 font-medium mb-2">
+                  E-Way Bill Number (Optional - Manual Entry)
                 </label>
                 <input
                   type="text"
                   value={ewayBillNumber}
                   onChange={(e) => setEwayBillNumber(e.target.value)}
-                  placeholder="Enter E-Way Bill Number"
-                  className="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-400 outline-none"
+                  placeholder="Enter E-Way Bill Number (if already generated)"
+                  className="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-400 outline-none"
                 />
+                <p className="text-sm text-gray-500 mt-1">
+                  Enter if you have already generated E-way bill manually
+                </p>
               </div>
+            )}
+
+            {/* E-way Bill Info */}
+            <div className="mt-4 bg-blue-100 border border-blue-300 rounded-lg p-4">
+              <h3 className="font-semibold text-blue-800 mb-2">ℹ️ E-way Bill Information</h3>
+              <ul className="text-sm text-blue-700 space-y-1">
+                <li>• Required for goods transportation worth more than ₹50,000</li>
+                <li>• Valid for specific distance and time period</li>
+                <li>• Auto-generation uses official GST E-way Bill API</li>
+                <li>• Can be updated/cancelled if needed</li>
+              </ul>
             </div>
           </motion.div>
 
@@ -462,10 +607,15 @@ export default function DispatchNowPage() {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               type="submit"
-              disabled={submitting}
+              disabled={submitting || generatingEwayBill}
               className="px-8 py-3 bg-orange-600 text-white rounded-lg hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
             >
-              {submitting ? (
+              {generatingEwayBill ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                  Generating E-way Bill...
+                </>
+              ) : submitting ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
                   Dispatching...

@@ -7,12 +7,15 @@ const DealerSchema = new mongoose.Schema(
     email: { type: String, required: true, lowercase: true, index: true },
     phone: { type: String, required: true },
     address: { type: String, required: true },
+    address2: { type: String },
     city: { type: String },
     state: { type: String },
+    stateCode: { type: String }, // For E-way bill (e.g., '29' for Karnataka)
     country: { type: String },
     pincode: { type: String },
     company: { type: String, required: true },
-    gst: { type: String, required: true },
+    gst: { type: String, required: true }, // GSTIN
+    gstin: { type: String }, // Alias for gst (for E-way bill compatibility)
     pan: { type: String, required: true },
     aadhar: { type: String, required: true },
     // store lowercase role to match API normalization

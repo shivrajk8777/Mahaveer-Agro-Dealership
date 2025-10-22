@@ -98,6 +98,20 @@ export default function Header() {
       children: [{ label: "Manage Parts Stock", href: "/Stock/ManagePartsStock" }],
     },
     {
+      label: "Accounts",
+      icon: (
+        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+          <path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      ),
+      dropdown: true,
+      children: [
+        { label: "All Transactions", href: "/accounts" },
+        { label: "Add Transaction", href: "/accounts/add-transaction" },
+        { label: "Reports", href: "/accounts/reports" },
+      ],
+    },
+    {
       label: "Customer",
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
@@ -199,7 +213,7 @@ export default function Header() {
           }
           // If approved, show limited menus with specific filtering
                       return baseMenuItems.filter((item) =>
-                  !["Dealership", "Manage User", "Product", "Spare", "Stock"].includes(item.label)
+                  !["Dealership", "Manage User", "Product", "Spare", "Stock", "Accounts"].includes(item.label)
                 ).map((item) => {
             // Filter Order menu items for dealers/distributors
             if (item.label === "Order" && item.children) {
@@ -256,6 +270,7 @@ export default function Header() {
         if (item.label === "Dealership") return permissions.dealership;
         if (item.label === "Order") return permissions.order;
         if (item.label === "Stock") return permissions.stock;
+        if (item.label === "Accounts") return permissions.accounts;
         if (item.label === "Product") return permissions.product;
         if (item.label === "Spare") return permissions.spare;
         if (item.label === "Manage User") return permissions.manageUser;
@@ -274,6 +289,7 @@ export default function Header() {
               case 'ManufacturingOrders': return permissions.manufacturingOrders;
               case 'DispatchOrder': return permissions.dispatchedOrders;
               case 'ManagePartsStock': return permissions.managePartsStock;
+              case 'add-transaction': return permissions.addTransaction;
               case 'add-product': return permissions.addProduct;
               case 'all-product': return permissions.allProduct;
               case 'add-product-serial-number': return permissions.addProductSerialNumber;

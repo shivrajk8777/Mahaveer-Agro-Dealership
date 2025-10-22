@@ -9,6 +9,8 @@ export default function ViewOrderRequests() {
   const [authLoading, setAuthLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [approvedApplications, setApprovedApplications] = useState([]);
+  const [products, setProducts] = useState({});
   const [pagination, setPagination] = useState({
     current: 1,
     total: 1,
@@ -32,6 +34,8 @@ export default function ViewOrderRequests() {
   useEffect(() => {
     if (!authLoading) {
       fetchOrders();
+      fetchProducts();
+      fetchApprovedApplications();
     }
   }, [authLoading, pagination.current, search, statusFilter]);
 
@@ -66,6 +70,84 @@ export default function ViewOrderRequests() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const fetchProducts = async () => {
+    try {
+      const token = localStorage.getItem('adminToken');
+      const response = await fetch('/api/products', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        const productsMap = {};
+        data.products.forEach(product => {
+          productsMap[product._id || product.id] = product;
+        });
+        setProducts(productsMap);
+      }
+    } catch (error) {
+      console.error('Error fetching products:', error);
+    }
+  };
+
+  const fetchApprovedApplications = async () => {
+    try {
+      const token = localStorage.getItem('adminToken');
+      
+      // Fetch dealer info to get dealer ID
+      const dealerResponse = await fetch('/api/dealers/me', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      if (dealerResponse.ok) {
+        const dealerData = await dealerResponse.json();
+        const dealerId = dealerData.dealer._id || dealerData.dealer.id;
+        
+        // Fetch approved applications for this dealer
+        const applicationsResponse = await fetch(`/api/product-applications?dealerId=${dealerId}&status=approved`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        
+        if (applicationsResponse.ok) {
+          const applicationsData = await applicationsResponse.json();
+          setApprovedApplications(applicationsData.applications || []);
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching approved applications:', error);
+    }
+  };
+
+  // Helper function to get correct price for an item
+  const getCorrectPrice = (item) => {
+    const product = products[item.productId];
+    
+    // Find approved application for this product
+    const application = approvedApplications.find(app => {
+      const appProductId = app.productId?._id || app.productId?.id || app.productId;
+      return appProductId && item.productId && (String(appProductId) === String(item.productId));
+    });
+    
+    if (application && application.approvedPricing && application.approvedPricing.dealerPrice) {
+      // Use dealer-specific pricing from approved application
+      const unitPrice = application.approvedPricing.dealerPrice;
+      return unitPrice * item.quantity;
+    } else if (product) {
+      // Use base dealership price with discount
+      const unitPrice = product.dealershipDiscountPrice || product.dealershipPrice || 0;
+      return unitPrice * item.quantity;
+    }
+    
+    // Fallback to original order data
+    return item.totalPrice;
   };
 
   const handleStatusUpdate = async (orderId, action, remarks = '') => {
@@ -139,6 +221,8 @@ export default function ViewOrderRequests() {
       delivered: 'Delivered'
     };
 
+    const totalAmount = order.items.reduce((total, item) => total + getCorrectPrice(item), 0);
+    
     Swal.fire({
       title: `Order Details - ${order.orderId}`,
       html: `
@@ -147,11 +231,11 @@ export default function ViewOrderRequests() {
           <p><strong>Location:</strong> ${order.dealerLocation}</p>
           <p><strong>Order Date:</strong> ${new Date(order.orderDate).toLocaleDateString()}</p>
           <p><strong>Status:</strong> <span class="px-2 py-1 rounded text-sm ${statusColors[order.status]}">${statusLabels[order.status]}</span></p>
-          <p><strong>Total Amount:</strong> ₹${order.totalAmount.toLocaleString()}</p>
+          <p><strong>Total Amount:</strong> ₹${totalAmount.toLocaleString()}</p>
           ${order.remarks ? `<p><strong>Remarks:</strong> ${order.remarks}</p>` : ''}
           <p><strong>Items:</strong></p>
           <ul class="list-disc list-inside">
-            ${order.items.map(item => `<li>${item.productName} - Qty: ${item.quantity} - ₹${item.totalPrice.toLocaleString()}</li>`).join('')}
+            ${order.items.map(item => `<li>${item.productName} - Qty: ${item.quantity} - ₹${getCorrectPrice(item).toLocaleString()}</li>`).join('')}
           </ul>
           ${order.dispatchDetails ? `
             <p><strong>Dispatch Details:</strong></p>
@@ -268,7 +352,7 @@ export default function ViewOrderRequests() {
                   </h2>
                   <p className="text-sm text-gray-600">Dealer: {order.dealerName} | {order.dealerLocation}</p>
                   <p className="text-sm text-gray-600">Date: {new Date(order.orderDate).toLocaleDateString()}</p>
-                  <p className="text-sm text-gray-600">Total: ₹{order.totalAmount.toLocaleString()}</p>
+                  <p className="text-sm text-gray-600">Total: ₹{order.items.reduce((total, item) => total + getCorrectPrice(item), 0).toLocaleString()}</p>
                 </div>
                 <span className={`mt-3 md:mt-0 px-4 py-1 text-sm rounded-full font-medium ${statusColors[order.status]}`}>
                   {statusLabels[order.status]}
@@ -280,7 +364,7 @@ export default function ViewOrderRequests() {
                 <ul className="list-disc list-inside text-sm text-gray-700 space-y-1">
                   {order.items.map((item, idx) => (
                     <li key={idx}>
-                      <strong>{item.productName}</strong> — Qty: {item.quantity} — ₹{item.totalPrice.toLocaleString()}
+                      <strong>{item.productName}</strong> — Qty: {item.quantity} — ₹{getCorrectPrice(item).toLocaleString()}
                     </li>
                   ))}
                 </ul>

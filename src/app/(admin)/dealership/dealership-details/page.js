@@ -470,15 +470,13 @@ export default function DealershipDetailsView() {
   const [actionLoading, setActionLoading] = useState(false);
   const [previewFile, setPreviewFile] = useState(null);
   const [certificateURL, setCertificateURL] = useState(null);
-  const [pricingData, setPricingData] = useState([]);
-  const [loadingPricing, setLoadingPricing] = useState(false);
   const [savingPricing, setSavingPricing] = useState(false);
   const [approvedProducts, setApprovedProducts] = useState([]);
+  const [loadingApprovedProducts, setLoadingApprovedProducts] = useState(false);
 
   useEffect(() => {
     if (dealerId) {
       fetchDealershipDetails();
-      fetchPricingData();
       fetchApprovedProducts();
     } else {
       setError('No dealer ID provided');
@@ -577,39 +575,11 @@ export default function DealershipDetailsView() {
   const closePreview = () => setPreviewFile(null);
   const closeCertificate = () => setCertificateURL(null);
 
-  const fetchPricingData = async () => {
-    try {
-      setLoadingPricing(true);
-      const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
-      
-      if (!token) {
-        console.error('Authorization token not found');
-        return;
-      }
-
-      const response = await fetch(`/api/dealer-pricing?dealerId=${dealerId}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setPricingData(data.data);
-      } else {
-        console.error('Failed to fetch pricing data:', data.message);
-      }
-    } catch (err) {
-      console.error('Error fetching pricing data:', err);
-    } finally {
-      setLoadingPricing(false);
-    }
-  };
+  // Removed fetchPricingData - now using ProductApplication data directly
 
   const fetchApprovedProducts = async () => {
     try {
+      setLoadingApprovedProducts(true);
       const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
       
       if (!token) {
@@ -632,10 +602,12 @@ export default function DealershipDetailsView() {
       }
     } catch (error) {
       console.error('Error fetching approved products:', error);
+    } finally {
+      setLoadingApprovedProducts(false);
     }
   };
 
-  const handlePricingUpdate = async (productId, pricingData) => {
+  const handlePricingUpdate = async (applicationId, pricingData) => {
     try {
       setSavingPricing(true);
       const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
@@ -650,18 +622,16 @@ export default function DealershipDetailsView() {
         return;
       }
 
-      const response = await fetch('/api/dealer-pricing', {
-        method: 'POST',
+      // Update the ProductApplication with new pricing
+      const response = await fetch(`/api/product-applications/${applicationId}`, {
+        method: 'PATCH',
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          dealerId: dealerId,
-          productId: productId,
-          dealerPrice: pricingData.dealerPrice,
-          dealerDiscountedPrice: pricingData.dealerDiscountedPrice,
-          dealerDiscountPercentage: pricingData.dealerDiscountPercentage
+          updatePricing: true,
+          pricing: pricingData
         }),
       });
 
@@ -670,13 +640,13 @@ export default function DealershipDetailsView() {
       if (data.success) {
         await Swal.fire({
           title: 'Success!',
-          text: data.message,
+          text: 'Pricing updated successfully',
           icon: 'success',
           confirmButtonColor: '#10b981',
         });
         
-        // Refresh pricing data
-        await fetchPricingData();
+        // Refresh approved products data
+        await fetchApprovedProducts();
       } else {
         throw new Error(data.message || 'Failed to update pricing');
       }
@@ -907,10 +877,10 @@ export default function DealershipDetailsView() {
               </div>
             </div>
 
-            {loadingPricing ? (
+            {loadingApprovedProducts ? (
               <div className="text-center py-4">
                 <FaSpinner className="text-xl text-orange-600 animate-spin mx-auto mb-2" />
-                <p className="text-sm text-gray-600">Loading pricing...</p>
+                <p className="text-sm text-gray-600">Loading products...</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -918,7 +888,7 @@ export default function DealershipDetailsView() {
                   <div className="grid gap-3">
                     {approvedProducts.map((application, index) => {
                       const product = application.productId;
-                      const existingPricing = pricingData.find(p => p.product._id === product._id);
+                      const existingPricing = application.approvedPricing; // Get pricing from application
                       const basePrice = product.dealershipPrice || 0;
                       const baseDiscount = product.dealershipDiscount || 0;
                       
@@ -928,7 +898,6 @@ export default function DealershipDetailsView() {
                         : (basePrice * baseDiscount / 100); // Default discount amount
                       
                       const defaultDealerPrice = existingPricing?.dealerPrice || (basePrice - defaultDiscountPrice);
-                      // Removed distributorPrice as we only handle dealer pricing now
                       
                       return (
                         <div key={product._id || index} className="border border-orange-200 rounded-lg p-3 bg-orange-50">
@@ -1195,7 +1164,7 @@ export default function DealershipDetailsView() {
                                   dealerDiscountPercentage: parseFloat(discountPercentage)
                                 };
                                 
-                                handlePricingUpdate(product._id, pricingData);
+                                handlePricingUpdate(application._id, pricingData);
                               }}
                               disabled={savingPricing}
                               className={`w-full px-3 py-1 text-sm rounded transition font-medium flex items-center justify-center gap-1 ${

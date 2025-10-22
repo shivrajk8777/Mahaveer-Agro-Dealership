@@ -9,7 +9,7 @@ export default function AcceptOrderRequests() {
   const [authLoading, setAuthLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [dealerPricing, setDealerPricing] = useState({});
+  const [approvedApplications, setApprovedApplications] = useState({});
   const [products, setProducts] = useState({});
   const [pagination, setPagination] = useState({
     current: 1,
@@ -65,7 +65,7 @@ export default function AcceptOrderRequests() {
         setOrders(data.orders);
         setPagination(data.pagination);
         
-        // Fetch pricing data for each unique dealer
+        // Fetch approved applications for each unique dealer
         const uniqueDealerIds = [...new Set(data.orders.map(order => {
           // Extract dealer ID properly, handling both string and object cases
           if (typeof order.dealerId === 'object' && order.dealerId?._id) {
@@ -75,7 +75,7 @@ export default function AcceptOrderRequests() {
         }).filter(id => id && id !== 'null'))];
         
         if (uniqueDealerIds.length > 0) {
-          await fetchDealerPricingForOrders(uniqueDealerIds);
+          await fetchApprovedApplicationsForOrders(uniqueDealerIds);
         }
       } else {
         console.error('Failed to fetch orders');
@@ -109,11 +109,11 @@ export default function AcceptOrderRequests() {
     }
   };
 
-  const fetchDealerPricingForOrders = async (dealerIds) => {
+  const fetchApprovedApplicationsForOrders = async (dealerIds) => {
     try {
       const token = localStorage.getItem('adminToken');
-      const pricingPromises = dealerIds.map(async (dealerId) => {
-        const response = await fetch(`/api/dealer-pricing?dealerId=${dealerId}`, {
+      const applicationsPromises = dealerIds.map(async (dealerId) => {
+        const response = await fetch(`/api/product-applications?dealerId=${dealerId}&status=approved`, {
           headers: {
             'Authorization': `Bearer ${token}`
           }
@@ -121,20 +121,20 @@ export default function AcceptOrderRequests() {
         
         if (response.ok) {
           const data = await response.json();
-          return { dealerId, pricing: data.data || [] };
+          return { dealerId, applications: data.applications || [] };
         }
-        return { dealerId, pricing: [] };
+        return { dealerId, applications: [] };
       });
       
-      const results = await Promise.all(pricingPromises);
-      const pricingMap = {};
-      results.forEach(({ dealerId, pricing }) => {
-        pricingMap[dealerId] = pricing;
+      const results = await Promise.all(applicationsPromises);
+      const applicationsMap = {};
+      results.forEach(({ dealerId, applications }) => {
+        applicationsMap[dealerId] = applications;
       });
       
-      setDealerPricing(pricingMap);
+      setApprovedApplications(applicationsMap);
     } catch (error) {
-      console.error('Error fetching dealer pricing:', error);
+      console.error('Error fetching approved applications:', error);
     }
   };
 
@@ -144,22 +144,21 @@ export default function AcceptOrderRequests() {
     
     // Extract proper dealer ID
     const properDealerId = typeof dealerId === 'object' && dealerId?._id ? dealerId._id : dealerId;
-    const dealerPricingList = dealerPricing[properDealerId] || [];
+    const dealerApplicationsList = approvedApplications[properDealerId] || [];
     
-    // Find dealer-specific pricing
-    const customPricing = dealerPricingList.find(pricing => 
-      (pricing.product?._id === item.productId || pricing.product?.id === item.productId)
-    );
+    // Find approved application for this product
+    const application = dealerApplicationsList.find(app => {
+      const appProductId = app.productId?._id || app.productId?.id || app.productId;
+      return appProductId && item.productId && (String(appProductId) === String(item.productId));
+    });
     
-    if (customPricing && product) {
-      // Use dealer-specific pricing
-      const unitPrice = dealerRole === 'dealer' ? customPricing.dealerPrice : customPricing.distributorPrice;
+    if (application && application.approvedPricing && application.approvedPricing.dealerPrice) {
+      // Use dealer-specific pricing from approved application
+      const unitPrice = application.approvedPricing.dealerPrice;
       return unitPrice * item.quantity;
     } else if (product) {
-      // Use base price with discount
-      const basePrice = product.basePrice || 0;
-      const baseDiscount = product.baseDiscount || 0;
-      const unitPrice = basePrice * (1 - baseDiscount / 100);
+      // Use base dealership price with discount
+      const unitPrice = product.dealershipDiscountPrice || product.dealershipPrice || 0;
       return unitPrice * item.quantity;
     }
     

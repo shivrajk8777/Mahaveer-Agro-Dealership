@@ -102,24 +102,45 @@ const OrderSchema = new mongoose.Schema(
         type: String,
         enum: ['upi', 'bank', '']
       },
-      // accountName: {
-      //   type: String
-      // },
-      // accountNumber: {
-      //   type: String
-      // },
-      // bankName: {
-      //   type: String
-      // },
-      // ifscCode: {
-      //   type: String
-      // },
-      // upiId: {
-      //   type: String
-      // },
       paidAmount: {
         type: Number
       }
+    },
+    dispatchDetails: {
+      transportName: String,
+      driverName: String,
+      driverMobile: String,
+      vehicleNumber: String,
+      lrNumber: String,
+      distance: String,
+      productSerials: [{
+        serial: String,
+        productId: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'Product'
+        },
+        productName: String
+      }]
+    },
+    ewayBillNo: {
+      type: String,
+      index: true
+    },
+    ewayBillDate: {
+      type: String
+    },
+    ewayBillValidUpto: {
+      type: String
+    },
+    ewayBillCancelled: {
+      type: Boolean,
+      default: false
+    },
+    ewayBillCancelDate: {
+      type: String
+    },
+    ewayBillCancelReason: {
+      type: String
     },
     isActive: {
       type: Boolean,

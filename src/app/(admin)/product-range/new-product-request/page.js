@@ -13,11 +13,8 @@ export default function NewProductRequestPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [pricing, setPricing] = useState({
     dealerPrice: '',
-    customerPrice: '',
     dealerDiscountedPrice: '',
-    customerDiscountedPrice: '',
-    dealerDiscountPercentage: '',
-    customerDiscountPercentage: ''
+    dealerDiscountPercentage: ''
   });
 
   // Check authentication and admin role
@@ -124,11 +121,8 @@ export default function NewProductRequestPage() {
         setSelectedApplication(null);
         setPricing({
           dealerPrice: '',
-          customerPrice: '',
           dealerDiscountedPrice: '',
-          customerDiscountedPrice: '',
-          dealerDiscountPercentage: '',
-          customerDiscountPercentage: ''
+          dealerDiscountPercentage: ''
         });
       } else {
         throw new Error(data.message);
@@ -262,11 +256,8 @@ export default function NewProductRequestPage() {
                             
                             setPricing({
                               dealerPrice: defaultDealerPrice.toFixed(2),
-                              customerPrice: '',
                               dealerDiscountedPrice: (dealershipPrice * dealershipDiscount / 100).toFixed(2),
-                              customerDiscountedPrice: '',
-                              dealerDiscountPercentage: dealershipDiscount.toFixed(1),
-                              customerDiscountPercentage: ''
+                              dealerDiscountPercentage: dealershipDiscount.toFixed(1)
                             });
                           }}
                           className="px-3 py-1 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
@@ -301,11 +292,8 @@ export default function NewProductRequestPage() {
                   setSelectedApplication(null);
                   setPricing({
                     dealerPrice: '',
-                    customerPrice: '',
                     dealerDiscountedPrice: '',
-                    customerDiscountedPrice: '',
-                    dealerDiscountPercentage: '',
-                    customerDiscountPercentage: ''
+                    dealerDiscountPercentage: ''
                   });
                 }}
                 className="text-white text-lg hover:scale-110 transition"

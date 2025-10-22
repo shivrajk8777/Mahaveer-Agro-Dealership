@@ -33,11 +33,7 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ success: false, message: 'Access denied. Only admins can review applications.' }, { status: 403 });
     }
 
-    const { action, reviewNotes, pricing } = await request.json();
-
-    if (!action || !['approve', 'reject'].includes(action)) {
-      return NextResponse.json({ success: false, message: 'Invalid action. Must be "approve" or "reject"' }, { status: 400 });
-    }
+    const { action, reviewNotes, pricing, updatePricing } = await request.json();
 
     // Find the application
     const application = await ProductApplication.findById(id)
@@ -47,6 +43,38 @@ export async function PATCH(request, { params }) {
 
     if (!application) {
       return NextResponse.json({ success: false, message: 'Application not found' }, { status: 404 });
+    }
+
+    // If updatePricing flag is set, allow updating pricing on approved applications
+    if (updatePricing === true) {
+      if (application.status !== 'approved') {
+        return NextResponse.json({ success: false, message: 'Can only update pricing for approved applications' }, { status: 400 });
+      }
+
+      if (!pricing) {
+        return NextResponse.json({ success: false, message: 'Pricing data is required' }, { status: 400 });
+      }
+
+      // Update only the pricing
+      const updatedApplication = await ProductApplication.findByIdAndUpdate(
+        id,
+        { approvedPricing: pricing },
+        { new: true }
+      ).populate('dealerId', 'name email company roleApplied')
+       .populate('productId', 'name image dealershipPrice dealershipDiscount customerPrice customerDiscount')
+       .populate('reviewedBy', 'name email')
+       .lean();
+
+      return NextResponse.json({ 
+        success: true, 
+        message: 'Pricing updated successfully',
+        application: updatedApplication
+      });
+    }
+
+    // Regular approval/rejection flow
+    if (!action || !['approve', 'reject'].includes(action)) {
+      return NextResponse.json({ success: false, message: 'Invalid action. Must be "approve" or "reject"' }, { status: 400 });
     }
 
     if (application.status !== 'pending') {
@@ -76,55 +104,6 @@ export async function PATCH(request, { params }) {
      .populate('productId', 'name image dealershipPrice dealershipDiscount customerPrice customerDiscount')
      .populate('reviewedBy', 'name email')
      .lean();
-
-    // If approved, add product to dealer's approved products and create pricing entry
-    if (action === 'approve') {
-      await Dealer.findByIdAndUpdate(
-        application.dealerId._id,
-        { 
-          $addToSet: { approvedProducts: application.productId._id }
-        }
-      );
-
-      // Create pricing entry in the dealer pricing system
-      if (pricing) {
-        try {
-          const { default: DealerPricing } = await import('@/models/DealerPricing');
-          
-          // Check if pricing already exists
-          const existingPricing = await DealerPricing.findOne({
-            dealerId: application.dealerId._id,
-            productId: application.productId._id
-          });
-
-          if (existingPricing) {
-            // Update existing pricing
-            await DealerPricing.findByIdAndUpdate(existingPricing._id, {
-              dealershipPrice: application.productId.dealershipPrice,
-              customerPrice: application.productId.customerPrice,
-              dealerPrice: pricing.dealerPrice,
-              dealerDiscountedPrice: pricing.dealerDiscountedPrice,
-              dealerDiscountPercentage: pricing.dealerDiscountPercentage
-            });
-          } else {
-            // Create new pricing entry
-            await DealerPricing.create({
-              dealerId: application.dealerId._id,
-              productId: application.productId._id,
-              dealershipPrice: application.productId.dealershipPrice,
-              customerPrice: application.productId.customerPrice,
-              dealerPrice: pricing.dealerPrice,
-              dealerDiscountedPrice: pricing.dealerDiscountedPrice,
-              dealerDiscountPercentage: pricing.dealerDiscountPercentage,
-              createdBy: payload.id
-            });
-          }
-        } catch (pricingError) {
-          console.error('Error creating pricing entry:', pricingError);
-          // Don't fail the approval if pricing creation fails
-        }
-      }
-    }
 
     return NextResponse.json({ 
       success: true, 
