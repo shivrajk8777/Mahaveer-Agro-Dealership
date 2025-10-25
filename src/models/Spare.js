@@ -6,6 +6,11 @@ const SpareSchema = new mongoose.Schema({
     required: [true, 'Spare name is required'],
     trim: true,
   },
+  category: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'SpareCategory',
+    required: [true, 'Spare category is required'],
+  },
   image: {
     type: String,
     required: [true, 'Spare image is required'],
@@ -29,7 +34,6 @@ const SpareSchema = new mongoose.Schema({
   },
   price: {
     type: Number,
-    required: [true, 'Spare price is required'],
     min: [0, 'Price cannot be negative'],
   },
   stock: {

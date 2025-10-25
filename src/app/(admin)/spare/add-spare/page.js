@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { FaUpload, FaTimes, FaImage } from "react-icons/fa";
@@ -10,6 +10,7 @@ export default function AddSparePage() {
   
   const [formData, setFormData] = useState({
     name: "",
+    category: "",
     basePrice: "",
     baseDiscount: "",
     discountedPrice: "",
@@ -17,6 +18,38 @@ export default function AddSparePage() {
   const [selectedImage, setSelectedImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [categories, setCategories] = useState([]);
+  const [isLoadingCategories, setIsLoadingCategories] = useState(true);
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  const fetchCategories = async () => {
+    try {
+      setIsLoadingCategories(true);
+      const token = localStorage.getItem("adminToken");
+      if (!token) {
+        router.push("/login");
+        return;
+      }
+
+      const response = await fetch('/api/spare-categories', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        setCategories(result.categories || []);
+      }
+    } catch (error) {
+      console.error('Error fetching categories:', error);
+    } finally {
+      setIsLoadingCategories(false);
+    }
+  };
 
   // Calculate discounted price based on base price and discount
   const calculateDiscountedPrice = (basePrice, baseDiscount) => {
@@ -100,8 +133,8 @@ export default function AddSparePage() {
     e.preventDefault();
     
     // Validation
-    if (!formData.name || !formData.basePrice || !formData.discountedPrice || !selectedImage) {
-      Swal.fire("Error", "Please fill all fields and select an image!", "error");
+    if (!formData.name || !formData.category || !formData.basePrice || !formData.discountedPrice || !selectedImage) {
+      Swal.fire("Error", "Please fill all fields, select a category and an image!", "error");
       return;
     }
 
@@ -139,10 +172,14 @@ export default function AddSparePage() {
       // Create FormData for file upload
       const submitData = new FormData();
       submitData.append('name', formData.name.trim());
+      submitData.append('category', formData.category);
       submitData.append('basePrice', formData.basePrice);
       submitData.append('baseDiscount', formData.baseDiscount || '0');
       submitData.append('discountedPrice', formData.discountedPrice);
       submitData.append('image', selectedImage);
+
+      console.log('Submitting category:', formData.category);
+      console.log('FormData entries:', Array.from(submitData.entries()));
 
       const response = await fetch('/api/spares', {
         method: 'POST',
@@ -158,7 +195,7 @@ export default function AddSparePage() {
         Swal.fire("Success", "Spare added successfully!", "success");
         
         // Reset form
-        setFormData({ name: "", basePrice: "", baseDiscount: "", discountedPrice: "" });
+        setFormData({ name: "", category: "", basePrice: "", baseDiscount: "", discountedPrice: "" });
         removeImage();
       } else {
         Swal.fire("Error", result.message || "Failed to add spare!", "error");
@@ -237,6 +274,32 @@ export default function AddSparePage() {
               required
               disabled={isLoading}
             />
+          </div>
+
+          {/* Spare Category */}
+          <div>
+            <label className="block text-sm font-medium text-gray-600 mb-1">Spare Category *</label>
+            <select
+              name="category"
+              className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+              value={formData.category}
+              onChange={handleInputChange}
+              disabled={isLoading || isLoadingCategories}
+              required
+            >
+              <option value="">-- Select Category --</option>
+              {categories.map((cat) => (
+                <option key={cat._id} value={cat._id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+            {isLoadingCategories && (
+              <p className="text-xs text-gray-500 mt-1">Loading categories...</p>
+            )}
+            {categories.length === 0 && !isLoadingCategories && (
+              <p className="text-xs text-orange-600 mt-1">No categories available. Please create a category first.</p>
+            )}
           </div>
 
           {/* Pricing Details */}

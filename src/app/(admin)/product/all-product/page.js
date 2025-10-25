@@ -33,6 +33,22 @@ export default function AllProductsPage() {
   const [newImage, setNewImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  // Add Product Modal States
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [addFormData, setAddFormData] = useState({
+    name: "",
+    dealershipPrice: "",
+    dealershipDiscount: "",
+    dealershipDiscountPrice: "",
+    customerPrice: "",
+    customerDiscount: "",
+    customerDiscountPrice: "",
+    gst: "",
+    hsnCode: "",
+  });
+  const [addImage, setAddImage] = useState(null);
+  const [addImagePreview, setAddImagePreview] = useState(null);
 
   useEffect(() => {
     fetchProducts();
@@ -263,6 +279,185 @@ export default function AllProductsPage() {
     }
   };
 
+  // Add Product Modal Handlers
+  const handleOpenAddModal = () => {
+    setShowAddModal(true);
+  };
+
+  const handleCloseAddModal = () => {
+    setShowAddModal(false);
+    setAddFormData({
+      name: "",
+      dealershipPrice: "",
+      dealershipDiscount: "",
+      dealershipDiscountPrice: "",
+      customerPrice: "",
+      customerDiscount: "",
+      customerDiscountPrice: "",
+      gst: "",
+      hsnCode: "",
+    });
+    setAddImage(null);
+    setAddImagePreview(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleAddInputChange = (e) => {
+    const { name, value } = e.target;
+    
+    setAddFormData(prev => {
+      const newData = { ...prev, [name]: value };
+      
+      // Auto-calculate dealership discount price
+      if (name === 'dealershipPrice' || name === 'dealershipDiscount') {
+        const price = name === 'dealershipPrice' ? value : prev.dealershipPrice;
+        const discount = name === 'dealershipDiscount' ? value : prev.dealershipDiscount;
+        newData.dealershipDiscountPrice = calculateDiscountedPrice(price, discount);
+      }
+      
+      // Auto-calculate customer discount price
+      if (name === 'customerPrice' || name === 'customerDiscount') {
+        const price = name === 'customerPrice' ? value : prev.customerPrice;
+        const discount = name === 'customerDiscount' ? value : prev.customerDiscount;
+        newData.customerDiscountPrice = calculateDiscountedPrice(price, discount);
+      }
+      
+      return newData;
+    });
+  };
+
+  const handleAddDiscountPriceChange = (e, type) => {
+    const { value } = e.target;
+    const discountPrice = parseFloat(value) || 0;
+    const price = parseFloat(addFormData[`${type}Price`]) || 0;
+    
+    setAddFormData(prev => {
+      const newData = { ...prev, [`${type}DiscountPrice`]: value };
+      
+      // Auto-calculate discount percentage when discount price changes
+      if (price > 0 && discountPrice >= 0 && discountPrice <= price) {
+        const discountAmount = price - discountPrice;
+        const discountPercentage = ((discountAmount / price) * 100).toFixed(2);
+        newData[`${type}Discount`] = discountPercentage;
+      }
+      
+      return newData;
+    });
+  };
+
+  const handleAddImageSelect = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        Swal.fire("Error", "Please select a valid image file!", "error");
+        return;
+      }
+      
+      if (file.size > 5 * 1024 * 1024) {
+        Swal.fire("Error", "Image size should be less than 5MB!", "error");
+        return;
+      }
+
+      setAddImage(file);
+      const reader = new FileReader();
+      reader.onload = (e) => setAddImagePreview(e.target.result);
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const removeAddImage = () => {
+    setAddImage(null);
+    setAddImagePreview(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleAddSubmit = async (e) => {
+    e.preventDefault();
+    
+    // Validation
+    if (!addFormData.name || !addFormData.dealershipPrice || !addFormData.dealershipDiscount || !addFormData.dealershipDiscountPrice || 
+        !addFormData.customerPrice || !addFormData.customerDiscount || !addFormData.customerDiscountPrice || 
+        !addFormData.gst || !addFormData.hsnCode || !addImage) {
+      Swal.fire("Error", "Please fill all fields and select an image!", "error");
+      return;
+    }
+
+    if (parseFloat(addFormData.dealershipPrice) <= 0) {
+      Swal.fire("Error", "Dealership price must be greater than 0!", "error");
+      return;
+    }
+
+    if (parseFloat(addFormData.customerPrice) <= 0) {
+      Swal.fire("Error", "Customer price must be greater than 0!", "error");
+      return;
+    }
+
+    if (parseFloat(addFormData.dealershipDiscount) < 0 || parseFloat(addFormData.dealershipDiscount) > 100) {
+      Swal.fire("Error", "Dealership discount must be between 0 and 100!", "error");
+      return;
+    }
+
+    if (parseFloat(addFormData.customerDiscount) < 0 || parseFloat(addFormData.customerDiscount) > 100) {
+      Swal.fire("Error", "Customer discount must be between 0 and 100!", "error");
+      return;
+    }
+
+    if (parseFloat(addFormData.gst) < 0 || parseFloat(addFormData.gst) > 100) {
+      Swal.fire("Error", "GST must be between 0 and 100!", "error");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const token = localStorage.getItem("adminToken");
+      if (!token) {
+        Swal.fire("Error", "Please login first!", "error");
+        router.push("/login");
+        return;
+      }
+
+      const submitData = new FormData();
+      submitData.append('name', addFormData.name.trim());
+      submitData.append('dealershipPrice', addFormData.dealershipPrice);
+      submitData.append('dealershipDiscount', addFormData.dealershipDiscount);
+      submitData.append('dealershipDiscountPrice', addFormData.dealershipDiscountPrice);
+      submitData.append('customerPrice', addFormData.customerPrice);
+      submitData.append('customerDiscount', addFormData.customerDiscount);
+      submitData.append('customerDiscountPrice', addFormData.customerDiscountPrice);
+      submitData.append('gst', addFormData.gst);
+      submitData.append('hsnCode', addFormData.hsnCode.trim());
+      submitData.append('image', addImage);
+
+      const response = await fetch('/api/products', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+        body: submitData,
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        Swal.fire("Success", "Product added successfully!", "success");
+        handleCloseAddModal();
+        fetchProducts();
+      } else {
+        Swal.fire("Error", result.message || "Failed to add product!", "error");
+      }
+    } catch (error) {
+      console.error('Error adding product:', error);
+      Swal.fire("Error", "Something went wrong. Please try again!", "error");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const exportToExcel = () => {
     const exportData = filteredProducts.map(p => {
       return {
@@ -359,7 +554,7 @@ export default function AllProductsPage() {
           </div>
           
           <button
-            onClick={() => router.push('/product/add-product')}
+            onClick={handleOpenAddModal}
             className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg shadow-lg transition"
           >
             <FaPlus /> Add Product
@@ -663,6 +858,265 @@ export default function AllProductsPage() {
                     </>
                   ) : (
                     'Update Product'
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Product Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold text-orange-700">Add New Product</h2>
+              <button
+                onClick={handleCloseAddModal}
+                className="text-gray-500 hover:text-gray-700"
+                disabled={isSubmitting}
+              >
+                <FaTimes size={24} />
+              </button>
+            </div>
+            
+            <form onSubmit={handleAddSubmit} className="space-y-4">
+              {/* Image Upload */}
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-2">Product Image *</label>
+                <div className="space-y-3">
+                  <div 
+                    className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center hover:border-orange-400 transition-colors cursor-pointer"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAddImageSelect}
+                      className="hidden"
+                    />
+                    <FaUpload className="mx-auto h-8 w-8 text-gray-400 mb-2" />
+                    <p className="text-sm text-gray-600">Click to upload product image</p>
+                    <p className="text-xs text-gray-500 mt-1">PNG, JPG, GIF up to 5MB</p>
+                  </div>
+
+                  {addImagePreview && (
+                    <div className="relative inline-block">
+                      <img
+                        src={addImagePreview}
+                        alt="Preview"
+                        className="w-24 h-24 object-cover rounded-lg border"
+                      />
+                      <button
+                        type="button"
+                        onClick={removeAddImage}
+                        className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
+                      >
+                        <FaTimes size={10} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Form Fields */}
+              <div className="grid gap-6">
+                {/* Product Name */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Product Name *</label>
+                  <input
+                    type="text"
+                    name="name"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={addFormData.name}
+                    onChange={handleAddInputChange}
+                    placeholder="Enter product name"
+                    required
+                    disabled={isSubmitting}
+                  />
+                </div>
+
+                {/* Dealership Pricing Section */}
+                <div className="bg-orange-50 p-4 rounded-lg border border-orange-200">
+                  <h3 className="text-lg font-semibold text-orange-800 mb-4">Dealership Pricing (For Dealers/Distributors)</h3>
+                  <div className="grid sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">Dealership Price (₹) *</label>
+                      <input
+                        type="number"
+                        name="dealershipPrice"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                        value={addFormData.dealershipPrice}
+                        onChange={handleAddInputChange}
+                        placeholder="Enter dealership price"
+                        min="0"
+                        step="0.01"
+                        required
+                        disabled={isSubmitting}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">Dealership Discount (%) *</label>
+                      <input
+                        type="number"
+                        name="dealershipDiscount"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                        value={addFormData.dealershipDiscount}
+                        onChange={handleAddInputChange}
+                        placeholder="Enter discount percentage"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        required
+                        disabled={isSubmitting}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">Dealership Discount Price (₹) *</label>
+                      <input
+                        type="number"
+                        name="dealershipDiscountPrice"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                        value={addFormData.dealershipDiscountPrice}
+                        onChange={(e) => handleAddDiscountPriceChange(e, 'dealership')}
+                        placeholder="Auto-calculated"
+                        min="0"
+                        step="0.01"
+                        required
+                        disabled={isSubmitting}
+                      />
+                      <p className="text-xs text-gray-500 mt-1">Auto-calculated from price and discount</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Customer Pricing Section */}
+                <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                  <h3 className="text-lg font-semibold text-blue-800 mb-4">Customer Pricing (For Company Direct Sales)</h3>
+                  <div className="grid sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">Customer Price (₹) *</label>
+                      <input
+                        type="number"
+                        name="customerPrice"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        value={addFormData.customerPrice}
+                        onChange={handleAddInputChange}
+                        placeholder="Enter customer price"
+                        min="0"
+                        step="0.01"
+                        required
+                        disabled={isSubmitting}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">Customer Discount (%) *</label>
+                      <input
+                        type="number"
+                        name="customerDiscount"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        value={addFormData.customerDiscount}
+                        onChange={handleAddInputChange}
+                        placeholder="Enter discount percentage"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        required
+                        disabled={isSubmitting}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">Customer Discount Price (₹) *</label>
+                      <input
+                        type="number"
+                        name="customerDiscountPrice"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        value={addFormData.customerDiscountPrice}
+                        onChange={(e) => handleAddDiscountPriceChange(e, 'customer')}
+                        placeholder="Auto-calculated"
+                        min="0"
+                        step="0.01"
+                        required
+                        disabled={isSubmitting}
+                      />
+                      <p className="text-xs text-gray-500 mt-1">Auto-calculated from price and discount</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Tax Information Section */}
+                <div className="bg-green-50 p-4 rounded-lg border border-green-200">
+                  <h3 className="text-lg font-semibold text-green-800 mb-4">Tax Information</h3>
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">GST (%) *</label>
+                      <input
+                        type="number"
+                        name="gst"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                        value={addFormData.gst}
+                        onChange={handleAddInputChange}
+                        placeholder="Enter GST percentage"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        required
+                        disabled={isSubmitting}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">HSN Code *</label>
+                      <input
+                        type="text"
+                        name="hsnCode"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                        value={addFormData.hsnCode}
+                        onChange={handleAddInputChange}
+                        placeholder="Enter HSN Code"
+                        required
+                        disabled={isSubmitting}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Buttons */}
+              <div className="flex justify-end gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={handleCloseAddModal}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+                  disabled={isSubmitting}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className={`px-6 py-2 rounded-lg text-white transition flex items-center gap-2 ${
+                    isSubmitting
+                      ? 'bg-gray-400 cursor-not-allowed'
+                      : 'bg-orange-600 hover:bg-orange-700'
+                  }`}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                      Adding...
+                    </>
+                  ) : (
+                    <>
+                      <FaPlus />
+                      Add Product
+                    </>
                   )}
                 </button>
               </div>

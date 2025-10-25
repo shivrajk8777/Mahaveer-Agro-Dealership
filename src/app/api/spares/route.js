@@ -34,6 +34,10 @@ export async function GET(request) {
         path: 'updatedBy',
         select: 'name email'
       })
+      .populate({
+        path: 'category',
+        select: 'name description'
+      })
       .sort({ createdAt: -1 });
         
     // Convert to plain objects and ensure population worked
@@ -93,7 +97,9 @@ export async function POST(request) {
   try {
     await connectToDatabase();
     
-    const token = request.headers.get('authorization')?.replace('Bearer ', '');
+    const auth = request.headers.get('authorization') || '';
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
+    
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -102,7 +108,7 @@ export async function POST(request) {
     }
 
     const decoded = await verifyJwt(token);
-    if (!decoded) {
+    if (!decoded || !decoded.id) {
       return NextResponse.json(
         { success: false, message: 'Invalid or expired token' },
         { status: 401 }
@@ -111,21 +117,25 @@ export async function POST(request) {
 
     const formData = await request.formData();
     const name = formData.get('name');
+    const category = formData.get('category');
     const basePrice = formData.get('basePrice');
     const baseDiscount = formData.get('baseDiscount');
     const discountedPrice = formData.get('discountedPrice');
-    const price = formData.get('price'); // Keep for backward compatibility
+    // const price = formData.get('price'); // Keep for backward compatibility
     const image = formData.get('image');
 
+    console.log('Received category:', category);
+    console.log('Category type:', typeof category);
+
     // Validation
-    if (!name || (!basePrice && !price) || !image) {
+    if (!name || !category || (!basePrice) || !image) {
       return NextResponse.json(
-        { success: false, message: 'All fields are required' },
+        { success: false, message: 'All fields including category are required' },
         { status: 400 }
       );
     }
 
-    const finalBasePrice = basePrice || price;
+    const finalBasePrice = basePrice;
     const finalBaseDiscount = baseDiscount || 0;
     const finalDiscountedPrice = discountedPrice || (finalBasePrice * (1 - finalBaseDiscount / 100));
 
@@ -187,16 +197,22 @@ export async function POST(request) {
     // Create spare
     const spare = new Spare({
       name: name.trim(),
+      category: category,
       image: imageUrl,
       basePrice: parseFloat(finalBasePrice),
       baseDiscount: parseFloat(finalBaseDiscount),
       discountedPrice: parseFloat(finalDiscountedPrice),
-      price: parseFloat(finalBasePrice), // Keep for backward compatibility
       createdBy: decoded.id,
     });
 
+    console.log('Spare before save:', spare);
     await spare.save();
+    console.log('Spare after save:', spare);
+    
     await spare.populate('createdBy', 'name email');
+    await spare.populate('category', 'name description');
+
+    console.log('Spare after population:', spare);
 
     return NextResponse.json({
       success: true,
