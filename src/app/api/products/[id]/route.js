@@ -16,6 +16,7 @@ export async function GET(request, { params }) {
     
     const Product = await getProductModel();
     const product = await Product.findById(params.id)
+      .populate('category', 'name description')
       .populate('createdBy', 'name email');
 
     if (!product || !product.isActive) {
@@ -70,6 +71,7 @@ export async function PUT(request, { params }) {
 
     const formData = await request.formData();
     const name = formData.get('name');
+    const category = formData.get('category');
     const dealershipPrice = formData.get('dealershipPrice');
     const dealershipDiscount = formData.get('dealershipDiscount');
     const dealershipDiscountPrice = formData.get('dealershipDiscountPrice');
@@ -81,7 +83,7 @@ export async function PUT(request, { params }) {
     const image = formData.get('image');
 
     // Validation
-    if (!name || !dealershipPrice || !dealershipDiscount || !dealershipDiscountPrice || 
+    if (!name || !category || !dealershipPrice || !dealershipDiscount || !dealershipDiscountPrice || 
         !customerPrice || !customerDiscount || !customerDiscountPrice || 
         !gst || !hsnCode) {
       return NextResponse.json(
@@ -127,6 +129,7 @@ export async function PUT(request, { params }) {
 
     // Update fields
     product.name = name.trim();
+    product.category = category;
     product.dealershipPrice = parseFloat(dealershipPrice);
     product.dealershipDiscount = parseFloat(dealershipDiscount);
     product.dealershipDiscountPrice = parseFloat(dealershipDiscountPrice);
@@ -180,6 +183,7 @@ export async function PUT(request, { params }) {
 
     await product.save();
     await product.populate([
+      { path: 'category', select: 'name description' },
       { path: 'createdBy', select: 'name email' },
       { path: 'updatedBy', select: 'name email' }
     ]);

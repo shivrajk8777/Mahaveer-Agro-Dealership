@@ -42,6 +42,7 @@ export default function Header() {
   const baseMenuItems = [
     {
       label: "Dashboard",
+      value: "Dashboard",
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
           <path d="M3 13l2-2m0 0l7-7 7 7m-9 2v6h6" />
@@ -51,6 +52,7 @@ export default function Header() {
     },
     {
       label: "Dealership",
+      value: "Dealership",
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
           <path d="M4 6h16M4 12h16M4 18h16" />
@@ -73,6 +75,7 @@ export default function Header() {
     // },
     {
       label: "Order",
+      value: "Order",
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
           <path d="M20 12H4" />
@@ -80,25 +83,27 @@ export default function Header() {
       ),
       dropdown: true,
       children: [
-        { label: "Dealership Order Request", href: "/order/DealershipOrderRequest" },
-        { label: "View Order Requests", href: "/order/ViewOrderRequests" },
-        { label: "AcceptOrderRequests", href: "/order/AcceptOrderRequests" },
-        { label: "Manufacturing Orders", href: "/order/ManufacturingOrders" },
-        { label: "Dispatched Orders", href: "/order/DispatchOrder" },
+        { label: "Dealership Order Request", value: "Order.DealershipOrderRequest", href: "/order/DealershipOrderRequest" },
+        { label: "View Order Requests", value: "Order.ViewOrderRequests", href: "/order/ViewOrderRequests" },
+        { label: "AcceptOrderRequests", value: "Order.AcceptOrderRequests", href: "/order/AcceptOrderRequests" },
+        { label: "Manufacturing Orders", value: "Order.ManufacturingOrders", href: "/order/ManufacturingOrders" },
+        { label: "Dispatched Orders", value: "Order.DispatchedOrders", href: "/order/DispatchOrder" },
       ],
     },
     {
       label: "Stock",
+      value: "Stock",
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
           <path d="M20 12H4" />
         </svg>
       ),
       dropdown: true,
-      children: [{ label: "Manage Parts Stock", href: "/Stock/ManagePartsStock" }],
+      children: [{ label: "Manage Parts Stock", value: "Stock.ManagePartsStock", href: "/Stock/ManagePartsStock" }],
     },
     {
       label: "Accounts",
+      value: "Accounts",
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
           <path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -106,13 +111,14 @@ export default function Header() {
       ),
       dropdown: true,
       children: [
-        { label: "All Transactions", href: "/accounts" },
-        { label: "Add Transaction", href: "/accounts/add-transaction" },
-        { label: "Reports", href: "/accounts/reports" },
+        { label: "All Transactions", value: "Accounts.AllTransactions", href: "/accounts" },
+        { label: "Add Transaction", value: "Accounts.AddTransaction", href: "/accounts/add-transaction" },
+        { label: "Reports", value: "Accounts.Reports", href: "/accounts/reports" },
       ],
     },
     {
       label: "Customer",
+      value: "Customer",
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
           <path d="M4 6h16M4 12h16M4 18h16" />
@@ -120,12 +126,13 @@ export default function Header() {
       ),
       dropdown: true,
       children: [
-        { label: "Customer Registration", href: "/customer/customer-registration" },
-        { label: "All Customer ", href: "/customer/all-customers" },
+        { label: "Customer Registration", value: "Customer.CustomerRegistration", href: "/customer/customer-registration" },
+        { label: "All Customer ", value: "Customer.AllCustomer", href: "/customer/all-customers" },
       ],
     },
     {
       label: "Product",
+      value: "Product",
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
           <path d="M20 12H4" />
@@ -133,16 +140,16 @@ export default function Header() {
       ),
       dropdown: true,
       children: [
-        // { label: "Add Product", href: "/product/add-product" },
-        { label: "Products", href: "/product/all-product" },
-        // { label: "Add Product Serial Number", href: "/product/add-product-serial-number" },
-        { label: "Product Serials", href: "/product/all-product-serial-number" },
-        { label: "Create Product", href: "/product/create-product" },
-        { label: "Created Products", href: "/product/all-created-product" },
+        { label: "Product Category", value: "Product.ProductCategory", href: "/product/product-category" },
+        { label: "Products", value: "Product.AllProduct", href: "/product/all-product" },
+        { label: "Product Serials", value: "Product.ProductSerials", href: "/product/all-product-serial-number" },
+        { label: "Create Product", value: "Product.CreateProduct", href: "/product/create-product" },
+        { label: "Created Products", value: "Product.CreatedProducts", href: "/product/all-created-product" },
       ],
     },
     {
       label: "Spare",
+      value: "Spare",
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
           <path d="M20 12H4" />
@@ -150,28 +157,44 @@ export default function Header() {
       ),
       dropdown: true,
       children: [
-        { label: "Spare Categories", href: "/spare/spare-category" },
-        { label: "Spares", href: "/spare/all-spare" },
-        { label: "Spare Stock", href: "/spare/spare-stock" },
-        { label: "Add Spare Parts Serial Number", href: "/spare/add-spare-parts-serial-number" },
-        { label: "All Spare Parts Serial Number", href: "/spare/all-spare-parts-serial-number" },
+        { label: "Spare Categories", value: "Spare.SpareCategories", href: "/spare/spare-category" },
+        { label: "Spares", value: "Spare.Spares", href: "/spare/all-spare" },
+        { label: "Spare Stock", value: "Spare.SpareStock", href: "/spare/spare-stock" },
+        { label: "Add Spare Parts Serial Number", value: "Spare.AddSparePartsSerialNumber", href: "/spare/add-spare-parts-serial-number" },
+        { label: "All Spare Parts Serial Number", value: "Spare.AllSparePartsSerialNumber", href: "/spare/all-spare-parts-serial-number" },
       ],
     },
     {
-      label: "Manage User",
+      label: "Employee Management",
+      value: "EmployeeManagement",
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
-          <path d="M20 12H4" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
         </svg>
       ),
       dropdown: true,
       children: [
-        { label: "Create Users", href: "/manage-user/create-user" },
-        { label: "User List", href: "/manage-user/user-list" },
+        { label: "Employee Role", value: "EmployeeManagement.EmployeeRole", href: "/employee/employee-role" },
+        { label: "Employee List", value: "EmployeeManagement.EmployeeList", href: "/employee/employee-list" },
+        { label: "Menu Permission", value: "EmployeeManagement.MenuPermission", href: "/employee/menu-permission" },
+      ],
+    },
+    {
+      label: "Enquiry Management",
+      value: "EnquiryManagement",
+      icon: (
+        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+          <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+        </svg>
+      ),
+      dropdown: true,
+      children: [
+        { label: "Enquiry List", value: "EnquiryManagement.EnquiryList", href: "/enquiry/enquiry-list" },
       ],
     },
     {
       label: "Product Range",
+      value: "ProductRange",
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
           <path d="M20 12H4" />
@@ -179,21 +202,29 @@ export default function Header() {
       ),
       dropdown: true,
       children: [
-        { label: "My Product Range ", href: "/product-range" },
-        { label: "New Product Request ", href: "/product-range/new-product-request" },
+        { label: "My Product Range ", value: "ProductRange.MyProductRange", href: "/product-range" },
+        { label: "New Product Request ", value: "ProductRange.NewProductRequest", href: "/product-range/new-product-request" },
       ],
     },
     {
       label: "Profile",
+      value: "Profile",
       icon: <CiSearch className="w-5 h-5 " />,
       href: "/profile",
     },
     {
       label: "Search Details",
+      value: "SearchDetails",
       icon: <CiSearch className="w-5 h-5 " />,
       href: "/search",
     },
   ];
+
+  // Helper function to check if menu is allowed for employee
+  const isMenuAllowed = (menuValue) => {
+    if (!user || !user.menuPermissions) return false;
+    return user.menuPermissions.includes(menuValue);
+  };
 
   // Filter menu items based on role and permissions
   const menuItems = (() => {
@@ -201,10 +232,37 @@ export default function Header() {
     
     const role = (user.role || "").toLowerCase();
     const permissions = user.permissions || {};
+    const userType = user.userType || 'admin';
     
     // Check if user is active
     if (user.isActive === false) {
       return []; // No menu items for inactive users
+    }
+
+    // For employees - filter by menu permissions
+    if (userType === 'employee') {
+      return baseMenuItems
+        .filter((item) => {
+          // Check parent menu permission
+          return isMenuAllowed(item.value);
+        })
+        .map((item) => {
+          // If has children, filter children by permissions
+          if (item.children && item.children.length > 0) {
+            const filteredChildren = item.children.filter((child) => {
+              return isMenuAllowed(child.value);
+            });
+            
+            // If no children are allowed, skip this parent
+            if (filteredChildren.length === 0) return null;
+            
+            // Return new item with filtered children (don't mutate original)
+            return { ...item, children: filteredChildren };
+          }
+          
+          return item;
+        })
+        .filter(item => item !== null); // Remove null items
     }
     
         if (role === "dealer" || role === "distributor") {

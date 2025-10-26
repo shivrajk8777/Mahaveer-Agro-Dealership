@@ -1,0 +1,868 @@
+"use client";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Swal from "sweetalert2";
+import { FaPlus, FaEdit, FaTrash, FaSearch, FaEye, FaFileExcel, FaFilePdf, FaTimes, FaFileInvoice } from "react-icons/fa";
+import * as XLSX from "xlsx";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+
+export default function EnquiryListPage() {
+  const router = useRouter();
+  
+  const [enquiries, setEnquiries] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [viewMode, setViewMode] = useState(false);
+  const [editingEnquiry, setEditingEnquiry] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    address: "",
+    city: "",
+    state: "",
+    pincode: "",
+    status: "pending",
+    message: "",
+    notes: "",
+  });
+
+  const [selectedProducts, setSelectedProducts] = useState([]);
+
+  const statusOptions = [
+    { value: "pending", label: "Pending", color: "bg-yellow-100 text-yellow-800" },
+    { value: "in-progress", label: "In Progress", color: "bg-blue-100 text-blue-800" },
+    { value: "resolved", label: "Resolved", color: "bg-green-100 text-green-800" },
+    { value: "closed", label: "Closed", color: "bg-gray-100 text-gray-800" },
+  ];
+
+  useEffect(() => {
+    fetchEnquiries();
+    fetchProducts();
+  }, []);
+
+  const fetchProducts = async () => {
+    try {
+      const token = localStorage.getItem("adminToken");
+      if (!token) return;
+
+      const response = await fetch('/api/products/for-enquiry', {
+        headers: {
+          'Authorization': 'Bearer ' + token,
+        },
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        setProducts(result.products || []);
+      }
+    } catch (error) {
+      console.error('Error fetching products:', error);
+    }
+  };
+
+  const fetchEnquiries = async () => {
+    try {
+      setIsLoading(true);
+      const token = localStorage.getItem("adminToken");
+      if (!token) {
+        router.push("/login");
+        return;
+      }
+
+      const response = await fetch('/api/enquiries', {
+        headers: {
+          'Authorization': 'Bearer ' + token,
+        },
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        setEnquiries(result.enquiries || []);
+      } else {
+        Swal.fire("Error", result.message || "Failed to fetch enquiries!", "error");
+      }
+    } catch (error) {
+      console.error('Error fetching enquiries:', error);
+      Swal.fire("Error", "Something went wrong while fetching enquiries!", "error");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const filteredEnquiries = enquiries.filter((enquiry) => {
+    const matchesSearch = 
+      enquiry.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      enquiry.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      enquiry.phone?.includes(searchTerm) ||
+      enquiry.message?.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    const matchesStatus = !statusFilter || enquiry.status === statusFilter;
+    
+    return matchesSearch && matchesStatus;
+  });
+
+  const handleOpenAddModal = () => {
+    setShowModal(true);
+    setViewMode(false);
+    setEditingEnquiry(null);
+    resetForm();
+  };
+
+  const handleView = (enquiry) => {
+    setEditingEnquiry(enquiry);
+    setViewMode(true);
+    setShowModal(true);
+    setFormData({
+      name: enquiry.name,
+      email: enquiry.email,
+      phone: enquiry.phone,
+      address: enquiry.address || "",
+      city: enquiry.city || "",
+      state: enquiry.state || "",
+      pincode: enquiry.pincode || "",
+      status: enquiry.status,
+      message: enquiry.message,
+      notes: enquiry.notes || "",
+    });
+    setSelectedProducts(enquiry.products || []);
+  };
+
+  const handleEdit = (enquiry) => {
+    setEditingEnquiry(enquiry);
+    setViewMode(false);
+    setShowModal(true);
+    setFormData({
+      name: enquiry.name,
+      email: enquiry.email,
+      phone: enquiry.phone,
+      address: enquiry.address || "",
+      city: enquiry.city || "",
+      state: enquiry.state || "",
+      pincode: enquiry.pincode || "",
+      status: enquiry.status,
+      message: enquiry.message,
+      notes: enquiry.notes || "",
+    });
+    setSelectedProducts(enquiry.products || []);
+  };
+
+  const handleCloseModal = () => {
+    setShowModal(false);
+    setViewMode(false);
+    setEditingEnquiry(null);
+    resetForm();
+  };
+
+  const resetForm = () => {
+    setFormData({
+      name: "",
+      email: "",
+      phone: "",
+      address: "",
+      city: "",
+      state: "",
+      pincode: "",
+      status: "pending",
+      message: "",
+      notes: "",
+    });
+    setSelectedProducts([]);
+  };
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleAddProduct = (productId) => {
+    const product = products.find(p => p._id === productId);
+    if (!product) return;
+
+    const alreadyAdded = selectedProducts.find(p => p.product._id === productId || p.product === productId);
+    if (alreadyAdded) {
+      Swal.fire("Info", "Product already added!", "info");
+      return;
+    }
+
+    // Use customer price as base, pre-populate with product's discount %
+    const basePrice = product.customerPrice || 0;
+    const discountPercent = product.customerDiscount || 0;
+    const finalPrice = product.customerDiscountPrice || basePrice;
+
+    const newProduct = {
+      product: product,
+      quantity: 1,
+      basePrice: basePrice,
+      discountPercent: discountPercent,
+      finalPrice: finalPrice,
+    };
+
+    setSelectedProducts([...selectedProducts, newProduct]);
+  };
+
+  const handleRemoveProduct = (index) => {
+    setSelectedProducts(selectedProducts.filter((_, i) => i !== index));
+  };
+
+  const handleProductQuantityChange = (index, quantity) => {
+    const updatedProducts = [...selectedProducts];
+    const quantityValue = parseInt(quantity) || 1;
+    
+    if (quantityValue < 1) {
+      Swal.fire("Error", "Quantity must be at least 1", "error");
+      return;
+    }
+
+    updatedProducts[index].quantity = quantityValue;
+    setSelectedProducts(updatedProducts);
+  };
+
+  const handleProductDiscountChange = (index, discount) => {
+    const updatedProducts = [...selectedProducts];
+    const discountValue = parseFloat(discount) || 0;
+    
+    if (discountValue < 0 || discountValue > 100) {
+      Swal.fire("Error", "Discount must be between 0 and 100%", "error");
+      return;
+    }
+
+    updatedProducts[index].discountPercent = discountValue;
+    const basePrice = updatedProducts[index].basePrice;
+    updatedProducts[index].finalPrice = basePrice - (basePrice * discountValue / 100);
+    
+    setSelectedProducts(updatedProducts);
+  };
+
+  const handleProductDiscountAmountChange = (index, discountAmount) => {
+    const updatedProducts = [...selectedProducts];
+    const discountAmountValue = parseFloat(discountAmount) || 0;
+    const basePrice = updatedProducts[index].basePrice;
+    
+    if (discountAmountValue < 0 || discountAmountValue > basePrice) {
+      Swal.fire("Error", "Discount amount cannot be negative or greater than base price", "error");
+      return;
+    }
+
+    // Calculate discount percentage from amount
+    const discountPercent = basePrice > 0 ? (discountAmountValue / basePrice) * 100 : 0;
+    updatedProducts[index].discountPercent = parseFloat(discountPercent.toFixed(2));
+    updatedProducts[index].finalPrice = basePrice - discountAmountValue;
+    
+    setSelectedProducts(updatedProducts);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (!formData.name.trim() || !formData.email.trim() || !formData.phone.trim() || !formData.message.trim()) {
+      Swal.fire("Error", "Please fill all required fields!", "error");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const token = localStorage.getItem("adminToken");
+      if (!token) {
+        Swal.fire("Error", "Please login first!", "error");
+        router.push("/login");
+        return;
+      }
+
+      const productsData = selectedProducts.map(p => ({
+        product: p.product._id || p.product,
+        quantity: p.quantity || 1,
+        basePrice: p.basePrice,
+        discountPercent: p.discountPercent,
+        finalPrice: p.finalPrice,
+      }));
+
+      const url = editingEnquiry ? '/api/enquiries/' + editingEnquiry._id : '/api/enquiries';
+      const method = editingEnquiry ? 'PUT' : 'POST';
+
+      const response = await fetch(url, {
+        method: method,
+        headers: {
+          'Authorization': 'Bearer ' + token,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ...formData,
+          products: productsData,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        Swal.fire("Success", "Enquiry " + (editingEnquiry ? 'updated' : 'added') + " successfully!", "success");
+        handleCloseModal();
+        fetchEnquiries();
+      } else {
+        Swal.fire("Error", result.message || "Failed to " + (editingEnquiry ? 'update' : 'add') + " enquiry!", "error");
+      }
+    } catch (error) {
+      console.error('Error submitting enquiry:', error);
+      Swal.fire("Error", "Something went wrong. Please try again!", "error");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (enquiry) => {
+    const result = await Swal.fire({
+      title: 'Are you sure?',
+      text: 'Delete enquiry from: ' + (enquiry.name || 'this person') + '?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Yes, delete it!'
+    });
+
+    if (result.isConfirmed) {
+      try {
+        const token = localStorage.getItem("adminToken");
+        const response = await fetch('/api/enquiries/' + enquiry._id, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': 'Bearer ' + token,
+          },
+        });
+
+        const deleteResult = await response.json();
+
+        if (deleteResult.success) {
+          Swal.fire("Deleted!", "Enquiry has been deleted.", "success");
+          fetchEnquiries();
+        } else {
+          Swal.fire("Error", deleteResult.message || "Failed to delete enquiry!", "error");
+        }
+      } catch (error) {
+        console.error('Error deleting enquiry:', error);
+        Swal.fire("Error", "Something went wrong. Please try again!", "error");
+      }
+    }
+  };
+
+  const exportToExcel = () => {
+    const exportData = filteredEnquiries.map(e => ({
+      'Enquiry #': e.enquiryNumber || 'N/A',
+      'Name': e.name || 'N/A',
+      'Email': e.email || 'N/A',
+      'Phone': e.phone || 'N/A',
+      'Message': e.message || 'N/A',
+      'Status': e.status || 'N/A',
+      'Products Count': e.products?.length || 0,
+      'Employee': e.createdBy?.name || 'N/A',
+      'Created At': new Date(e.createdAt).toLocaleString(),
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(exportData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Enquiries");
+    XLSX.writeFile(wb, "enquiries.xlsx");
+  };
+
+  const exportToPDF = () => {
+    const doc = new jsPDF('l', 'mm', 'a4');
+    doc.text("Enquiry List", 14, 10);
+    
+    autoTable(doc, {
+      head: [["Enquiry #", "Name", "Email", "Phone", "Status", "Products", "Employee", "Date"]],
+      body: filteredEnquiries.map((e) => [
+        e.enquiryNumber || 'N/A',
+        e.name || 'N/A',
+        e.email || 'N/A',
+        e.phone || 'N/A',
+        e.status || 'N/A',
+        e.products?.length || 0,
+        e.createdBy?.name || 'N/A',
+        new Date(e.createdAt).toLocaleDateString(),
+      ]),
+      startY: 20,
+    });
+
+    doc.save("enquiries.pdf");
+  };
+
+  const getStatusBadge = (status) => {
+    const statusObj = statusOptions.find(s => s.value === status);
+    return statusObj ? statusObj : statusOptions[0];
+  };
+
+  const calculateTotal = () => {
+    return selectedProducts.reduce((sum, p) => sum + (p.finalPrice * (p.quantity || 1)), 0);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="p-6">
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mx-auto"></div>
+            <p className="mt-4 text-gray-600">Loading enquiries...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6">
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold text-orange-600 mb-2">Enquiry Management</h1>
+        
+        <div className="flex flex-col md:flex-row justify-between items-center gap-4 mt-4">
+          <div className="flex flex-wrap items-center gap-4 w-full md:w-auto">
+            <div className="relative">
+              <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search enquiries..."
+                className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent w-64"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+            >
+              <option value="">All Status</option>
+              {statusOptions.map((status) => (
+                <option key={status.value} value={status.value}>
+                  {status.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              onClick={exportToExcel}
+              className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition"
+            >
+              <FaFileExcel /> Excel
+            </button>
+            <button
+              onClick={exportToPDF}
+              className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition"
+            >
+              <FaFilePdf /> PDF
+            </button>
+            <button
+              onClick={handleOpenAddModal}
+              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition"
+            >
+              <FaPlus /> Add Enquiry
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Enquiries Table */}
+      <div className="overflow-x-auto bg-white rounded-xl shadow-xl border border-orange-200">
+        <table className="min-w-full text-left text-sm text-gray-700">
+          <thead className="bg-gradient-to-r from-orange-400 to-orange-500 text-white uppercase text-xs">
+            <tr>
+              {["Enquiry #", "Name", "Email", "Phone", "Status", "Products", "Total Amount", "Employee", "Date", "Actions"].map((head) => (
+                <th key={head} className="px-6 py-4">{head}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {filteredEnquiries.length > 0 ? (
+              filteredEnquiries.map((enquiry, index) => (
+                <tr
+                  key={enquiry._id}
+                  className={(index % 2 === 0 ? "bg-orange-50" : "bg-white") + " border-b hover:bg-orange-100 transition"}
+                >
+                  <td className="px-6 py-4 font-bold text-orange-600">{enquiry.enquiryNumber || 'N/A'}</td>
+                  <td className="px-6 py-4 font-medium text-green-600">{enquiry.name}</td>
+                  <td className="px-6 py-4">{enquiry.email}</td>
+                  <td className="px-6 py-4">{enquiry.phone}</td>
+                  <td className="px-6 py-4">
+                    <span className={"inline-block px-3 py-1 rounded-full text-xs font-semibold " + getStatusBadge(enquiry.status).color}>
+                      {getStatusBadge(enquiry.status).label}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4">{enquiry.products?.length || 0} items</td>
+                  <td className="px-6 py-4 font-semibold text-green-600">
+                    ₹{(enquiry.products?.reduce((sum, p) => sum + ((p.finalPrice || 0) * (p.quantity || 1)), 0) || 0).toLocaleString()}
+                  </td>
+                  <td className="px-6 py-4">
+                    <span className="text-purple-600 font-medium">
+                      {enquiry.createdBy?.name || 'N/A'}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4">{new Date(enquiry.createdAt).toLocaleDateString()}</td>
+                  <td className="px-6 py-4">
+                    <div className="flex items-center gap-3">
+                      <button
+                        className="text-blue-500 hover:text-blue-700 transition transform hover:scale-110"
+                        onClick={() => handleView(enquiry)}
+                        title="View enquiry"
+                      >
+                        <FaEye size={18} />
+                      </button>
+                      <button
+                        className="text-purple-500 hover:text-purple-700 transition transform hover:scale-110"
+                        onClick={() => router.push(`/enquiry/brochure/${enquiry._id}`)}
+                        title="Generate Brochure"
+                      >
+                        <FaFileInvoice size={18} />
+                      </button>
+                      <button
+                        className="text-orange-500 hover:text-orange-700 transition transform hover:scale-110"
+                        onClick={() => handleEdit(enquiry)}
+                        title="Edit enquiry"
+                      >
+                        <FaEdit size={18} />
+                      </button>
+                      <button
+                        className="text-red-500 hover:text-red-700 transition transform hover:scale-110"
+                        onClick={() => handleDelete(enquiry)}
+                        title="Delete enquiry"
+                      >
+                        <FaTrash size={18} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan="10" className="px-6 py-8 text-center text-gray-500">
+                  No enquiries found.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Add/Edit/View Modal */}
+      {showModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-4xl my-8 max-h-[90vh] overflow-y-auto">
+            <h2 className="text-xl font-bold text-orange-700 mb-4">
+              {viewMode ? `View Enquiry - ${editingEnquiry?.enquiryNumber || ''}` : editingEnquiry ? `Edit Enquiry - ${editingEnquiry?.enquiryNumber || ''}` : 'Add New Enquiry'}
+            </h2>
+            
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Name *</label>
+                  <input
+                    type="text"
+                    name="name"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={formData.name}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting || viewMode}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Email *</label>
+                  <input
+                    type="email"
+                    name="email"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={formData.email}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting || viewMode}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Phone *</label>
+                  <input
+                    type="text"
+                    name="phone"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={formData.phone}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting || viewMode}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Address</label>
+                  <input
+                    type="text"
+                    name="address"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={formData.address}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting || viewMode}
+                    placeholder="Street address"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">City</label>
+                  <input
+                    type="text"
+                    name="city"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={formData.city}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting || viewMode}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">State</label>
+                  <input
+                    type="text"
+                    name="state"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={formData.state}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting || viewMode}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Pincode</label>
+                  <input
+                    type="text"
+                    name="pincode"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={formData.pincode}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting || viewMode}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Status</label>
+                  <select
+                    name="status"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={formData.status}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting || viewMode}
+                  >
+                    {statusOptions.map((status) => (
+                      <option key={status.value} value={status.value}>
+                        {status.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-1">Message *</label>
+                <textarea
+                  name="message"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  value={formData.message}
+                  onChange={handleInputChange}
+                  rows="3"
+                  disabled={isSubmitting || viewMode}
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-1">Notes</label>
+                <textarea
+                  name="notes"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  value={formData.notes}
+                  onChange={handleInputChange}
+                  rows="2"
+                  disabled={isSubmitting || viewMode}
+                />
+              </div>
+
+              {/* Products Section */}
+              <div className="border-t pt-4">
+                <h3 className="text-lg font-semibold text-gray-700 mb-3">Products</h3>
+                
+                {!viewMode && (
+                  <div className="mb-4">
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Add Product</label>
+                    <select
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          handleAddProduct(e.target.value);
+                          e.target.value = "";
+                        }
+                      }}
+                      disabled={isSubmitting}
+                    >
+                      <option value="">-- Select Product --</option>
+                      {products.map((product) => (
+                        <option key={product._id} value={product._id}>
+                          {product.name} - ₹{product.customerDiscountPrice || product.customerPrice}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Selected Products List */}
+                {selectedProducts.length > 0 ? (
+                  <div className="space-y-3">
+                    {selectedProducts.map((item, index) => (
+                      <div key={index} className="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                        <div className="flex justify-between items-start mb-2">
+                          <div className="flex-1">
+                            <h4 className="font-semibold text-gray-800">
+                              {item.product?.name || 'Product'}
+                            </h4>
+                            <p className="text-sm text-gray-600">
+                              Category: {item.product?.category?.name || 'N/A'}
+                            </p>
+                          </div>
+                          {!viewMode && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveProduct(index)}
+                              className="text-red-500 hover:text-red-700"
+                              disabled={isSubmitting}
+                            >
+                              <FaTimes />
+                            </button>
+                          )}
+                        </div>
+                        
+                        <div className="grid grid-cols-2 md:grid-cols-6 gap-3 text-sm">
+                          <div>
+                            <label className="text-gray-600">Quantity</label>
+                            {viewMode ? (
+                              <p className="font-semibold text-blue-600">{item.quantity || 1}</p>
+                            ) : (
+                              <input
+                                type="number"
+                                min="1"
+                                step="1"
+                                className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
+                                value={item.quantity || 1}
+                                onChange={(e) => handleProductQuantityChange(index, e.target.value)}
+                                disabled={isSubmitting}
+                              />
+                            )}
+                          </div>
+                          <div>
+                            <label className="text-gray-600">Base Price</label>
+                            <p className="font-semibold text-green-600">₹{item.basePrice.toLocaleString()}</p>
+                          </div>
+                          <div>
+                            <label className="text-gray-600">Discount %</label>
+                            {viewMode ? (
+                              <p className="font-semibold text-orange-600">{item.discountPercent}%</p>
+                            ) : (
+                              <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="0.01"
+                                className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
+                                value={item.discountPercent}
+                                onChange={(e) => handleProductDiscountChange(index, e.target.value)}
+                                disabled={isSubmitting}
+                              />
+                            )}
+                          </div>
+                          <div>
+                            <label className="text-gray-600">Discount Amount</label>
+                            {viewMode ? (
+                              <p className="font-semibold text-red-600">
+                                -₹{(item.basePrice * item.discountPercent / 100).toFixed(2)}
+                              </p>
+                            ) : (
+                              <input
+                                type="number"
+                                min="0"
+                                max={item.basePrice}
+                                step="0.01"
+                                className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
+                                value={(item.basePrice * item.discountPercent / 100).toFixed(2)}
+                                onChange={(e) => handleProductDiscountAmountChange(index, e.target.value)}
+                                disabled={isSubmitting}
+                              />
+                            )}
+                          </div>
+                          <div>
+                            <label className="text-gray-600">Unit Price</label>
+                            <p className="font-semibold text-blue-600">₹{item.finalPrice.toFixed(2)}</p>
+                          </div>
+                          <div>
+                            <label className="text-gray-600">Total</label>
+                            <p className="font-semibold text-purple-600">₹{(item.finalPrice * (item.quantity || 1)).toFixed(2)}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    
+                    <div className="bg-orange-50 p-4 rounded-lg border border-orange-200">
+                      <div className="flex justify-between items-center">
+                        <span className="text-lg font-semibold text-gray-800">Total Amount:</span>
+                        <span className="text-2xl font-bold text-orange-600">
+                          ₹{calculateTotal().toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-gray-500 text-center py-4">No products added</p>
+                )}
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={handleCloseModal}
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+                >
+                  {viewMode ? 'Close' : 'Cancel'}
+                </button>
+                {!viewMode && (
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className={"flex-1 px-6 py-2 rounded-lg text-white transition flex items-center justify-center gap-2 " + (isSubmitting ? 'bg-gray-400 cursor-not-allowed' : 'bg-orange-600 hover:bg-orange-700')}
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                        {editingEnquiry ? 'Updating...' : 'Adding...'}
+                      </>
+                    ) : (
+                      <>
+                        <FaPlus />
+                        {editingEnquiry ? 'Update Enquiry' : 'Add Enquiry'}
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

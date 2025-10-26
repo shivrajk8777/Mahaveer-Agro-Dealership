@@ -6,6 +6,11 @@ const ProductSchema = new mongoose.Schema({
     required: [true, 'Product name is required'],
     trim: true,
   },
+  category: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'ProductCategory',
+    required: [true, 'Product category is required'],
+  },
   image: {
     type: String,
     required: [true, 'Product image is required'],
@@ -77,6 +82,7 @@ const ProductSchema = new mongoose.Schema({
 
 // Add index for efficient searching
 ProductSchema.index({ name: 'text' });
+ProductSchema.index({ category: 1 });
 ProductSchema.index({ createdBy: 1 });
 ProductSchema.index({ isActive: 1 });
 

@@ -82,6 +82,10 @@ export async function GET(request) {
       const Product = await getProductModel();
       const allProducts = await Product.find({})
         .populate({
+          path: 'category',
+          select: 'name description'
+        })
+        .populate({
           path: 'createdBy',
           select: 'name email'
         })
@@ -171,6 +175,7 @@ export async function POST(request) {
     
     const formData = await request.formData();
     const name = formData.get('name');
+    const category = formData.get('category');
     const dealershipPrice = formData.get('dealershipPrice');
     const dealershipDiscount = formData.get('dealershipDiscount');
     const dealershipDiscountPrice = formData.get('dealershipDiscountPrice');
@@ -182,7 +187,7 @@ export async function POST(request) {
     const image = formData.get('image');
     
     // Validation
-    if (!name || !dealershipPrice || !dealershipDiscount || !dealershipDiscountPrice || 
+    if (!name || !category || !dealershipPrice || !dealershipDiscount || !dealershipDiscountPrice || 
         !customerPrice || !customerDiscount || !customerDiscountPrice || 
         !gst || !hsnCode || !image) {
       return NextResponse.json(
@@ -250,6 +255,7 @@ export async function POST(request) {
     // Create product
     const productData = {
       name: name.trim(),
+      category: category,
       dealershipPrice: parseFloat(dealershipPrice),
       dealershipDiscount: parseFloat(dealershipDiscount),
       dealershipDiscountPrice: parseFloat(dealershipDiscountPrice),

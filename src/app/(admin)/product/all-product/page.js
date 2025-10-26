@@ -13,11 +13,14 @@ export default function AllProductsPage() {
   const fileInputRef = useRef(null);
   
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [editingProduct, setEditingProduct] = useState(null);
   const [editFormData, setEditFormData] = useState({
     name: "",
+    category: "",
     // Dealership pricing
     dealershipPrice: "",
     dealershipDiscount: "",
@@ -38,6 +41,7 @@ export default function AllProductsPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [addFormData, setAddFormData] = useState({
     name: "",
+    category: "",
     dealershipPrice: "",
     dealershipDiscount: "",
     dealershipDiscountPrice: "",
@@ -52,7 +56,28 @@ export default function AllProductsPage() {
 
   useEffect(() => {
     fetchProducts();
+    fetchCategories();
   }, []);
+
+  const fetchCategories = async () => {
+    try {
+      const token = localStorage.getItem("adminToken");
+      if (!token) return;
+
+      const response = await fetch('/api/product-categories', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        setCategories(result.categories || []);
+      }
+    } catch (error) {
+      console.error('Error fetching categories:', error);
+    }
+  };
 
   const fetchProducts = async () => {
     try {
@@ -86,9 +111,11 @@ export default function AllProductsPage() {
     }
   };
 
-  const filteredProducts = (products || []).filter((p) =>
-    p?.name?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredProducts = (products || []).filter((p) => {
+    const matchesSearch = p?.name?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesCategory = !selectedCategory || p?.category?._id === selectedCategory;
+    return matchesSearch && matchesCategory;
+  });
 
   // Function to calculate discounted price
   const calculateDiscountedPrice = (price, discount) => {
@@ -107,6 +134,7 @@ export default function AllProductsPage() {
     
     setEditFormData({
       name: product.name || "",
+      category: product.category?._id || product.category || "",
       // Dealership pricing
       dealershipPrice: (product.dealershipPrice || 0).toString(),
       dealershipDiscount: (product.dealershipDiscount || 0).toString(),
@@ -127,6 +155,7 @@ export default function AllProductsPage() {
     setEditingProduct(null);
     setEditFormData({
       name: "",
+      category: "",
       dealershipPrice: "",
       dealershipDiscount: "",
       dealershipDiscountPrice: "",
@@ -167,7 +196,7 @@ export default function AllProductsPage() {
     e.preventDefault();
     
     // Validation
-    if (!editFormData.name || !editFormData.dealershipPrice || !editFormData.dealershipDiscount || !editFormData.dealershipDiscountPrice || 
+    if (!editFormData.name || !editFormData.category || !editFormData.dealershipPrice || !editFormData.dealershipDiscount || !editFormData.dealershipDiscountPrice || 
         !editFormData.customerPrice || !editFormData.customerDiscount || !editFormData.customerDiscountPrice || 
         !editFormData.gst || !editFormData.hsnCode) {
       Swal.fire("Error", "Please fill all fields!", "error");
@@ -205,6 +234,7 @@ export default function AllProductsPage() {
       const token = localStorage.getItem("adminToken");
       const formData = new FormData();
       formData.append('name', editFormData.name.trim());
+      formData.append('category', editFormData.category);
       formData.append('dealershipPrice', editFormData.dealershipPrice);
       formData.append('dealershipDiscount', editFormData.dealershipDiscount);
       formData.append('dealershipDiscountPrice', editFormData.dealershipDiscountPrice);
@@ -379,7 +409,7 @@ export default function AllProductsPage() {
     e.preventDefault();
     
     // Validation
-    if (!addFormData.name || !addFormData.dealershipPrice || !addFormData.dealershipDiscount || !addFormData.dealershipDiscountPrice || 
+    if (!addFormData.name || !addFormData.category || !addFormData.dealershipPrice || !addFormData.dealershipDiscount || !addFormData.dealershipDiscountPrice || 
         !addFormData.customerPrice || !addFormData.customerDiscount || !addFormData.customerDiscountPrice || 
         !addFormData.gst || !addFormData.hsnCode || !addImage) {
       Swal.fire("Error", "Please fill all fields and select an image!", "error");
@@ -423,6 +453,7 @@ export default function AllProductsPage() {
 
       const submitData = new FormData();
       submitData.append('name', addFormData.name.trim());
+      submitData.append('category', addFormData.category);
       submitData.append('dealershipPrice', addFormData.dealershipPrice);
       submitData.append('dealershipDiscount', addFormData.dealershipDiscount);
       submitData.append('dealershipDiscountPrice', addFormData.dealershipDiscountPrice);
@@ -462,6 +493,7 @@ export default function AllProductsPage() {
     const exportData = filteredProducts.map(p => {
       return {
         'Product Name': p.name || 'N/A',
+        'Category': p.category?.name || 'N/A',
         'Dealership Price (₹)': p.dealershipPrice || 0,
         'Dealership Discount (%)': p.dealershipDiscount || 0,
         'Dealership Final Price (₹)': p.dealershipDiscountPrice || 0,
@@ -488,10 +520,11 @@ export default function AllProductsPage() {
       doc.text("All Products", 14, 10);
       
       autoTable(doc, {
-        head: [["Product Name", "Dealer Price", "Dealer Discount", "Dealer Final", "Customer Price", "Customer Discount", "Customer Final", "GST", "HSN"]],
+        head: [["Product Name", "Category", "Dealer Price", "Dealer Discount", "Dealer Final", "Customer Price", "Customer Discount", "Customer Final", "GST", "HSN"]],
         body: filteredProducts.map((p) => {
           return [
             p.name || 'N/A',
+            p.category?.name || 'N/A',
             `₹${(p.dealershipPrice || 0).toLocaleString()}`,
             `${p.dealershipDiscount || 0}%`,
             `₹${(p.dealershipDiscountPrice || 0).toLocaleString()}`,
@@ -541,17 +574,30 @@ export default function AllProductsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-4">
         <h1 className="text-2xl font-bold text-orange-700">All Products ({filteredProducts.length})</h1>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 flex-wrap">
           <div className="flex items-center border-2 border-orange-300 rounded-lg px-3 py-2 bg-white shadow-md hover:shadow-lg transition">
             <CiSearch className="text-orange-500 text-xl" />
             <input
               type="text"
               placeholder="Search products..."
-              className="ml-2 outline-none text-gray-700 bg-transparent"
+              className="ml-2 outline-none text-gray-700 bg-transparent w-48"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
+
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="border-2 border-orange-300 rounded-lg px-3 py-2 bg-white shadow-md hover:shadow-lg transition outline-none text-gray-700"
+          >
+            <option value="">All Categories</option>
+            {categories.map((cat) => (
+              <option key={cat._id} value={cat._id}>
+                {cat.name}
+              </option>
+            ))}
+          </select>
           
           <button
             onClick={handleOpenAddModal}
@@ -642,6 +688,25 @@ export default function AllProductsPage() {
                     required
                     disabled={isSubmitting}
                   />
+                </div>
+
+                {/* Product Category */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Product Category *</label>
+                  <select
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={editFormData.category}
+                    onChange={(e) => setEditFormData({ ...editFormData, category: e.target.value })}
+                    required
+                    disabled={isSubmitting}
+                  >
+                    <option value="">-- Select Category --</option>
+                    {categories.map((cat) => (
+                      <option key={cat._id} value={cat._id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 {/* Dealership Pricing Section */}
@@ -938,6 +1003,26 @@ export default function AllProductsPage() {
                   />
                 </div>
 
+                {/* Product Category */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Product Category *</label>
+                  <select
+                    name="category"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={addFormData.category}
+                    onChange={handleAddInputChange}
+                    required
+                    disabled={isSubmitting}
+                  >
+                    <option value="">-- Select Category --</option>
+                    {categories.map((cat) => (
+                      <option key={cat._id} value={cat._id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 {/* Dealership Pricing Section */}
                 <div className="bg-orange-50 p-4 rounded-lg border border-orange-200">
                   <h3 className="text-lg font-semibold text-orange-800 mb-4">Dealership Pricing (For Dealers/Distributors)</h3>
@@ -1130,7 +1215,7 @@ export default function AllProductsPage() {
         <table className="min-w-full text-left text-sm text-gray-700">
           <thead className="bg-gradient-to-r from-orange-400 to-orange-500 text-white uppercase text-xs">
             <tr>
-              {["Image", "Product Name", "Dealership Pricing", "Customer Pricing", "Tax Info", "Created/Updated By", "Actions"].map((head) => (
+              {["Image", "Product Name", "Category", "Dealership Pricing", "Customer Pricing", "Tax Info", "Created/Updated By", "Actions"].map((head) => (
                 <th key={head} className="px-6 py-4">{head}</th>
               ))}
             </tr>
@@ -1152,6 +1237,11 @@ export default function AllProductsPage() {
                     />
                   </td>
                   <td className="px-6 py-4 font-medium">{product.name}</td>
+                  <td className="px-6 py-4">
+                    <span className="inline-block bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-xs font-semibold">
+                      {product.category?.name || 'N/A'}
+                    </span>
+                  </td>
                   <td className="px-6 py-4">
                     <div className="bg-orange-50 p-2 rounded-lg border border-orange-200">
                       <div className="text-xs text-gray-600 mb-1">Price: <span className="font-semibold">₹{(product.dealershipPrice || 0).toLocaleString()}</span></div>
