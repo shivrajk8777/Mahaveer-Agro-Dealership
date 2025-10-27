@@ -165,7 +165,7 @@ export default function Header() {
       ],
     },
     {
-      label: "Employee Management",
+      label: "Employee",
       value: "EmployeeManagement",
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
@@ -180,7 +180,7 @@ export default function Header() {
       ],
     },
     {
-      label: "Enquiry Management",
+      label: "Enquiry ",
       value: "EnquiryManagement",
       icon: (
         <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
