@@ -190,6 +190,7 @@ export default function Header() {
       dropdown: true,
       children: [
         { label: "Enquiry List", value: "EnquiryManagement.EnquiryList", href: "/enquiry/enquiry-list" },
+        { label: "Enquiry Review", value: "EnquiryManagement.EnquiryReview", href: "/enquiry/enquiry-review" },
       ],
     },
     {

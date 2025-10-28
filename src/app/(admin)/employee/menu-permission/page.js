@@ -89,6 +89,7 @@ export default function MenuPermissionPage() {
       value: "EnquiryManagement", 
       children: [
         { label: "Enquiry List", value: "EnquiryManagement.EnquiryList" },
+        { label: "Enquiry Review", value: "EnquiryManagement.EnquiryReview" },
       ]
     },
     { 

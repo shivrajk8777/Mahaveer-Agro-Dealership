@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
-import { FaPlus, FaEdit, FaTrash, FaSearch, FaEye, FaFileExcel, FaFilePdf, FaTimes, FaFileInvoice } from "react-icons/fa";
+import { FaPlus, FaEdit, FaTrash, FaSearch, FaEye, FaFileExcel, FaFilePdf, FaTimes, FaFileInvoice, FaArrowRight } from "react-icons/fa";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -36,6 +36,8 @@ export default function EnquiryListPage() {
   const [selectedProducts, setSelectedProducts] = useState([]);
 
   const statusOptions = [
+    { value: "assigned", label: "Assigned", color: "bg-cyan-100 text-cyan-800" },
+    { value: "under-review", label: "Under Review", color: "bg-purple-100 text-purple-800" },
     { value: "pending", label: "Pending", color: "bg-yellow-100 text-yellow-800" },
     { value: "in-progress", label: "In Progress", color: "bg-blue-100 text-blue-800" },
     { value: "resolved", label: "Resolved", color: "bg-green-100 text-green-800" },
@@ -169,7 +171,7 @@ export default function EnquiryListPage() {
       city: "",
       state: "",
       pincode: "",
-      status: "pending",
+      status: "assigned",
       message: "",
       notes: "",
     });
@@ -316,6 +318,42 @@ export default function EnquiryListPage() {
       Swal.fire("Error", "Something went wrong. Please try again!", "error");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleForwardToReview = async (enquiry) => {
+    const result = await Swal.fire({
+      title: 'Forward to Review?',
+      text: 'Forward enquiry from: ' + (enquiry.name || 'this person') + ' to review?',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#3085d6',
+      cancelButtonColor: '#d33',
+      confirmButtonText: 'Yes, forward it!'
+    });
+
+    if (result.isConfirmed) {
+      try {
+        const token = localStorage.getItem("adminToken");
+        const response = await fetch('/api/enquiries/' + enquiry._id + '/forward-review', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + token,
+          },
+        });
+
+        const forwardResult = await response.json();
+
+        if (forwardResult.success) {
+          Swal.fire("Forwarded!", "Enquiry has been forwarded to review.", "success");
+          fetchEnquiries();
+        } else {
+          Swal.fire("Error", forwardResult.message || "Failed to forward enquiry!", "error");
+        }
+      } catch (error) {
+        console.error('Error forwarding enquiry:', error);
+        Swal.fire("Error", "Something went wrong. Please try again!", "error");
+      }
     }
   };
 
@@ -478,7 +516,7 @@ export default function EnquiryListPage() {
         <table className="min-w-full text-left text-sm text-gray-700">
           <thead className="bg-gradient-to-r from-orange-400 to-orange-500 text-white uppercase text-xs">
             <tr>
-              {["Enquiry #", "Name", "Email", "Phone", "Status", "Products", "Total Amount", "Employee", "Date", "Actions"].map((head) => (
+              {["Enquiry #", "Customer Name", "Products", "Phone", "Status", "Products Count", "Total Amount", "Employee", "Date", "Actions"].map((head) => (
                 <th key={head} className="px-6 py-4">{head}</th>
               ))}
             </tr>
@@ -492,7 +530,11 @@ export default function EnquiryListPage() {
                 >
                   <td className="px-6 py-4 font-bold text-orange-600">{enquiry.enquiryNumber || 'N/A'}</td>
                   <td className="px-6 py-4 font-medium text-green-600">{enquiry.name}</td>
-                  <td className="px-6 py-4">{enquiry.email}</td>
+                  <td className="px-6 py-4">
+                    {enquiry.products && enquiry.products.length > 0
+                      ? enquiry.products.map((p) => (p.product?.name || 'Product')).join(', ')
+                      : 'No products'}
+                  </td>
                   <td className="px-6 py-4">{enquiry.phone}</td>
                   <td className="px-6 py-4">
                     <span className={"inline-block px-3 py-1 rounded-full text-xs font-semibold " + getStatusBadge(enquiry.status).color}>
@@ -525,20 +567,34 @@ export default function EnquiryListPage() {
                       >
                         <FaFileInvoice size={18} />
                       </button>
-                      <button
-                        className="text-orange-500 hover:text-orange-700 transition transform hover:scale-110"
-                        onClick={() => handleEdit(enquiry)}
-                        title="Edit enquiry"
-                      >
-                        <FaEdit size={18} />
-                      </button>
-                      <button
-                        className="text-red-500 hover:text-red-700 transition transform hover:scale-110"
-                        onClick={() => handleDelete(enquiry)}
-                        title="Delete enquiry"
-                      >
-                        <FaTrash size={18} />
-                      </button>
+                      {enquiry.status !== 'under-review' && (
+                        <>
+                          <button
+                            className="text-green-500 hover:text-green-700 transition transform hover:scale-110"
+                            onClick={() => handleForwardToReview(enquiry)}
+                            title="Forward to Review"
+                          >
+                            <FaArrowRight size={18} />
+                          </button>
+                          <button
+                            className="text-orange-500 hover:text-orange-700 transition transform hover:scale-110"
+                            onClick={() => handleEdit(enquiry)}
+                            title="Edit enquiry"
+                          >
+                            <FaEdit size={18} />
+                          </button>
+                          <button
+                            className="text-red-500 hover:text-red-700 transition transform hover:scale-110"
+                            onClick={() => handleDelete(enquiry)}
+                            title="Delete enquiry"
+                          >
+                            <FaTrash size={18} />
+                          </button>
+                        </>
+                      )}
+                      {enquiry.status === 'under-review' && (
+                        <span className="text-sm text-gray-500 italic">Under Review</span>
+                      )}
                     </div>
                   </td>
                 </tr>

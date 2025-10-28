@@ -192,7 +192,7 @@ export async function POST(request) {
       city: city?.trim() || '',
       state: state?.trim() || '',
       pincode: pincode?.trim() || '',
-      status: status || 'pending',
+      status: status || 'assigned',
       message: message.trim(),
       notes: notes?.trim() || '',
       products: enquiryProducts,

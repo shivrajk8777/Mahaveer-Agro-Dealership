@@ -69,8 +69,8 @@ const EnquirySchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['pending', 'in-progress', 'resolved', 'closed'],
-    default: 'pending',
+    enum: ['assigned', 'under-review', 'pending', 'in-progress', 'resolved', 'closed'],
+    default: 'assigned',
   },
   message: {
     type: String,
