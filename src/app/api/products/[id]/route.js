@@ -81,6 +81,7 @@ export async function PUT(request, { params }) {
     const gst = formData.get('gst');
     const hsnCode = formData.get('hsnCode');
     const image = formData.get('image');
+    const description = formData.get('description');
 
     // Validation
     if (!name || !category || !dealershipPrice || !dealershipDiscount || !dealershipDiscountPrice || 
@@ -139,6 +140,10 @@ export async function PUT(request, { params }) {
     product.gst = parseFloat(gst);
     product.hsnCode = hsnCode.trim();
     product.updatedBy = decoded.id; // Set the user who is updating
+    
+    if (typeof description === 'string') {
+      product.description = description.trim();
+    }
     
     // Ensure updatedAt is set
     product.updatedAt = new Date();

@@ -32,6 +32,7 @@ export default function AllProductsPage() {
     // Tax information
     gst: "",
     hsnCode: "",
+    description: "",
   });
   const [newImage, setNewImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
@@ -50,6 +51,7 @@ export default function AllProductsPage() {
     customerDiscountPrice: "",
     gst: "",
     hsnCode: "",
+    description: "",
   });
   const [addImage, setAddImage] = useState(null);
   const [addImagePreview, setAddImagePreview] = useState(null);
@@ -146,6 +148,7 @@ export default function AllProductsPage() {
       // Tax information
       gst: (product.gst || 0).toString(),
       hsnCode: product.hsnCode || "",
+      description: product.description || "",
     });
     setImagePreview(product.image);
     setNewImage(null);
@@ -164,6 +167,7 @@ export default function AllProductsPage() {
       customerDiscountPrice: "",
       gst: "",
       hsnCode: "",
+      description: "",
     });
     setNewImage(null);
     setImagePreview(null);
@@ -243,6 +247,7 @@ export default function AllProductsPage() {
       formData.append('customerDiscountPrice', editFormData.customerDiscountPrice);
       formData.append('gst', editFormData.gst);
       formData.append('hsnCode', editFormData.hsnCode.trim());
+      formData.append('description', editFormData.description.trim());
       
       if (newImage) {
         formData.append('image', newImage);
@@ -326,6 +331,7 @@ export default function AllProductsPage() {
       customerDiscountPrice: "",
       gst: "",
       hsnCode: "",
+      description: "",
     });
     setAddImage(null);
     setAddImagePreview(null);
@@ -462,6 +468,7 @@ export default function AllProductsPage() {
       submitData.append('customerDiscountPrice', addFormData.customerDiscountPrice);
       submitData.append('gst', addFormData.gst);
       submitData.append('hsnCode', addFormData.hsnCode.trim());
+      submitData.append('description', (addFormData.description || '').trim());
       submitData.append('image', addImage);
 
       const response = await fetch('/api/products', {
@@ -707,6 +714,17 @@ export default function AllProductsPage() {
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Product Description</label>
+                  <textarea
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent min-h-[90px]"
+                    value={editFormData.description}
+                    onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
+                    placeholder="Write a short description about the product"
+                    disabled={isSubmitting}
+                  />
                 </div>
 
                 {/* Dealership Pricing Section */}
@@ -1021,6 +1039,19 @@ export default function AllProductsPage() {
                       </option>
                     ))}
                   </select>
+                </div>
+
+                {/* Product Description */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Product Description</label>
+                  <textarea
+                    name="description"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent min-h-[90px]"
+                    value={addFormData.description}
+                    onChange={handleAddInputChange}
+                    placeholder="Write a short description about the product"
+                    disabled={isSubmitting}
+                  />
                 </div>
 
                 {/* Dealership Pricing Section */}

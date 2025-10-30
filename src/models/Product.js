@@ -15,6 +15,11 @@ const ProductSchema = new mongoose.Schema({
     type: String,
     required: [true, 'Product image is required'],
   },
+  description: {
+    type: String,
+    trim: true,
+    default: '',
+  },
   // Dealership pricing (for dealers/distributors)
   dealershipPrice: {
     type: Number,

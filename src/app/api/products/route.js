@@ -185,6 +185,7 @@ export async function POST(request) {
     const gst = formData.get('gst');
     const hsnCode = formData.get('hsnCode');
     const image = formData.get('image');
+    const description = formData.get('description');
     
     // Validation
     if (!name || !category || !dealershipPrice || !dealershipDiscount || !dealershipDiscountPrice || 
@@ -265,7 +266,8 @@ export async function POST(request) {
       gst: parseFloat(gst),
       hsnCode: hsnCode.trim(),
       image: uploadResponse.secure_url,
-      createdBy: decoded.id
+      createdBy: decoded.id,
+      description: typeof description === 'string' ? description.trim() : ''
     };
     
     console.log('Creating product with data:', productData);
