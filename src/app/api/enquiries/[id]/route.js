@@ -99,7 +99,7 @@ export async function PUT(request, { params }) {
 
     const { id } = await params;
     const body = await request.json();
-    const { name, email, phone, address, city, state, pincode, status, message, notes, products } = body;
+    const { name, email, phone, address, city, state, pincode, status, message, notes, products, advancePayment } = body;
 
     // Validation
     if (!name || !email || !phone || !message) {
@@ -157,6 +157,7 @@ export async function PUT(request, { params }) {
     enquiry.message = message.trim();
     enquiry.notes = notes?.trim() || '';
     enquiry.products = enquiryProducts;
+    enquiry.advancePayment = parseFloat(advancePayment) || 0;
     enquiry.updatedBy = decoded.id;
 
     await enquiry.save();

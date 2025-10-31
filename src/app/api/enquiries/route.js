@@ -44,10 +44,61 @@ export async function GET(request) {
       isEmployee = true;
     }
 
+    // Get query parameters for filtering
+    const { searchParams } = new URL(request.url);
+    const employeeFilterId = searchParams.get('employee');
+    const dateFilter = searchParams.get('dateFilter');
+    const startDate = searchParams.get('startDate');
+    const endDate = searchParams.get('endDate');
+
     // Role-based filtering: admin sees all, employee sees only their enquiries
     const query = { isActive: true };
     if (isEmployee || user?.role === 'employee') {
       query.createdBy = decoded.id;
+    }
+
+    // Employee filter (admin only)
+    if (employeeFilterId && !isEmployee && user?.role !== 'employee') {
+      query.createdBy = employeeFilterId;
+    }
+
+    // Date filter
+    if (dateFilter) {
+      const now = new Date();
+      let dateQuery = {};
+
+      switch (dateFilter) {
+        case 'today':
+          const startOfDay = new Date(now.setHours(0, 0, 0, 0));
+          const endOfDay = new Date(now.setHours(23, 59, 59, 999));
+          dateQuery = { $gte: startOfDay, $lte: endOfDay };
+          break;
+
+        case 'week':
+          const startOfWeek = new Date(now);
+          startOfWeek.setDate(now.getDate() - now.getDay());
+          startOfWeek.setHours(0, 0, 0, 0);
+          dateQuery = { $gte: startOfWeek };
+          break;
+
+        case 'year':
+          const startOfYear = new Date(now.getFullYear(), 0, 1);
+          dateQuery = { $gte: startOfYear };
+          break;
+
+        case 'custom':
+          if (startDate && endDate) {
+            dateQuery = {
+              $gte: new Date(startDate),
+              $lte: new Date(new Date(endDate).setHours(23, 59, 59, 999))
+            };
+          }
+          break;
+      }
+
+      if (Object.keys(dateQuery).length > 0) {
+        query.createdAt = dateQuery;
+      }
     }
 
     let enquiries = await Enquiry.find(query)
@@ -124,7 +175,7 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { name, email, phone, address, city, state, pincode, status, message, notes, products } = body;
+    const { name, email, phone, address, city, state, pincode, status, message, notes, products, advancePayment } = body;
 
     // Validation
     if (!name || !email || !phone || !message) {
@@ -196,6 +247,7 @@ export async function POST(request) {
       message: message.trim(),
       notes: notes?.trim() || '',
       products: enquiryProducts,
+      advancePayment: parseFloat(advancePayment) || 0,
       createdBy: decoded.id,
     });
 

@@ -12,8 +12,14 @@ export default function EnquiryListPage() {
   
   const [enquiries, setEnquiries] = useState([]);
   const [products, setProducts] = useState([]);
+  const [employees, setEmployees] = useState([]);
+  const [currentUser, setCurrentUser] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [employeeFilter, setEmployeeFilter] = useState("");
+  const [dateFilter, setDateFilter] = useState("all"); // all, today, week, year, custom
+  const [customStartDate, setCustomStartDate] = useState("");
+  const [customEndDate, setCustomEndDate] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [viewMode, setViewMode] = useState(false);
@@ -31,6 +37,7 @@ export default function EnquiryListPage() {
     status: "pending",
     message: "",
     notes: "",
+    advancePayment: 0,
   });
 
   const [selectedProducts, setSelectedProducts] = useState([]);
@@ -45,9 +52,55 @@ export default function EnquiryListPage() {
   ];
 
   useEffect(() => {
+    fetchCurrentUser();
     fetchEnquiries();
     fetchProducts();
+    fetchEmployees();
   }, []);
+
+  useEffect(() => {
+    fetchEnquiries();
+  }, [employeeFilter, dateFilter, customStartDate, customEndDate]);
+
+  const fetchCurrentUser = async () => {
+    try {
+      const token = localStorage.getItem("adminToken");
+      if (!token) return;
+
+      const response = await fetch('/api/auth', {
+        headers: {
+          'Authorization': 'Bearer ' + token,
+        },
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        setCurrentUser(result.user);
+      }
+    } catch (error) {
+      console.error('Error fetching current user:', error);
+    }
+  };
+
+  const fetchEmployees = async () => {
+    try {
+      const token = localStorage.getItem("adminToken");
+      if (!token) return;
+
+      const response = await fetch('/api/employees', {
+        headers: {
+          'Authorization': 'Bearer ' + token,
+        },
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        setEmployees(result.employees || []);
+      }
+    } catch (error) {
+      console.error('Error fetching employees:', error);
+    }
+  };
 
   const fetchProducts = async () => {
     try {
@@ -78,7 +131,14 @@ export default function EnquiryListPage() {
         return;
       }
 
-      const response = await fetch('/api/enquiries', {
+      // Build query parameters
+      const params = new URLSearchParams();
+      if (employeeFilter) params.append('employee', employeeFilter);
+      if (dateFilter && dateFilter !== 'all') params.append('dateFilter', dateFilter);
+      if (dateFilter === 'custom' && customStartDate) params.append('startDate', customStartDate);
+      if (dateFilter === 'custom' && customEndDate) params.append('endDate', customEndDate);
+
+      const response = await fetch(`/api/enquiries?${params.toString()}`, {
         headers: {
           'Authorization': 'Bearer ' + token,
         },
@@ -132,6 +192,7 @@ export default function EnquiryListPage() {
       status: enquiry.status,
       message: enquiry.message,
       notes: enquiry.notes || "",
+      advancePayment: enquiry.advancePayment || 0,
     });
     setSelectedProducts(enquiry.products || []);
   };
@@ -151,6 +212,7 @@ export default function EnquiryListPage() {
       status: enquiry.status,
       message: enquiry.message,
       notes: enquiry.notes || "",
+      advancePayment: enquiry.advancePayment || 0,
     });
     setSelectedProducts(enquiry.products || []);
   };
@@ -174,6 +236,7 @@ export default function EnquiryListPage() {
       status: "assigned",
       message: "",
       notes: "",
+      advancePayment: 0,
     });
     setSelectedProducts([]);
   };
@@ -486,6 +549,55 @@ export default function EnquiryListPage() {
                 </option>
               ))}
             </select>
+
+            {/* Employee Filter - Admin Only */}
+            {currentUser?.role === 'admin' && (
+              <select
+                value={employeeFilter}
+                onChange={(e) => setEmployeeFilter(e.target.value)}
+                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+              >
+                <option value="">All Employees</option>
+                {employees.map((emp) => (
+                  <option key={emp._id} value={emp._id}>
+                    {emp.firstName} {emp.lastName}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {/* Date Filter */}
+            <select
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+            >
+              <option value="all">All Time</option>
+              <option value="today">Today</option>
+              <option value="week">This Week</option>
+              <option value="year">This Year</option>
+              <option value="custom">Custom Range</option>
+            </select>
+
+            {/* Custom Date Range */}
+            {dateFilter === 'custom' && (
+              <>
+                <input
+                  type="date"
+                  value={customStartDate}
+                  onChange={(e) => setCustomStartDate(e.target.value)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  placeholder="Start Date"
+                />
+                <input
+                  type="date"
+                  value={customEndDate}
+                  onChange={(e) => setCustomEndDate(e.target.value)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  placeholder="End Date"
+                />
+              </>
+            )}
           </div>
 
           <div className="flex gap-2">
@@ -874,12 +986,41 @@ export default function EnquiryListPage() {
                     ))}
                     
                     <div className="bg-orange-50 p-4 rounded-lg border border-orange-200">
-                      <div className="flex justify-between items-center">
+                      <div className="flex justify-between items-center mb-3">
                         <span className="text-lg font-semibold text-gray-800">Total Amount:</span>
                         <span className="text-2xl font-bold text-orange-600">
                           ₹{calculateTotal().toFixed(2)}
                         </span>
                       </div>
+                      
+                      {/* Advance Payment Input */}
+                      <div className="border-t border-orange-300 pt-3 mt-3">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Advance Payment Received
+                        </label>
+                        <input
+                          type="number"
+                          name="advancePayment"
+                          min="0"
+                          max={calculateTotal()}
+                          step="0.01"
+                          className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                          value={formData.advancePayment}
+                          onChange={handleInputChange}
+                          disabled={isSubmitting || viewMode}
+                          placeholder="Enter advance amount"
+                        />
+                      </div>
+                      
+                      {/* Remaining Amount Display */}
+                      {formData.advancePayment > 0 && (
+                        <div className="flex justify-between items-center mt-3 pt-3 border-t border-orange-300">
+                          <span className="text-sm font-semibold text-gray-700">Remaining Amount:</span>
+                          <span className="text-lg font-bold text-green-600">
+                            ₹{(calculateTotal() - (parseFloat(formData.advancePayment) || 0)).toFixed(2)}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ) : (

@@ -82,7 +82,7 @@ export default function BrochurePage() {
   };
 
   const calculateAdvance = () => {
-    return calculateTotal() * 0.30; // 30% advance
+    return enquiry?.advancePayment || 0;
   };
 
   const calculateRemaining = () => {
