@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
-import { FaPlus, FaEdit, FaTrash, FaSearch, FaEye, FaFileExcel, FaFilePdf, FaTimes, FaFileInvoice, FaArrowRight } from "react-icons/fa";
+import { FaPlus, FaEdit, FaTrash, FaSearch, FaEye, FaFileExcel, FaFilePdf, FaTimes, FaFileInvoice, FaArrowRight, FaUserPlus, FaClock } from "react-icons/fa";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -25,6 +25,15 @@ export default function EnquiryListPage() {
   const [viewMode, setViewMode] = useState(false);
   const [editingEnquiry, setEditingEnquiry] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [assigningEnquiry, setAssigningEnquiry] = useState(null);
+  const [selectedEmployee, setSelectedEmployee] = useState("");
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [schedulingEnquiry, setSchedulingEnquiry] = useState(null);
+  const [scheduleEmployee, setScheduleEmployee] = useState("");
+  const [scheduleDate, setScheduleDate] = useState("");
+  const [scheduleTitle, setScheduleTitle] = useState("");
+  const [scheduleMessage, setScheduleMessage] = useState("");
 
   const [formData, setFormData] = useState({
     name: "",
@@ -456,6 +465,110 @@ export default function EnquiryListPage() {
     }
   };
 
+  const handleOpenAssignModal = (enquiry) => {
+    setAssigningEnquiry(enquiry);
+    setSelectedEmployee(enquiry.assignedTo?._id || "");
+    setShowAssignModal(true);
+  };
+
+  const handleCloseAssignModal = () => {
+    setShowAssignModal(false);
+    setAssigningEnquiry(null);
+    setSelectedEmployee("");
+  };
+
+  const handleAssignEnquiry = async () => {
+    if (!selectedEmployee) {
+      Swal.fire("Error", "Please select an employee!", "error");
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem("adminToken");
+      const response = await fetch(`/api/enquiries/${assigningEnquiry._id}/assign`, {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + token,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ employeeId: selectedEmployee }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        Swal.fire("Success", "Enquiry assigned successfully!", "success");
+        handleCloseAssignModal();
+        fetchEnquiries();
+      } else {
+        Swal.fire("Error", result.message || "Failed to assign enquiry!", "error");
+      }
+    } catch (error) {
+      console.error('Error assigning enquiry:', error);
+      Swal.fire("Error", "Something went wrong. Please try again!", "error");
+    }
+  };
+
+  const handleOpenScheduleModal = (enquiry) => {
+    setSchedulingEnquiry(enquiry);
+    setScheduleEmployee("");
+    setScheduleDate("");
+    setScheduleTitle("Scheduled Enquiry Reminder");
+    setScheduleMessage(`Follow up on enquiry #${enquiry.enquiryNumber} from ${enquiry.name}`);
+    setShowScheduleModal(true);
+  };
+
+  const handleCloseScheduleModal = () => {
+    setShowScheduleModal(false);
+    setSchedulingEnquiry(null);
+    setScheduleEmployee("");
+    setScheduleDate("");
+    setScheduleTitle("");
+    setScheduleMessage("");
+  };
+
+  const handleScheduleNotification = async () => {
+    // Only require employee selection for admin
+    if (currentUser?.role === 'admin' && !scheduleEmployee) {
+      Swal.fire("Error", "Please select an employee!", "error");
+      return;
+    }
+    if (!scheduleDate) {
+      Swal.fire("Error", "Please select a date!", "error");
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem("adminToken");
+      const response = await fetch('/api/notifications/schedule', {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + token,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          enquiryId: schedulingEnquiry._id,
+          employeeId: scheduleEmployee || undefined, // undefined for employees scheduling for themselves
+          scheduledDate: scheduleDate,
+          title: scheduleTitle,
+          message: scheduleMessage,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        Swal.fire("Success", "Notification scheduled successfully!", "success");
+        handleCloseScheduleModal();
+      } else {
+        Swal.fire("Error", result.message || "Failed to schedule notification!", "error");
+      }
+    } catch (error) {
+      console.error('Error scheduling notification:', error);
+      Swal.fire("Error", "Something went wrong. Please try again!", "error");
+    }
+  };
+
   const exportToExcel = () => {
     const exportData = filteredEnquiries.map(e => ({
       'Enquiry #': e.enquiryNumber || 'N/A',
@@ -465,7 +578,7 @@ export default function EnquiryListPage() {
       'Message': e.message || 'N/A',
       'Status': e.status || 'N/A',
       'Products Count': e.products?.length || 0,
-      'Employee': e.createdBy?.name || 'N/A',
+      'Employee': e.assignedTo ? (e.assignedTo.name || `${e.assignedTo.firstName} ${e.assignedTo.lastName}`) : (e.createdBy?.name || 'N/A'),
       'Created At': new Date(e.createdAt).toLocaleString(),
     }));
 
@@ -659,7 +772,10 @@ export default function EnquiryListPage() {
                   </td>
                   <td className="px-6 py-4">
                     <span className="text-purple-600 font-medium">
-                      {enquiry.createdBy?.name || 'N/A'}
+                      {enquiry.assignedTo 
+                        ? (enquiry.assignedTo.name || `${enquiry.assignedTo.firstName} ${enquiry.assignedTo.lastName}`)
+                        : (enquiry.createdBy?.name || 'N/A')
+                      }
                     </span>
                   </td>
                   <td className="px-6 py-4">{new Date(enquiry.createdAt).toLocaleDateString()}</td>
@@ -678,6 +794,22 @@ export default function EnquiryListPage() {
                         title="Generate Brochure"
                       >
                         <FaFileInvoice size={18} />
+                      </button>
+                      {currentUser?.role === 'admin' && (
+                        <button
+                          className="text-cyan-500 hover:text-cyan-700 transition transform hover:scale-110"
+                          onClick={() => handleOpenAssignModal(enquiry)}
+                          title="Assign to Employee"
+                        >
+                          <FaUserPlus size={18} />
+                        </button>
+                      )}
+                      <button
+                        className="text-indigo-500 hover:text-indigo-700 transition transform hover:scale-110"
+                        onClick={() => handleOpenScheduleModal(enquiry)}
+                        title="Schedule Notification"
+                      >
+                        <FaClock size={18} />
                       </button>
                       {enquiry.status !== 'under-review' && (
                         <>
@@ -1057,6 +1189,168 @@ export default function EnquiryListPage() {
                 )}
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Assignment Modal */}
+      {showAssignModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md">
+            <h2 className="text-xl font-bold text-orange-700 mb-4">
+              Assign Enquiry - {assigningEnquiry?.enquiryNumber}
+            </h2>
+            
+            <div className="mb-4">
+              <p className="text-sm text-gray-600 mb-2">
+                <strong>Customer:</strong> {assigningEnquiry?.name}
+              </p>
+              <p className="text-sm text-gray-600 mb-4">
+                <strong>Phone:</strong> {assigningEnquiry?.phone}
+              </p>
+              
+              <label className="block text-sm font-medium text-gray-600 mb-2">
+                Assign to Employee *
+              </label>
+              <select
+                value={selectedEmployee}
+                onChange={(e) => setSelectedEmployee(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+              >
+                <option value="">-- Select Employee --</option>
+                {employees.map((emp) => (
+                  <option key={emp._id} value={emp._id}>
+                    {emp.firstName} {emp.lastName} - {emp.email}
+                  </option>
+                ))}
+              </select>
+              
+              {assigningEnquiry?.assignedTo && (
+                <p className="text-xs text-gray-500 mt-2">
+                  Currently assigned to: {assigningEnquiry.assignedTo.firstName} {assigningEnquiry.assignedTo.lastName}
+                </p>
+              )}
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={handleCloseAssignModal}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleAssignEnquiry}
+                className="flex-1 px-6 py-2 rounded-lg text-white bg-orange-600 hover:bg-orange-700 transition"
+              >
+                Assign
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Schedule Notification Modal */}
+      {showScheduleModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md">
+            <h2 className="text-xl font-bold text-indigo-700 mb-4">
+              Schedule Notification - {schedulingEnquiry?.enquiryNumber}
+            </h2>
+            
+            <div className="mb-4 space-y-4">
+              <div>
+                <p className="text-sm text-gray-600 mb-2">
+                  <strong>Customer:</strong> {schedulingEnquiry?.name}
+                </p>
+                <p className="text-sm text-gray-600 mb-4">
+                  <strong>Phone:</strong> {schedulingEnquiry?.phone}
+                </p>
+              </div>
+              
+              {currentUser?.role === 'admin' && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-2">
+                    Notify Employee *
+                  </label>
+                  <select
+                    value={scheduleEmployee}
+                    onChange={(e) => setScheduleEmployee(e.target.value)}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                  >
+                    <option value="">-- Select Employee --</option>
+                    {employees.map((emp) => (
+                      <option key={emp._id} value={emp._id}>
+                        {emp.firstName} {emp.lastName} - {emp.email}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              
+              {currentUser?.role !== 'admin' && (
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                  <p className="text-sm text-blue-800">
+                    <strong>Note:</strong> You are scheduling a reminder for yourself.
+                  </p>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-2">
+                  Schedule Date & Time *
+                </label>
+                <input
+                  type="datetime-local"
+                  value={scheduleDate}
+                  onChange={(e) => setScheduleDate(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-2">
+                  Notification Title
+                </label>
+                <input
+                  type="text"
+                  value={scheduleTitle}
+                  onChange={(e) => setScheduleTitle(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                  placeholder="Enter notification title"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-2">
+                  Notification Message
+                </label>
+                <textarea
+                  value={scheduleMessage}
+                  onChange={(e) => setScheduleMessage(e.target.value)}
+                  rows={3}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                  placeholder="Enter notification message"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={handleCloseScheduleModal}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleScheduleNotification}
+                className="flex-1 px-6 py-2 rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 transition"
+              >
+                Schedule
+              </button>
+            </div>
           </div>
         </div>
       )}

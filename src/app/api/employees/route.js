@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Employee from '@/models/Employee';
+import EmployeeRole from '@/models/EmployeeRole';
 import User from '@/models/User';
 import { verifyJwt } from '@/lib/jwt';
 import bcrypt from 'bcryptjs';

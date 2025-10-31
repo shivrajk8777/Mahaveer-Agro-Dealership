@@ -51,15 +51,16 @@ export async function GET(request) {
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
 
-    // Role-based filtering: admin sees all, employee sees only their enquiries
+    // Role-based filtering: admin sees all, employee sees only assigned enquiries
     const query = { isActive: true };
     if (isEmployee || user?.role === 'employee') {
-      query.createdBy = decoded.id;
+      // Employees only see enquiries assigned to them
+      query.assignedTo = decoded.id;
     }
 
     // Employee filter (admin only)
     if (employeeFilterId && !isEmployee && user?.role !== 'employee') {
-      query.createdBy = employeeFilterId;
+      query.assignedTo = employeeFilterId;
     }
 
     // Date filter
@@ -113,7 +114,7 @@ export async function GET(request) {
       .sort({ createdAt: -1 })
       .lean();
 
-    // Manually populate createdBy and updatedBy from both User and Employee collections
+    // Manually populate createdBy, updatedBy, and assignedTo from both User and Employee collections
     for (let enquiry of enquiries) {
       if (enquiry.createdBy) {
         let creator = await User.findById(enquiry.createdBy).select('name email').lean();
@@ -134,6 +135,16 @@ export async function GET(request) {
           }
         }
         enquiry.updatedBy = updater;
+      }
+      if (enquiry.assignedTo) {
+        let assignee = await User.findById(enquiry.assignedTo).select('name email').lean();
+        if (!assignee) {
+          assignee = await Employee.findById(enquiry.assignedTo).select('firstName lastName email').lean();
+          if (assignee) {
+            assignee.name = `${assignee.firstName} ${assignee.lastName}`;
+          }
+        }
+        enquiry.assignedTo = assignee;
       }
     }
 

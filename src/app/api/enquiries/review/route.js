@@ -28,11 +28,34 @@ export async function GET(request) {
       );
     }
 
-    // Fetch only enquiries with status 'under-review'
-    let enquiries = await Enquiry.find({ 
+    // Get user to check role
+    let user = await User.findById(decoded.id).select('role');
+    let isEmployee = false;
+    
+    if (!user) {
+      const employee = await Employee.findById(decoded.id).select('_id');
+      if (!employee) {
+        return NextResponse.json(
+          { success: false, message: 'User not found' },
+          { status: 404 }
+        );
+      }
+      isEmployee = true;
+    }
+
+    // Build query - admin sees all under-review, employees see only assigned to them
+    const query = { 
       isActive: true,
       status: 'under-review'
-    })
+    };
+    
+    if (isEmployee || user?.role === 'employee') {
+      // Employees only see enquiries assigned to them
+      query.assignedTo = decoded.id;
+    }
+
+    // Fetch enquiries with role-based filtering
+    let enquiries = await Enquiry.find(query)
       .populate({
         path: 'products.product',
         select: 'name image customerPrice customerDiscount customerDiscountPrice category',
@@ -44,7 +67,7 @@ export async function GET(request) {
       .sort({ createdAt: -1 })
       .lean();
 
-    // Manually populate createdBy and updatedBy from both User and Employee collections
+    // Manually populate createdBy, updatedBy, and assignedTo from both User and Employee collections
     for (let enquiry of enquiries) {
       if (enquiry.createdBy) {
         let creator = await User.findById(enquiry.createdBy).select('name email').lean();
@@ -65,6 +88,16 @@ export async function GET(request) {
           }
         }
         enquiry.updatedBy = updater;
+      }
+      if (enquiry.assignedTo) {
+        let assignee = await User.findById(enquiry.assignedTo).select('name email').lean();
+        if (!assignee) {
+          assignee = await Employee.findById(enquiry.assignedTo).select('firstName lastName email').lean();
+          if (assignee) {
+            assignee.name = `${assignee.firstName} ${assignee.lastName}`;
+          }
+        }
+        enquiry.assignedTo = assignee;
       }
     }
 

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { CiSearch } from "react-icons/ci";
+import { FaBell, FaTimes } from "react-icons/fa";
 
 export default function Header() {
   const pathname = usePathname();
@@ -10,6 +11,9 @@ export default function Header() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [dealerStatus, setDealerStatus] = useState(null);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -37,6 +41,74 @@ export default function Header() {
     };
     fetchUser();
   }, []);
+
+  useEffect(() => {
+    if (user) {
+      fetchNotifications();
+      // Poll for new notifications every 30 seconds
+      const interval = setInterval(fetchNotifications, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [user]);
+
+  const fetchNotifications = async () => {
+    try {
+      const token = typeof window !== "undefined" ? localStorage.getItem("adminToken") : null;
+      if (!token) return;
+      
+      const res = await fetch("/api/notifications", {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store"
+      });
+      const data = await res.json();
+      if (data?.success) {
+        setNotifications(data.notifications || []);
+        setUnreadCount(data.unreadCount || 0);
+      }
+    } catch (e) {
+      // ignore
+    }
+  };
+
+  const markAsRead = async (notificationId) => {
+    try {
+      const token = typeof window !== "undefined" ? localStorage.getItem("adminToken") : null;
+      if (!token) return;
+      
+      const res = await fetch(`/api/notifications/${notificationId}/read`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data?.success) {
+        fetchNotifications();
+      }
+    } catch (e) {
+      // ignore
+    }
+  };
+
+  const toggleNotificationSidebar = () => {
+    setIsNotificationOpen(prev => !prev);
+  };
+
+  const deleteNotification = async (notificationId) => {
+    try {
+      const token = typeof window !== "undefined" ? localStorage.getItem("adminToken") : null;
+      if (!token) return;
+      
+      const res = await fetch(`/api/notifications/${notificationId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data?.success) {
+        fetchNotifications();
+      }
+    } catch (e) {
+      // ignore
+    }
+  };
 
   // Base menu without Dealership Dashboard (removed)
   const baseMenuItems = [
@@ -403,15 +475,26 @@ export default function Header() {
       {/* Mobile topbar */}
       <div className="lg:hidden flex justify-between items-center bg-gray-900 text-white px-4 py-3">
         <div className="font-semibold text-lg">Smart Home</div>
-        <button onClick={toggleSidebar} aria-label="Toggle sidebar">
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-            {isSidebarOpen ? (
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            ) : (
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        <div className="flex items-center gap-4">
+          {/* Notification Bell */}
+          <button onClick={toggleNotificationSidebar} className="relative" aria-label="Notifications">
+            <FaBell className="w-5 h-5 text-white hover:text-orange-400 transition" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
             )}
-          </svg>
-        </button>
+          </button>
+          <button onClick={toggleSidebar} aria-label="Toggle sidebar">
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              {isSidebarOpen ? (
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              ) : (
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+              )}
+            </svg>
+          </button>
+        </div>
       </div>
 
       {/* Sidebar */}
@@ -515,6 +598,131 @@ export default function Header() {
           className="fixed inset-0 bg-black bg-opacity-40 z-30 lg:hidden"
           onClick={toggleSidebar}
         />
+      )}
+
+      {/* Notification Bell for Desktop - Fixed Position */}
+      <button 
+        onClick={toggleNotificationSidebar} 
+        className="hidden lg:block fixed top-6 right-6 z-50 bg-orange-600 hover:bg-orange-700 text-white p-3 rounded-full shadow-lg transition transform hover:scale-110"
+        aria-label="Notifications"
+      >
+        <FaBell className="w-5 h-5" />
+        {unreadCount > 0 && (
+          <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-6 h-6 flex items-center justify-center font-bold">
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {/* Notification Sidebar */}
+      {isNotificationOpen && (
+        <>
+          <div
+            className="fixed inset-0 bg-opacity-40 z-40"
+            onClick={toggleNotificationSidebar}
+          />
+          <div className="fixed top-0 right-0 h-screen w-full md:w-96 bg-white shadow-2xl z-50 transform transition-transform duration-300 ease-in-out overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-bold text-gray-800">Notifications</h2>
+                <button
+                  onClick={toggleNotificationSidebar}
+                  className="text-gray-500 hover:text-gray-700 transition"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              {notifications.length === 0 ? (
+                <div className="text-center py-12">
+                  <FaBell className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                  <p className="text-gray-500">No notifications yet</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {notifications.map((notification) => (
+                    <div
+                      key={notification._id}
+                      className={`p-4 rounded-lg border transition ${
+                        notification.isRead
+                          ? 'bg-gray-50 border-gray-200'
+                          : 'bg-orange-50 border-orange-200'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="flex-shrink-0">
+                          <div className="w-10 h-10 bg-orange-600 rounded-full flex items-center justify-center">
+                            <FaBell className="w-5 h-5 text-white" />
+                          </div>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h3 className="font-semibold text-gray-800 mb-1">
+                            {notification.title}
+                          </h3>
+                          <p className="text-sm text-gray-600 mb-2">
+                            {notification.message}
+                          </p>
+                          {notification.enquiry && (
+                            <p className="text-xs text-orange-600 font-medium">
+                              Enquiry: {notification.enquiry.enquiryNumber}
+                            </p>
+                          )}
+                          <p className="text-xs text-gray-400 mt-2">
+                            {new Date(notification.createdAt).toLocaleString()}
+                          </p>
+                          
+                          {/* Action Buttons */}
+                          <div className="flex gap-2 mt-3">
+                            {notification.enquiry?._id && (
+                              <button
+                                onClick={() => {
+                                  router.push(`/enquiry/enquiry-review`);
+                                  toggleNotificationSidebar();
+                                }}
+                                className="text-xs px-3 py-1 bg-orange-600 text-white rounded hover:bg-orange-700 transition"
+                              >
+                                View Enquiry
+                              </button>
+                            )}
+                            {!notification.isRead && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  markAsRead(notification._id);
+                                }}
+                                className="text-xs px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700 transition"
+                              >
+                                Mark as Read
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-center gap-2">
+                          {!notification.isRead && (
+                            <div className="w-2 h-2 bg-orange-600 rounded-full"></div>
+                          )}
+                          {/* Delete/Dismiss Button */}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteNotification(notification._id);
+                            }}
+                            className="text-gray-400 hover:text-red-600 transition p-1"
+                            title="Dismiss notification"
+                          >
+                            <FaTimes className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </>
       )}
     </div>
   );

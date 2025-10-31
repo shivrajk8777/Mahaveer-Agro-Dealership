@@ -92,6 +92,10 @@ const EnquirySchema = new mongoose.Schema({
     ref: 'User',
     required: true,
   },
+  assignedTo: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+  },
   updatedBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
