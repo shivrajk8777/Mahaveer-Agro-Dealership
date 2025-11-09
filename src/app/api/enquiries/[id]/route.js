@@ -39,6 +39,14 @@ export async function GET(request, { params }) {
           select: 'name'
         }
       })
+      .populate({
+        path: 'spares.spare',
+        select: 'name image spareCode customerPrice customerDiscount customerDiscountPrice product',
+        populate: {
+          path: 'product',
+          select: 'name'
+        }
+      })
       .lean();
 
     if (!enquiry) {

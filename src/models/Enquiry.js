@@ -28,6 +28,34 @@ const EnquiryProductSchema = new mongoose.Schema({
   },
 }, { _id: false });
 
+const EnquirySpareSchema = new mongoose.Schema({
+  spare: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Spare',
+    required: true,
+  },
+  quantity: {
+    type: Number,
+    required: true,
+    default: 1,
+    min: 1,
+  },
+  basePrice: {
+    type: Number,
+    required: true,
+  },
+  discountPercent: {
+    type: Number,
+    default: 0,
+    min: 0,
+    max: 100,
+  },
+  finalPrice: {
+    type: Number,
+    required: true,
+  },
+}, { _id: false });
+
 const EnquirySchema = new mongoose.Schema({
   enquiryNumber: {
     type: String,
@@ -41,7 +69,7 @@ const EnquirySchema = new mongoose.Schema({
   },
   email: {
     type: String,
-    required: [true, 'Email is required'],
+    required: false,
     lowercase: true,
     trim: true,
     match: [/^\S+@\S+\.\S+$/, 'Please enter a valid email'],
@@ -69,12 +97,12 @@ const EnquirySchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['assigned', 'under-review', 'pending', 'in-progress', 'resolved', 'closed'],
+    enum: ['assigned', 'pending', 'under-review', 'inprocess', 'deal-done', 'closed'],
     default: 'assigned',
   },
   message: {
     type: String,
-    required: [true, 'Message is required'],
+    required: false,
     trim: true,
   },
   notes: {
@@ -82,6 +110,7 @@ const EnquirySchema = new mongoose.Schema({
     trim: true,
   },
   products: [EnquiryProductSchema],
+  spares: [EnquirySpareSchema],
   advancePayment: {
     type: Number,
     default: 0,

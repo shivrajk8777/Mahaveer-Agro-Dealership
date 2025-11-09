@@ -3,6 +3,7 @@ import { connectToDatabase } from '@/lib/mongoose';
 import Enquiry from '@/models/Enquiry';
 import User from '@/models/User';
 import Employee from '@/models/Employee';
+import EnquiryCustomer from '@/models/EnquiryCustomer';
 import { verifyJwt } from '@/lib/jwt';
 
 // GET - Fetch all enquiries
@@ -111,6 +112,14 @@ export async function GET(request) {
           select: 'name'
         }
       })
+      .populate({
+        path: 'spares.spare',
+        select: 'name spareCode customerPrice dealerPrice gst product',
+        populate: {
+          path: 'product',
+          select: 'name'
+        }
+      })
       .sort({ createdAt: -1 })
       .lean();
 
@@ -186,14 +195,67 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { name, email, phone, address, city, state, pincode, status, message, notes, products, advancePayment } = body;
+    const { name, email, phone, address, city, state, pincode, status, message, notes, products, spares, advancePayment } = body;
 
     // Validation
-    if (!name || !email || !phone || !message) {
+    if (!name || !phone) {
       return NextResponse.json(
-        { success: false, message: 'Name, email, phone, and message are required' },
+        { success: false, message: 'Name and phone are required' },
         { status: 400 }
       );
+    }
+
+    // Check if user is employee or admin
+    const employee = await Employee.findById(decoded.id);
+    const isEmployee = !!employee;
+    
+    const user = await User.findById(decoded.id).select('role');
+    const isAdmin = user && user.role === 'admin';
+
+    // Check if customer already exists (by phone number)
+    const existingCustomer = await EnquiryCustomer.findOne({ 
+      phone: phone.trim(),
+      isActive: true 
+    }).populate('assignedEmployee', 'firstName lastName');
+
+    // If customer exists and is assigned to a different employee, prevent creation (only for employees, not admin)
+    if (existingCustomer && isEmployee && !isAdmin) {
+      if (existingCustomer.assignedEmployee._id.toString() !== decoded.id) {
+        const assignedEmployeeName = `${existingCustomer.assignedEmployee.firstName} ${existingCustomer.assignedEmployee.lastName}`;
+        return NextResponse.json(
+          { 
+            success: false, 
+            message: `यह customer पहले से ${assignedEmployeeName} को assigned है। केवल वही इस customer के लिए enquiry create कर सकते हैं।` 
+          },
+          { status: 403 }
+        );
+      }
+    }
+
+    // Determine who should be assigned to this enquiry
+    let assignToId = null;
+    
+    if (existingCustomer) {
+      // If customer exists, assign to the employee who already has this customer
+      assignToId = existingCustomer.assignedEmployee._id;
+    } else if (isEmployee) {
+      // If new customer and employee is creating, assign to employee and register customer
+      assignToId = decoded.id;
+      const newCustomer = new EnquiryCustomer({
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        phone: phone.trim(),
+        address: address?.trim() || '',
+        city: city?.trim() || '',
+        state: state?.trim() || '',
+        pincode: pincode?.trim() || '',
+        assignedEmployee: decoded.id,
+        createdBy: decoded.id,
+      });
+      await newCustomer.save();
+    } else if (isAdmin) {
+      // If new customer and admin is creating, assign to admin
+      assignToId = decoded.id;
     }
 
     // Validate products if provided
@@ -219,6 +281,33 @@ export async function POST(request) {
           basePrice: parseFloat(prod.basePrice),
           discountPercent: parseFloat(prod.discountPercent) || 0,
           finalPrice: parseFloat(prod.finalPrice),
+        });
+      }
+    }
+
+    // Validate spares if provided
+    const enquirySpares = [];
+    if (spares && Array.isArray(spares) && spares.length > 0) {
+      for (const spr of spares) {
+        if (!spr.spare || !spr.basePrice || spr.finalPrice === undefined) {
+          return NextResponse.json(
+            { success: false, message: 'Invalid spare data' },
+            { status: 400 }
+          );
+        }
+        const quantity = parseInt(spr.quantity) || 1;
+        if (quantity < 1) {
+          return NextResponse.json(
+            { success: false, message: 'Spare quantity must be at least 1' },
+            { status: 400 }
+          );
+        }
+        enquirySpares.push({
+          spare: spr.spare,
+          quantity: quantity,
+          basePrice: parseFloat(spr.basePrice),
+          discountPercent: parseFloat(spr.discountPercent) || 0,
+          finalPrice: parseFloat(spr.finalPrice),
         });
       }
     }
@@ -258,8 +347,10 @@ export async function POST(request) {
       message: message.trim(),
       notes: notes?.trim() || '',
       products: enquiryProducts,
+      spares: enquirySpares,
       advancePayment: parseFloat(advancePayment) || 0,
       createdBy: decoded.id,
+      assignedTo: assignToId,
     });
 
     await enquiry.save();
@@ -270,6 +361,14 @@ export async function POST(request) {
         select: 'name image customerPrice customerDiscount customerDiscountPrice category',
         populate: {
           path: 'category',
+          select: 'name'
+        }
+      },
+      {
+        path: 'spares.spare',
+        select: 'name spareCode customerPrice dealerPrice gst product',
+        populate: {
+          path: 'product',
           select: 'name'
         }
       },

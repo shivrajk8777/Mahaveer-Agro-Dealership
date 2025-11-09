@@ -14,16 +14,21 @@ export default function AllSparesPage() {
   
   const [spares, setSpares] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [categories, setCategories] = useState([]);
+  const [productFilter, setProductFilter] = useState("");
+  const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [editingSpare, setEditingSpare] = useState(null);
   const [editFormData, setEditFormData] = useState({
+    product: "",
+    spareCode: "",
     name: "",
-    category: "",
-    basePrice: "",
-    baseDiscount: "",
-    discountedPrice: "",
+    dealerPrice: "",
+    dealerDiscount: "0",
+    dealerDiscountPrice: "0",
+    customerPrice: "",
+    customerDiscount: "0",
+    customerDiscountPrice: "0",
+    gst: "",
   });
   const [newImage, setNewImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
@@ -32,11 +37,16 @@ export default function AllSparesPage() {
   // Add Spare Modal States
   const [showAddModal, setShowAddModal] = useState(false);
   const [addFormData, setAddFormData] = useState({
+    product: "",
+    spareCode: "",
     name: "",
-    category: "",
-    basePrice: "",
-    baseDiscount: "",
-    discountedPrice: "",
+    dealerPrice: "",
+    dealerDiscount: "0",
+    dealerDiscountPrice: "0",
+    customerPrice: "",
+    customerDiscount: "0",
+    customerDiscountPrice: "0",
+    gst: "",
   });
   const [addImage, setAddImage] = useState(null);
   const [addImagePreview, setAddImagePreview] = useState(null);
@@ -44,7 +54,7 @@ export default function AllSparesPage() {
 
   useEffect(() => {
     fetchSpares();
-    fetchCategories();
+    fetchProducts();
   }, []);
 
   const fetchSpares = async () => {
@@ -79,12 +89,12 @@ export default function AllSparesPage() {
     }
   };
 
-  const fetchCategories = async () => {
+  const fetchProducts = async () => {
     try {
       const token = localStorage.getItem("adminToken");
       if (!token) return;
 
-      const response = await fetch('/api/spare-categories', {
+      const response = await fetch('/api/products', {
         headers: {
           'Authorization': `Bearer ${token}`,
         },
@@ -92,17 +102,19 @@ export default function AllSparesPage() {
 
       const result = await response.json();
       if (result.success) {
-        setCategories(result.categories || []);
+        setProducts(result.products || []);
       }
     } catch (error) {
-      console.error('Error fetching categories:', error);
+      console.error('Error fetching products:', error);
     }
   };
 
   const filteredSpares = spares.filter((s) => {
-    const matchesSearch = s.name.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = !categoryFilter || s.category?._id === categoryFilter;
-    return matchesSearch && matchesCategory;
+    const matchesSearch = 
+      s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      s.spareCode?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesProduct = !productFilter || s.product?._id === productFilter;
+    return matchesSearch && matchesProduct;
   });
 
   // Calculate discounted price based on base price and discount
@@ -114,12 +126,17 @@ export default function AllSparesPage() {
 
   const handleEdit = (spare) => {
     setEditingSpare(spare);
-    const fallbackDiscountedPrice = spare.discountedPrice || calculateDiscountedPrice(spare.basePrice || spare.price, spare.baseDiscount || 0);
     setEditFormData({
-      name: spare.name,
-      basePrice: (spare.basePrice || spare.price).toString(),
-      baseDiscount: (spare.baseDiscount || 0).toString(),
-      discountedPrice: fallbackDiscountedPrice.toString(),
+      product: spare.product?._id || "",
+      spareCode: spare.spareCode || "",
+      name: spare.name || "",
+      dealerPrice: spare.dealerPrice?.toString() || "",
+      dealerDiscount: spare.dealerDiscount?.toString() || "0",
+      dealerDiscountPrice: spare.dealerDiscountPrice?.toString() || "0",
+      customerPrice: spare.customerPrice?.toString() || "",
+      customerDiscount: spare.customerDiscount?.toString() || "0",
+      customerDiscountPrice: spare.customerDiscountPrice?.toString() || "0",
+      gst: spare.gst?.toString() || "",
     });
     setImagePreview(spare.image);
     setNewImage(null);
@@ -127,7 +144,7 @@ export default function AllSparesPage() {
 
   const handleCancelEdit = () => {
     setEditingSpare(null);
-    setEditFormData({ name: "", basePrice: "", baseDiscount: "", discountedPrice: "" });
+    setEditFormData({ product: "", spareCode: "", name: "", dealerPrice: "", dealerDiscount: "0", dealerDiscountPrice: "0", customerPrice: "", customerDiscount: "0", customerDiscountPrice: "0", gst: "" });
     setNewImage(null);
     setImagePreview(null);
     if (fileInputRef.current) {
@@ -158,41 +175,41 @@ export default function AllSparesPage() {
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     
-    if (!editFormData.name || !editFormData.basePrice || !editFormData.discountedPrice) {
-      Swal.fire("Error", "Please fill all fields!", "error");
+    if (!editFormData.product || !editFormData.spareCode || !editFormData.name || !editFormData.customerPrice || !editFormData.dealerPrice || !editFormData.gst) {
+      Swal.fire("Error", "Please fill all required fields!", "error");
       return;
     }
 
-    if (parseFloat(editFormData.basePrice) <= 0) {
-      Swal.fire("Error", "Base price must be greater than 0!", "error");
+    if (parseFloat(editFormData.customerPrice) <= 0) {
+      Swal.fire("Error", "Customer price must be greater than 0!", "error");
       return;
     }
 
-    if (parseFloat(editFormData.baseDiscount) < 0 || parseFloat(editFormData.baseDiscount) > 100) {
-      Swal.fire("Error", "Base discount must be between 0 and 100%!", "error");
+    if (parseFloat(editFormData.dealerPrice) <= 0) {
+      Swal.fire("Error", "Dealer price must be greater than 0!", "error");
       return;
     }
 
-    if (parseFloat(editFormData.discountedPrice) < 0) {
-      Swal.fire("Error", "Discounted price cannot be negative!", "error");
+    if (parseFloat(editFormData.gst) < 0 || parseFloat(editFormData.gst) > 100) {
+      Swal.fire("Error", "GST must be between 0 and 100%!", "error");
       return;
     }
-
-    if (parseFloat(editFormData.discountedPrice) > parseFloat(editFormData.basePrice)) {
-      Swal.fire("Error", "Discounted price cannot be greater than base price!", "error");
-      return;
-    }
-
 
     setIsSubmitting(true);
 
     try {
       const token = localStorage.getItem("adminToken");
       const formData = new FormData();
+      formData.append('product', editFormData.product);
+      formData.append('spareCode', editFormData.spareCode.trim());
       formData.append('name', editFormData.name.trim());
-      formData.append('basePrice', editFormData.basePrice);
-      formData.append('baseDiscount', editFormData.baseDiscount || '0');
-      formData.append('discountedPrice', editFormData.discountedPrice);
+      formData.append('dealerPrice', editFormData.dealerPrice);
+      formData.append('dealerDiscount', editFormData.dealerDiscount || '0');
+      formData.append('dealerDiscountPrice', editFormData.dealerDiscountPrice);
+      formData.append('customerPrice', editFormData.customerPrice);
+      formData.append('customerDiscount', editFormData.customerDiscount || '0');
+      formData.append('customerDiscountPrice', editFormData.customerDiscountPrice);
+      formData.append('gst', editFormData.gst);
       
       if (newImage) {
         formData.append('image', newImage);
@@ -267,11 +284,16 @@ export default function AllSparesPage() {
   const handleCloseAddModal = () => {
     setShowAddModal(false);
     setAddFormData({
+      product: "",
+      spareCode: "",
       name: "",
-      category: "",
-      basePrice: "",
-      baseDiscount: "",
-      discountedPrice: "",
+      dealerPrice: "",
+      dealerDiscount: "0",
+      dealerDiscountPrice: "0",
+      customerPrice: "",
+      customerDiscount: "0",
+      customerDiscountPrice: "0",
+      gst: "",
     });
     setAddImage(null);
     setAddImagePreview(null);
@@ -306,64 +328,45 @@ export default function AllSparesPage() {
     setAddFormData(prev => {
       const newData = { ...prev, [name]: value };
       
-      // Auto-calculate discounted price when base price or discount changes
-      if (name === 'basePrice' || name === 'baseDiscount') {
-        newData.discountedPrice = calculateDiscountedPrice(
-          name === 'basePrice' ? value : prev.basePrice,
-          name === 'baseDiscount' ? value : prev.baseDiscount
-        ).toFixed(2);
+      // Auto-calculate dealer discount price
+      if (name === 'dealerPrice' || name === 'dealerDiscount') {
+        const price = parseFloat(name === 'dealerPrice' ? value : prev.dealerPrice) || 0;
+        const discount = parseFloat(name === 'dealerDiscount' ? value : prev.dealerDiscount) || 0;
+        newData.dealerDiscountPrice = (price * (1 - discount / 100)).toFixed(2);
+      }
+      
+      // Auto-calculate customer discount price
+      if (name === 'customerPrice' || name === 'customerDiscount') {
+        const price = parseFloat(name === 'customerPrice' ? value : prev.customerPrice) || 0;
+        const discount = parseFloat(name === 'customerDiscount' ? value : prev.customerDiscount) || 0;
+        newData.customerDiscountPrice = (price * (1 - discount / 100)).toFixed(2);
       }
       
       return newData;
     });
   };
 
-  const handleAddDiscountedPriceChange = (e) => {
-    const { value } = e.target;
-    const discountedPrice = parseFloat(value) || 0;
-    const basePrice = parseFloat(addFormData.basePrice) || 0;
-    
-    if (basePrice > 0) {
-      const calculatedDiscount = ((basePrice - discountedPrice) / basePrice) * 100;
-      setAddFormData(prev => ({
-        ...prev,
-        discountedPrice: value,
-        baseDiscount: Math.max(0, Math.min(100, calculatedDiscount)).toFixed(2)
-      }));
-    } else {
-      setAddFormData(prev => ({
-        ...prev,
-        discountedPrice: value
-      }));
-    }
-  };
-
   const handleAddSubmit = async (e) => {
     e.preventDefault();
     
     // Validation
-    if (!addFormData.name || !addFormData.category || !addFormData.basePrice || !addFormData.discountedPrice || !addImage) {
-      Swal.fire("Error", "Please fill all fields, select a category and an image!", "error");
+    if (!addFormData.product || !addFormData.spareCode || !addFormData.name || !addFormData.customerPrice || !addFormData.dealerPrice || !addFormData.gst) {
+      Swal.fire("Error", "Please fill all required fields!", "error");
       return;
     }
 
-    if (parseFloat(addFormData.basePrice) <= 0) {
-      Swal.fire("Error", "Base price must be greater than 0!", "error");
+    if (parseFloat(addFormData.customerPrice) <= 0) {
+      Swal.fire("Error", "Customer price must be greater than 0!", "error");
       return;
     }
 
-    if (parseFloat(addFormData.baseDiscount) < 0 || parseFloat(addFormData.baseDiscount) > 100) {
-      Swal.fire("Error", "Base discount must be between 0 and 100%!", "error");
+    if (parseFloat(addFormData.dealerPrice) <= 0) {
+      Swal.fire("Error", "Dealer price must be greater than 0!", "error");
       return;
     }
 
-    if (parseFloat(addFormData.discountedPrice) < 0) {
-      Swal.fire("Error", "Discounted price cannot be negative!", "error");
-      return;
-    }
-
-    if (parseFloat(addFormData.discountedPrice) > parseFloat(addFormData.basePrice)) {
-      Swal.fire("Error", "Discounted price cannot be greater than base price!", "error");
+    if (parseFloat(addFormData.gst) < 0 || parseFloat(addFormData.gst) > 100) {
+      Swal.fire("Error", "GST must be between 0 and 100%!", "error");
       return;
     }
 
@@ -379,12 +382,19 @@ export default function AllSparesPage() {
 
       // Create FormData for file upload
       const submitData = new FormData();
+      submitData.append('product', addFormData.product);
+      submitData.append('spareCode', addFormData.spareCode.trim());
       submitData.append('name', addFormData.name.trim());
-      submitData.append('category', addFormData.category);
-      submitData.append('basePrice', addFormData.basePrice);
-      submitData.append('baseDiscount', addFormData.baseDiscount || '0');
-      submitData.append('discountedPrice', addFormData.discountedPrice);
-      submitData.append('image', addImage);
+      submitData.append('dealerPrice', addFormData.dealerPrice);
+      submitData.append('dealerDiscount', addFormData.dealerDiscount || '0');
+      submitData.append('dealerDiscountPrice', addFormData.dealerDiscountPrice);
+      submitData.append('customerPrice', addFormData.customerPrice);
+      submitData.append('customerDiscount', addFormData.customerDiscount || '0');
+      submitData.append('customerDiscountPrice', addFormData.customerDiscountPrice);
+      submitData.append('gst', addFormData.gst);
+      if (addImage) {
+        submitData.append('image', addImage);
+      }
 
       const response = await fetch('/api/spares', {
         method: 'POST',
@@ -413,13 +423,13 @@ export default function AllSparesPage() {
 
   const exportToExcel = () => {
     const exportData = filteredSpares.map(s => {
-      const discountedPrice = s.discountedPrice || calculateDiscountedPrice(s.basePrice || s.price, s.baseDiscount || 0);
       return {
+        'Spare Code': s.spareCode || 'N/A',
         'Spare Name': s.name || 'N/A',
-        'Base Price (₹)': s.basePrice || s.price || 0,
-        'Discount (%)': s.baseDiscount || 0,
-        'Discounted Price (₹)': discountedPrice,
-        'Savings (₹)': ((s.basePrice || s.price || 0) - discountedPrice),
+        'Product': s.product?.name || 'N/A',
+        'Customer Price (₹)': s.customerPrice || 0,
+        'Dealer Price (₹)': s.dealerPrice || 0,
+        'GST (%)': s.gst || 0,
         'Created By': (typeof s.createdBy === 'object' && s.createdBy?.name) ? s.createdBy.name : 'Unknown',
         'Created At': new Date(s.createdAt).toLocaleDateString(),
         'Updated By': (typeof s.updatedBy === 'object' && s.updatedBy?.name) ? s.updatedBy.name : 'Not Updated',
@@ -438,17 +448,16 @@ export default function AllSparesPage() {
       doc.text("All Spares", 14, 10);
       
       autoTable(doc, {
-        head: [["Name", "Base Price", "Discount", "Final Price", "Savings", "Created By", "Updated By"]],
+        head: [["Code", "Name", "Product", "Customer Price", "Dealer Price", "GST", "Created By"]],
         body: filteredSpares.map((s) => {
-          const discountedPrice = s.discountedPrice || calculateDiscountedPrice(s.basePrice || s.price, s.baseDiscount || 0);
           return [
+            s.spareCode || 'N/A',
             s.name || 'N/A',
-            `₹${(s.basePrice || s.price || 0).toLocaleString()}`,
-            `${s.baseDiscount || 0}%`,
-            `₹${discountedPrice.toLocaleString()}`,
-            `₹${((s.basePrice || s.price || 0) - discountedPrice).toLocaleString()}`,
+            s.product?.name || 'N/A',
+            `₹${(s.customerPrice || 0).toLocaleString()}`,
+            `₹${(s.dealerPrice || 0).toLocaleString()}`,
+            `${s.gst || 0}%`,
             (typeof s.createdBy === 'object' && s.createdBy?.name) ? s.createdBy.name : 'Unknown',
-            (typeof s.updatedBy === 'object' && s.updatedBy?.name) ? s.updatedBy.name : 'Not Updated',
           ];
         }),
         startY: 20,
@@ -503,14 +512,14 @@ export default function AllSparesPage() {
           </div>
 
           <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
+            value={productFilter}
+            onChange={(e) => setProductFilter(e.target.value)}
             className="border border-gray-300 rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent"
           >
-            <option value="">All Categories</option>
-            {categories.map((cat) => (
-              <option key={cat._id} value={cat._id}>
-                {cat.name}
+            <option value="">All Products</option>
+            {products.map((prod) => (
+              <option key={prod._id} value={prod._id}>
+                {prod.name}
               </option>
             ))}
           </select>
@@ -614,101 +623,162 @@ export default function AllSparesPage() {
                 />
               </div>
 
-              {/* Spare Category */}
+              {/* Product Selection */}
               <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">Spare Category *</label>
+                <label className="block text-sm font-medium text-gray-600 mb-1">Product *</label>
                 <select
-                  name="category"
+                  name="product"
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                  value={addFormData.category}
+                  value={addFormData.product}
                   onChange={handleAddInputChange}
                   disabled={isSubmitting}
                   required
                 >
-                  <option value="">-- Select Category --</option>
-                  {categories.map((cat) => (
-                    <option key={cat._id} value={cat._id}>
-                      {cat.name}
+                  <option value="">-- Select Product --</option>
+                  {products.map((prod) => (
+                    <option key={prod._id} value={prod._id}>
+                      {prod.name}
                     </option>
                   ))}
                 </select>
               </div>
 
-              {/* Pricing Details */}
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1">Base Price (₹) *</label>
-                  <input
-                    type="number"
-                    name="basePrice"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    value={addFormData.basePrice}
-                    onChange={handleAddInputChange}
-                    placeholder="0.00"
-                    min="0"
-                    step="0.01"
-                    required
-                    disabled={isSubmitting}
-                  />
-                </div>
+              {/* Spare Code */}
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-1">Spare Code *</label>
+                <input
+                  type="text"
+                  name="spareCode"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  value={addFormData.spareCode}
+                  onChange={handleAddInputChange}
+                  placeholder="Enter spare code"
+                  required
+                  disabled={isSubmitting}
+                />
+              </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1">Base Discount (%) *</label>
-                  <input
-                    type="number"
-                    name="baseDiscount"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    value={addFormData.baseDiscount}
-                    onChange={handleAddInputChange}
-                    placeholder="0"
-                    min="0"
-                    max="100"
-                    step="0.01"
-                    disabled={isSubmitting}
-                  />
-                </div>
+              {/* Dealership Pricing Section */}
+              <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                <h3 className="text-lg font-semibold text-orange-800 mb-3">Dealership Pricing (For Dealers/Distributors)</h3>
+                <div className="grid grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Dealership Price (₹) *</label>
+                    <input
+                      type="number"
+                      name="dealerPrice"
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                      value={addFormData.dealerPrice}
+                      onChange={handleAddInputChange}
+                      placeholder="Enter dealership price"
+                      min="0"
+                      step="0.01"
+                      required
+                      disabled={isSubmitting}
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1">Discounted Price (₹) *</label>
-                  <input
-                    type="number"
-                    name="discountedPrice"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    value={addFormData.discountedPrice}
-                    onChange={handleAddDiscountedPriceChange}
-                    placeholder="Auto-calculated"
-                    min="0"
-                    step="0.01"
-                    required
-                    disabled={isSubmitting}
-                  />
+                  <div>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Dealership Discount (%) *</label>
+                    <input
+                      type="number"
+                      name="dealerDiscount"
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                      value={addFormData.dealerDiscount || '0'}
+                      onChange={handleAddInputChange}
+                      placeholder="Enter discount percentage"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      disabled={isSubmitting}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Dealership Discount Price (₹) *</label>
+                    <input
+                      type="number"
+                      name="dealerDiscountPrice"
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent bg-gray-50"
+                      value={addFormData.dealerDiscountPrice || '0'}
+                      placeholder="Auto-calculated"
+                      readOnly
+                      disabled
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Auto-calculated from price and discount</p>
+                  </div>
                 </div>
               </div>
 
-              {/* Price Summary */}
-              {addFormData.basePrice && addFormData.discountedPrice && (
-                <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
-                  <h3 className="text-sm font-medium text-orange-800 mb-2">Price Summary</h3>
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <span className="text-gray-600">Base Price:</span>
-                      <span className="ml-2 font-medium text-gray-900">₹{parseFloat(addFormData.basePrice || 0).toLocaleString()}</span>
-                    </div>
-                    <div>
-                      <span className="text-gray-600">Discount:</span>
-                      <span className="ml-2 font-medium text-orange-600">{parseFloat(addFormData.baseDiscount || 0).toFixed(1)}%</span>
-                    </div>
-                    <div>
-                      <span className="text-gray-600">Final Price:</span>
-                      <span className="ml-2 font-medium text-green-600">₹{parseFloat(addFormData.discountedPrice || 0).toLocaleString()}</span>
-                    </div>
-                    <div>
-                      <span className="text-gray-600">Savings:</span>
-                      <span className="ml-2 font-medium text-red-600">₹{((parseFloat(addFormData.basePrice || 0)) - (parseFloat(addFormData.discountedPrice || 0))).toLocaleString()}</span>
-                    </div>
+              {/* Customer Pricing Section */}
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <h3 className="text-lg font-semibold text-blue-800 mb-3">Customer Pricing (For Company Direct Sales)</h3>
+                <div className="grid grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Customer Price (₹) *</label>
+                    <input
+                      type="number"
+                      name="customerPrice"
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      value={addFormData.customerPrice}
+                      onChange={handleAddInputChange}
+                      placeholder="Enter customer price"
+                      min="0"
+                      step="0.01"
+                      required
+                      disabled={isSubmitting}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Customer Discount (%) *</label>
+                    <input
+                      type="number"
+                      name="customerDiscount"
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      value={addFormData.customerDiscount || '0'}
+                      onChange={handleAddInputChange}
+                      placeholder="Enter discount percentage"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      disabled={isSubmitting}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-600 mb-1">Customer Discount Price (₹) *</label>
+                    <input
+                      type="number"
+                      name="customerDiscountPrice"
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50"
+                      value={addFormData.customerDiscountPrice || '0'}
+                      placeholder="Auto-calculated"
+                      readOnly
+                      disabled
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Auto-calculated from price and discount</p>
                   </div>
                 </div>
-              )}
+              </div>
+
+              {/* GST */}
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-1">GST (%) *</label>
+                <input
+                  type="number"
+                  name="gst"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  value={addFormData.gst}
+                  onChange={handleAddInputChange}
+                  placeholder="Enter GST percentage"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  required
+                  disabled={isSubmitting}
+                />
+              </div>
 
               {/* Submit Buttons */}
               <div className="flex justify-end gap-3 pt-4">
@@ -801,6 +871,36 @@ export default function AllSparesPage() {
               {/* Form Fields */}
               <div className="grid gap-4">
                 <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Product *</label>
+                  <select
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={editFormData.product}
+                    onChange={(e) => setEditFormData({ ...editFormData, product: e.target.value })}
+                    required
+                    disabled={isSubmitting}
+                  >
+                    <option value="">-- Select Product --</option>
+                    {products.map((prod) => (
+                      <option key={prod._id} value={prod._id}>
+                        {prod.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Spare Code *</label>
+                  <input
+                    type="text"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={editFormData.spareCode}
+                    onChange={(e) => setEditFormData({ ...editFormData, spareCode: e.target.value })}
+                    required
+                    disabled={isSubmitting}
+                  />
+                </div>
+
+                <div>
                   <label className="block text-sm font-medium text-gray-600 mb-1">Spare Name *</label>
                   <input
                     type="text"
@@ -812,81 +912,132 @@ export default function AllSparesPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1">Base Price (₹) *</label>
-                    <input
-                      type="number"
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                      value={editFormData.basePrice}
-                      onChange={(e) => {
-                        const newBasePrice = e.target.value;
-                        const newDiscountedPrice = calculateDiscountedPrice(newBasePrice, editFormData.baseDiscount).toFixed(2);
-                        setEditFormData({ 
-                          ...editFormData, 
-                          basePrice: newBasePrice,
-                          discountedPrice: newDiscountedPrice
-                        });
-                      }}
-                      min="0"
-                      step="0.01"
-                      required
-                      disabled={isSubmitting}
-                    />
-                  </div>
+                {/* Dealership Pricing Section */}
+                <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                  <h3 className="text-lg font-semibold text-orange-800 mb-3">Dealership Pricing (For Dealers/Distributors)</h3>
+                  <div className="grid grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">Dealership Price (₹) *</label>
+                      <input
+                        type="number"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                        value={editFormData.dealerPrice}
+                        onChange={(e) => {
+                          const price = e.target.value;
+                          const discount = parseFloat(editFormData.dealerDiscount) || 0;
+                          const discountPrice = (parseFloat(price) * (1 - discount / 100)).toFixed(2);
+                          setEditFormData({ ...editFormData, dealerPrice: price, dealerDiscountPrice: discountPrice });
+                        }}
+                        min="0"
+                        step="0.01"
+                        required
+                        disabled={isSubmitting}
+                      />
+                    </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1">Base Discount (%) *</label>
-                    <input
-                      type="number"
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                      value={editFormData.baseDiscount}
-                      onChange={(e) => {
-                        const newBaseDiscount = e.target.value;
-                        const newDiscountedPrice = calculateDiscountedPrice(editFormData.basePrice, newBaseDiscount).toFixed(2);
-                        setEditFormData({ 
-                          ...editFormData, 
-                          baseDiscount: newBaseDiscount,
-                          discountedPrice: newDiscountedPrice
-                        });
-                      }}
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      disabled={isSubmitting}
-                    />
-                  </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">Dealership Discount (%) *</label>
+                      <input
+                        type="number"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                        value={editFormData.dealerDiscount}
+                        onChange={(e) => {
+                          const discount = e.target.value;
+                          const price = parseFloat(editFormData.dealerPrice) || 0;
+                          const discountPrice = (price * (1 - parseFloat(discount) / 100)).toFixed(2);
+                          setEditFormData({ ...editFormData, dealerDiscount: discount, dealerDiscountPrice: discountPrice });
+                        }}
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        disabled={isSubmitting}
+                      />
+                    </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1">Discounted Price (₹) *</label>
-                    <input
-                      type="number"
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                      value={editFormData.discountedPrice}
-                      onChange={(e) => {
-                        const discountedPrice = parseFloat(e.target.value) || 0;
-                        const basePrice = parseFloat(editFormData.basePrice) || 0;
-                        
-                        if (basePrice > 0) {
-                          const calculatedDiscount = ((basePrice - discountedPrice) / basePrice) * 100;
-                          setEditFormData({
-                            ...editFormData,
-                            discountedPrice: e.target.value,
-                            baseDiscount: Math.max(0, Math.min(100, calculatedDiscount)).toFixed(2)
-                          });
-                        } else {
-                          setEditFormData({
-                            ...editFormData,
-                            discountedPrice: e.target.value
-                          });
-                        }
-                      }}
-                      min="0"
-                      step="0.01"
-                      required
-                      disabled={isSubmitting}
-                    />
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">Dealership Discount Price (₹) *</label>
+                      <input
+                        type="number"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent bg-gray-50"
+                        value={editFormData.dealerDiscountPrice}
+                        readOnly
+                        disabled
+                      />
+                      <p className="text-xs text-gray-500 mt-1">Auto-calculated from price and discount</p>
+                    </div>
                   </div>
+                </div>
+
+                {/* Customer Pricing Section */}
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <h3 className="text-lg font-semibold text-blue-800 mb-3">Customer Pricing (For Company Direct Sales)</h3>
+                  <div className="grid grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">Customer Price (₹) *</label>
+                      <input
+                        type="number"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        value={editFormData.customerPrice}
+                        onChange={(e) => {
+                          const price = e.target.value;
+                          const discount = parseFloat(editFormData.customerDiscount) || 0;
+                          const discountPrice = (parseFloat(price) * (1 - discount / 100)).toFixed(2);
+                          setEditFormData({ ...editFormData, customerPrice: price, customerDiscountPrice: discountPrice });
+                        }}
+                        min="0"
+                        step="0.01"
+                        required
+                        disabled={isSubmitting}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">Customer Discount (%) *</label>
+                      <input
+                        type="number"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        value={editFormData.customerDiscount}
+                        onChange={(e) => {
+                          const discount = e.target.value;
+                          const price = parseFloat(editFormData.customerPrice) || 0;
+                          const discountPrice = (price * (1 - parseFloat(discount) / 100)).toFixed(2);
+                          setEditFormData({ ...editFormData, customerDiscount: discount, customerDiscountPrice: discountPrice });
+                        }}
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        disabled={isSubmitting}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">Customer Discount Price (₹) *</label>
+                      <input
+                        type="number"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50"
+                        value={editFormData.customerDiscountPrice}
+                        readOnly
+                        disabled
+                      />
+                      <p className="text-xs text-gray-500 mt-1">Auto-calculated from price and discount</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* GST */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">GST (%) *</label>
+                  <input
+                    type="number"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={editFormData.gst}
+                    onChange={(e) => setEditFormData({ ...editFormData, gst: e.target.value })}
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    required
+                    disabled={isSubmitting}
+                  />
                 </div>
 
               </div>
@@ -930,7 +1081,7 @@ export default function AllSparesPage() {
         <table className="min-w-full text-left text-sm text-gray-700">
           <thead className="bg-gradient-to-r from-orange-400 to-orange-500 text-white uppercase text-xs">
             <tr>
-              {["Image", "Spare Name", "Category", "Base Price", "Discount", "Discounted Price", "Created/Updated By", "Actions"].map((head) => (
+              {["Image", "Spare Code", "Spare Name", "Product", "Customer Price", "Dealer Price", "GST", "Created/Updated By", "Actions"].map((head) => (
                 <th key={head} className="px-6 py-4">{head}</th>
               ))}
             </tr>
@@ -945,32 +1096,39 @@ export default function AllSparesPage() {
                   } border-b hover:bg-orange-100 transition`}
                 >
                   <td className="px-6 py-4">
-                    <img
-                      src={spare.image}
-                      alt={spare.name}
-                      className="w-16 h-16 object-cover rounded-lg border"
-                    />
+                    {spare.image ? (
+                      <img
+                        src={spare.image}
+                        alt={spare.name}
+                        className="w-16 h-16 object-cover rounded-lg border"
+                      />
+                    ) : (
+                      <div className="w-16 h-16 bg-gray-200 rounded-lg flex items-center justify-center">
+                        <FaImage className="text-gray-400" />
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-6 py-4">
+                    <span className="bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-xs font-bold">
+                      {spare.spareCode || 'N/A'}
+                    </span>
                   </td>
                   <td className="px-6 py-4 font-medium">{spare.name}</td>
                   <td className="px-6 py-4">
                     <span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-xs font-medium">
-                      {spare.category?.name || 'No Category'}
+                      {spare.product?.name || 'No Product'}
                     </span>
                   </td>
                   <td className="px-6 py-4">
-                    <div className="font-bold text-gray-900">₹{(spare.basePrice || spare.price || 0).toLocaleString()}</div>
+                    <div className="font-bold text-green-600">₹{(spare.customerPrice || 0).toLocaleString()}</div>
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="font-bold text-blue-600">₹{(spare.dealerPrice || 0).toLocaleString()}</div>
                   </td>
                   <td className="px-6 py-4">
                     <span className="bg-orange-100 text-orange-800 px-2 py-1 rounded-full text-xs font-medium">
-                      {(spare.baseDiscount || 0).toFixed(1)}%
+                      {(spare.gst || 0)}%
                     </span>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div>
-                      <div className="font-bold text-green-600">
-                        ₹{(spare.discountedPrice || calculateDiscountedPrice(spare.basePrice || spare.price, spare.baseDiscount || 0)).toLocaleString()}
-                      </div>                    
-                    </div>
                   </td>
                   <td className="px-6 py-4">
                     <div>

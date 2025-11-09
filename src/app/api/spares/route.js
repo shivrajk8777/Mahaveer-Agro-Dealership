@@ -35,8 +35,8 @@ export async function GET(request) {
         select: 'name email'
       })
       .populate({
-        path: 'category',
-        select: 'name description'
+        path: 'product',
+        select: 'name'
       })
       .sort({ createdAt: -1 });
         
@@ -116,53 +116,43 @@ export async function POST(request) {
     }
 
     const formData = await request.formData();
+    const product = formData.get('product');
+    const spareCode = formData.get('spareCode');
     const name = formData.get('name');
-    const category = formData.get('category');
-    const basePrice = formData.get('basePrice');
-    const baseDiscount = formData.get('baseDiscount');
-    const discountedPrice = formData.get('discountedPrice');
-    // const price = formData.get('price'); // Keep for backward compatibility
+    const dealerPrice = formData.get('dealerPrice');
+    const dealerDiscount = formData.get('dealerDiscount');
+    const dealerDiscountPrice = formData.get('dealerDiscountPrice');
+    const customerPrice = formData.get('customerPrice');
+    const customerDiscount = formData.get('customerDiscount');
+    const customerDiscountPrice = formData.get('customerDiscountPrice');
+    const gst = formData.get('gst');
     const image = formData.get('image');
 
-    console.log('Received category:', category);
-    console.log('Category type:', typeof category);
-
     // Validation
-    if (!name || !category || (!basePrice) || !image) {
+    if (!product || !spareCode || !name || !dealerPrice || !customerPrice || !gst) {
       return NextResponse.json(
-        { success: false, message: 'All fields including category are required' },
+        { success: false, message: 'All required fields must be filled' },
         { status: 400 }
       );
     }
 
-    const finalBasePrice = basePrice;
-    const finalBaseDiscount = baseDiscount || 0;
-    const finalDiscountedPrice = discountedPrice || (finalBasePrice * (1 - finalBaseDiscount / 100));
-
-    if (isNaN(finalBasePrice) || parseFloat(finalBasePrice) < 0) {
+    if (isNaN(dealerPrice) || parseFloat(dealerPrice) <= 0) {
       return NextResponse.json(
-        { success: false, message: 'Invalid base price' },
+        { success: false, message: 'Dealer price must be greater than 0' },
         { status: 400 }
       );
     }
 
-    if (isNaN(finalBaseDiscount) || parseFloat(finalBaseDiscount) < 0 || parseFloat(finalBaseDiscount) > 100) {
+    if (isNaN(customerPrice) || parseFloat(customerPrice) <= 0) {
       return NextResponse.json(
-        { success: false, message: 'Base discount must be between 0 and 100%' },
+        { success: false, message: 'Customer price must be greater than 0' },
         { status: 400 }
       );
     }
 
-    if (isNaN(finalDiscountedPrice) || parseFloat(finalDiscountedPrice) < 0) {
+    if (isNaN(gst) || parseFloat(gst) < 0 || parseFloat(gst) > 100) {
       return NextResponse.json(
-        { success: false, message: 'Invalid discounted price' },
-        { status: 400 }
-      );
-    }
-
-    if (parseFloat(finalDiscountedPrice) > parseFloat(finalBasePrice)) {
-      return NextResponse.json(
-        { success: false, message: 'Discounted price cannot be greater than base price' },
+        { success: false, message: 'GST must be between 0 and 100%' },
         { status: 400 }
       );
     }
@@ -196,23 +186,24 @@ export async function POST(request) {
 
     // Create spare
     const spare = new Spare({
+      product: product,
+      spareCode: spareCode.trim(),
       name: name.trim(),
-      category: category,
-      image: imageUrl,
-      basePrice: parseFloat(finalBasePrice),
-      baseDiscount: parseFloat(finalBaseDiscount),
-      discountedPrice: parseFloat(finalDiscountedPrice),
+      image: imageUrl || undefined,
+      dealerPrice: parseFloat(dealerPrice),
+      dealerDiscount: parseFloat(dealerDiscount) || 0,
+      dealerDiscountPrice: parseFloat(dealerDiscountPrice),
+      customerPrice: parseFloat(customerPrice),
+      customerDiscount: parseFloat(customerDiscount) || 0,
+      customerDiscountPrice: parseFloat(customerDiscountPrice),
+      gst: parseFloat(gst),
       createdBy: decoded.id,
     });
 
-    console.log('Spare before save:', spare);
     await spare.save();
-    console.log('Spare after save:', spare);
     
     await spare.populate('createdBy', 'name email');
-    await spare.populate('category', 'name description');
-
-    console.log('Spare after population:', spare);
+    await spare.populate('product', 'name');
 
     return NextResponse.json({
       success: true,

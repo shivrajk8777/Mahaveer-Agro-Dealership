@@ -1,40 +1,62 @@
 import mongoose from 'mongoose';
 
 const SpareSchema = new mongoose.Schema({
+  product: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Product',
+    required: [true, 'Product is required'],
+  },
+  spareCode: {
+    type: String,
+    required: [true, 'Spare code is required'],
+    trim: true,
+    unique: true,
+  },
   name: {
     type: String,
     required: [true, 'Spare name is required'],
     trim: true,
   },
-  category: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'SpareCategory',
-    required: [true, 'Spare category is required'],
-  },
   image: {
     type: String,
-    required: [true, 'Spare image is required'],
   },
-  basePrice: {
+  dealerPrice: {
     type: Number,
-    required: [true, 'Base price is required'],
-    min: [0, 'Base price cannot be negative'],
+    required: [true, 'Dealer price is required'],
+    min: [0, 'Dealer price cannot be negative'],
   },
-  baseDiscount: {
+  dealerDiscount: {
     type: Number,
-    required: [true, 'Base discount is required'],
-    min: [0, 'Base discount cannot be negative'],
-    max: [100, 'Base discount cannot exceed 100%'],
     default: 0,
+    min: [0, 'Dealer discount cannot be negative'],
+    max: [100, 'Dealer discount cannot exceed 100%'],
   },
-  discountedPrice: {
+  dealerDiscountPrice: {
     type: Number,
-    required: [true, 'Discounted price is required'],
-    min: [0, 'Discounted price cannot be negative'],
+    required: [true, 'Dealer discount price is required'],
+    min: [0, 'Dealer discount price cannot be negative'],
   },
-  price: {
+  customerPrice: {
     type: Number,
-    min: [0, 'Price cannot be negative'],
+    required: [true, 'Customer price is required'],
+    min: [0, 'Customer price cannot be negative'],
+  },
+  customerDiscount: {
+    type: Number,
+    default: 0,
+    min: [0, 'Customer discount cannot be negative'],
+    max: [100, 'Customer discount cannot exceed 100%'],
+  },
+  customerDiscountPrice: {
+    type: Number,
+    required: [true, 'Customer discount price is required'],
+    min: [0, 'Customer discount price cannot be negative'],
+  },
+  gst: {
+    type: Number,
+    required: [true, 'GST is required'],
+    min: [0, 'GST cannot be negative'],
+    max: [100, 'GST cannot exceed 100%'],
   },
   stock: {
     type: Number,
@@ -61,6 +83,8 @@ const SpareSchema = new mongoose.Schema({
 
 // Add index for efficient searching
 SpareSchema.index({ name: 'text' });
+SpareSchema.index({ spareCode: 1 });
+SpareSchema.index({ product: 1 });
 SpareSchema.index({ createdBy: 1 });
 SpareSchema.index({ isActive: 1 });
 

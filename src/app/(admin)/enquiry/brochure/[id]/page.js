@@ -77,8 +77,9 @@ export default function BrochurePage() {
   };
 
   const calculateTotal = () => {
-    if (!enquiry?.products) return 0;
-    return enquiry.products.reduce((sum, p) => sum + ((p.finalPrice || 0) * (p.quantity || 1)), 0);
+    const productsTotal = enquiry?.products?.reduce((sum, p) => sum + ((p.finalPrice || 0) * (p.quantity || 1)), 0) || 0;
+    const sparesTotal = enquiry?.spares?.reduce((sum, s) => sum + ((s.finalPrice || 0) * (s.quantity || 1)), 0) || 0;
+    return productsTotal + sparesTotal;
   };
 
   const calculateAdvance = () => {
@@ -278,7 +279,7 @@ export default function BrochurePage() {
             </thead>
             <tbody>
               {enquiry.products?.map((item, index) => (
-                <tr key={index}>
+                <tr key={`product-${index}`}>
                   <td className="p-3 text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>{index + 1}</td>
                   <td className="p-2 align-middle" style={{ border: '1px solid #9ca3af' }}>
                     {item.product?.image ? (
@@ -296,6 +297,38 @@ export default function BrochurePage() {
                   </td>
                   <td className="p-3 text-sm font-semibold align-middle" style={{ border: '1px solid #9ca3af' }}>
                     {item.product?.name?.toUpperCase() || 'N/A'}
+                  </td>
+                  <td className="p-3 text-center text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
+                    {item.quantity || 1} Nos.
+                  </td>
+                  <td className="p-3 text-right text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
+                    {item.finalPrice?.toLocaleString('en-IN')}/-
+                  </td>
+                  <td className="p-3 text-right text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
+                    {((item.finalPrice || 0) * (item.quantity || 1)).toLocaleString('en-IN')}/-
+                  </td>
+                </tr>
+              ))}
+              {enquiry.spares?.map((item, index) => (
+                <tr key={`spare-${index}`}>
+                  <td className="p-3 text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>{(enquiry.products?.length || 0) + index + 1}</td>
+                  <td className="p-2 align-middle" style={{ border: '1px solid #9ca3af' }}>
+                    {item.spare?.image ? (
+                      <img
+                        src={item.spare.image}
+                        alt={item.spare?.name || 'Spare'}
+                        className="w-20 h-20 object-cover rounded"
+                        crossOrigin="anonymous"
+                      />
+                    ) : (
+                      <div className="w-20 h-20 rounded flex items-center justify-center text-xs" style={{ backgroundColor: '#e5e7eb', color: '#6b7280' }}>
+                        No Image
+                      </div>
+                    )}
+                  </td>
+                  <td className="p-3 text-sm font-semibold align-middle" style={{ border: '1px solid #9ca3af' }}>
+                    {item.spare?.name?.toUpperCase() || 'N/A'}
+                    <div className="text-xs text-gray-600 mt-1">Code: {item.spare?.spareCode || 'N/A'}</div>
                   </td>
                   <td className="p-3 text-center text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
                     {item.quantity || 1} Nos.

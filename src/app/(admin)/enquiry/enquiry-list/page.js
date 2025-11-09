@@ -2,16 +2,18 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
-import { FaPlus, FaEdit, FaTrash, FaSearch, FaEye, FaFileExcel, FaFilePdf, FaTimes, FaFileInvoice, FaArrowRight, FaUserPlus, FaClock } from "react-icons/fa";
+import { FaPlus, FaEdit, FaTrash, FaSearch, FaEye, FaFileExcel, FaFilePdf, FaTimes, FaFileInvoice, FaArrowRight, FaUserPlus, FaClock, FaUser } from "react-icons/fa";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { states, getCitiesByState } from "@/data/indiaStatesCities";
 
 export default function EnquiryListPage() {
   const router = useRouter();
   
   const [enquiries, setEnquiries] = useState([]);
   const [products, setProducts] = useState([]);
+  const [spares, setSpares] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -20,6 +22,17 @@ export default function EnquiryListPage() {
   const [dateFilter, setDateFilter] = useState("all"); // all, today, week, year, custom
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
+  
+  // Applied filters (actual filters being used)
+  const [appliedStatusFilter, setAppliedStatusFilter] = useState("");
+  const [appliedEmployeeFilter, setAppliedEmployeeFilter] = useState("");
+  const [appliedDateFilter, setAppliedDateFilter] = useState("all");
+  const [appliedStartDate, setAppliedStartDate] = useState("");
+  const [appliedEndDate, setAppliedEndDate] = useState("");
+  
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
   const [isLoading, setIsLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [viewMode, setViewMode] = useState(false);
@@ -43,20 +56,23 @@ export default function EnquiryListPage() {
     city: "",
     state: "",
     pincode: "",
-    status: "pending",
+    status: "assigned",
     message: "",
     notes: "",
     advancePayment: 0,
   });
 
   const [selectedProducts, setSelectedProducts] = useState([]);
+  const [selectedSpares, setSelectedSpares] = useState([]);
+  const [selectedSpareProduct, setSelectedSpareProduct] = useState("");
+  const [availableCities, setAvailableCities] = useState([]);
 
   const statusOptions = [
     { value: "assigned", label: "Assigned", color: "bg-cyan-100 text-cyan-800" },
-    { value: "under-review", label: "Under Review", color: "bg-purple-100 text-purple-800" },
     { value: "pending", label: "Pending", color: "bg-yellow-100 text-yellow-800" },
-    { value: "in-progress", label: "In Progress", color: "bg-blue-100 text-blue-800" },
-    { value: "resolved", label: "Resolved", color: "bg-green-100 text-green-800" },
+    { value: "under-review", label: "Under Review", color: "bg-purple-100 text-purple-800" },
+    { value: "inprocess", label: "Inprocess", color: "bg-blue-100 text-blue-800" },
+    { value: "deal-done", label: "Deal Done", color: "bg-green-100 text-green-800" },
     { value: "closed", label: "Closed", color: "bg-gray-100 text-gray-800" },
   ];
 
@@ -64,12 +80,9 @@ export default function EnquiryListPage() {
     fetchCurrentUser();
     fetchEnquiries();
     fetchProducts();
+    fetchSpares();
     fetchEmployees();
   }, []);
-
-  useEffect(() => {
-    fetchEnquiries();
-  }, [employeeFilter, dateFilter, customStartDate, customEndDate]);
 
   const fetchCurrentUser = async () => {
     try {
@@ -131,7 +144,27 @@ export default function EnquiryListPage() {
     }
   };
 
-  const fetchEnquiries = async () => {
+  const fetchSpares = async () => {
+    try {
+      const token = localStorage.getItem("adminToken");
+      if (!token) return;
+
+      const response = await fetch('/api/spares', {
+        headers: {
+          'Authorization': 'Bearer ' + token,
+        },
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        setSpares(result.spares || []);
+      }
+    } catch (error) {
+      console.error('Error fetching spares:', error);
+    }
+  };
+
+  const fetchEnquiries = async (filters = null) => {
     try {
       setIsLoading(true);
       const token = localStorage.getItem("adminToken");
@@ -140,12 +173,18 @@ export default function EnquiryListPage() {
         return;
       }
 
-      // Build query parameters
+      // Use passed filters or current applied filters
+      const employeeFilterValue = filters?.employeeFilter ?? appliedEmployeeFilter;
+      const dateFilterValue = filters?.dateFilter ?? appliedDateFilter;
+      const startDateValue = filters?.startDate ?? appliedStartDate;
+      const endDateValue = filters?.endDate ?? appliedEndDate;
+
+      // Build query parameters using applied filters
       const params = new URLSearchParams();
-      if (employeeFilter) params.append('employee', employeeFilter);
-      if (dateFilter && dateFilter !== 'all') params.append('dateFilter', dateFilter);
-      if (dateFilter === 'custom' && customStartDate) params.append('startDate', customStartDate);
-      if (dateFilter === 'custom' && customEndDate) params.append('endDate', customEndDate);
+      if (employeeFilterValue) params.append('employee', employeeFilterValue);
+      if (dateFilterValue && dateFilterValue !== 'all') params.append('dateFilter', dateFilterValue);
+      if (dateFilterValue === 'custom' && startDateValue) params.append('startDate', startDateValue);
+      if (dateFilterValue === 'custom' && endDateValue) params.append('endDate', endDateValue);
 
       const response = await fetch(`/api/enquiries?${params.toString()}`, {
         headers: {
@@ -156,6 +195,7 @@ export default function EnquiryListPage() {
       const result = await response.json();
       if (result.success) {
         setEnquiries(result.enquiries || []);
+        setCurrentPage(1); // Reset to first page when new data is fetched
       } else {
         Swal.fire("Error", result.message || "Failed to fetch enquiries!", "error");
       }
@@ -167,17 +207,83 @@ export default function EnquiryListPage() {
     }
   };
 
+  const handleApplyFilters = () => {
+    setAppliedStatusFilter(statusFilter);
+    setAppliedEmployeeFilter(employeeFilter);
+    setAppliedDateFilter(dateFilter);
+    setAppliedStartDate(customStartDate);
+    setAppliedEndDate(customEndDate);
+    setCurrentPage(1);
+    
+    // Pass filter values directly to avoid state update delay
+    fetchEnquiries({
+      employeeFilter: employeeFilter,
+      dateFilter: dateFilter,
+      startDate: customStartDate,
+      endDate: customEndDate
+    });
+  };
+
+  const handleRemoveFilters = () => {
+    // Reset filter selections
+    setStatusFilter("");
+    setEmployeeFilter("");
+    setDateFilter("all");
+    setCustomStartDate("");
+    setCustomEndDate("");
+    
+    // Reset applied filters
+    setAppliedStatusFilter("");
+    setAppliedEmployeeFilter("");
+    setAppliedDateFilter("all");
+    setAppliedStartDate("");
+    setAppliedEndDate("");
+    
+    setCurrentPage(1);
+    
+    // Fetch all enquiries with empty filters
+    fetchEnquiries({
+      employeeFilter: "",
+      dateFilter: "all",
+      startDate: "",
+      endDate: ""
+    });
+  };
+
   const filteredEnquiries = enquiries.filter((enquiry) => {
+    // Enhanced search: customer name, enquiry number, phone
     const matchesSearch = 
       enquiry.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      enquiry.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      enquiry.phone?.includes(searchTerm) ||
-      enquiry.message?.toLowerCase().includes(searchTerm.toLowerCase());
+      enquiry.enquiryNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      enquiry.phone?.includes(searchTerm);
     
-    const matchesStatus = !statusFilter || enquiry.status === statusFilter;
+    // Apply status filter
+    const matchesStatus = !appliedStatusFilter || enquiry.status === appliedStatusFilter;
     
     return matchesSearch && matchesStatus;
   });
+
+  // Pagination logic
+  const totalPages = itemsPerPage === 'all' 
+    ? 1 
+    : Math.ceil(filteredEnquiries.length / itemsPerPage);
+  
+  const paginatedEnquiries = itemsPerPage === 'all'
+    ? filteredEnquiries
+    : filteredEnquiries.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+      );
+
+  const handlePageChange = (page) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleItemsPerPageChange = (value) => {
+    setItemsPerPage(value === 'all' ? 'all' : parseInt(value));
+    setCurrentPage(1);
+  };
 
   const handleOpenAddModal = () => {
     setShowModal(true);
@@ -190,40 +296,54 @@ export default function EnquiryListPage() {
     setEditingEnquiry(enquiry);
     setViewMode(true);
     setShowModal(true);
+    
+    // Set available cities if state exists
+    if (enquiry.state) {
+      setAvailableCities(getCitiesByState(enquiry.state));
+    }
+    
     setFormData({
       name: enquiry.name,
-      email: enquiry.email,
+      email: enquiry.email || "",
       phone: enquiry.phone,
       address: enquiry.address || "",
       city: enquiry.city || "",
       state: enquiry.state || "",
       pincode: enquiry.pincode || "",
       status: enquiry.status,
-      message: enquiry.message,
+      message: enquiry.message || "",
       notes: enquiry.notes || "",
       advancePayment: enquiry.advancePayment || 0,
     });
     setSelectedProducts(enquiry.products || []);
+    setSelectedSpares(enquiry.spares || []);
   };
 
   const handleEdit = (enquiry) => {
     setEditingEnquiry(enquiry);
     setViewMode(false);
     setShowModal(true);
+    
+    // Set available cities if state exists
+    if (enquiry.state) {
+      setAvailableCities(getCitiesByState(enquiry.state));
+    }
+    
     setFormData({
       name: enquiry.name,
-      email: enquiry.email,
+      email: enquiry.email || "",
       phone: enquiry.phone,
       address: enquiry.address || "",
       city: enquiry.city || "",
       state: enquiry.state || "",
       pincode: enquiry.pincode || "",
       status: enquiry.status,
-      message: enquiry.message,
+      message: enquiry.message || "",
       notes: enquiry.notes || "",
       advancePayment: enquiry.advancePayment || 0,
     });
     setSelectedProducts(enquiry.products || []);
+    setSelectedSpares(enquiry.spares || []);
   };
 
   const handleCloseModal = () => {
@@ -248,14 +368,28 @@ export default function EnquiryListPage() {
       advancePayment: 0,
     });
     setSelectedProducts([]);
+    setSelectedSpares([]);
+    setSelectedSpareProduct("");
   };
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value,
-    }));
+    
+    // If state changes, update available cities and reset city
+    if (name === 'state') {
+      const cities = getCitiesByState(value);
+      setAvailableCities(cities);
+      setFormData(prev => ({
+        ...prev,
+        state: value,
+        city: '', // Reset city when state changes
+      }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        [name]: value,
+      }));
+    }
   };
 
   const handleAddProduct = (productId) => {
@@ -271,6 +405,7 @@ export default function EnquiryListPage() {
     // Use customer price as base, pre-populate with product's discount %
     const basePrice = product.customerPrice || 0;
     const discountPercent = product.customerDiscount || 0;
+    const discountAmount = (basePrice * discountPercent / 100);
     const finalPrice = product.customerDiscountPrice || basePrice;
 
     const newProduct = {
@@ -278,6 +413,7 @@ export default function EnquiryListPage() {
       quantity: 1,
       basePrice: basePrice,
       discountPercent: discountPercent,
+      discountAmount: discountAmount,
       finalPrice: finalPrice,
     };
 
@@ -312,7 +448,9 @@ export default function EnquiryListPage() {
 
     updatedProducts[index].discountPercent = discountValue;
     const basePrice = updatedProducts[index].basePrice;
-    updatedProducts[index].finalPrice = basePrice - (basePrice * discountValue / 100);
+    const discountAmount = (basePrice * discountValue / 100);
+    updatedProducts[index].discountAmount = discountAmount;
+    updatedProducts[index].finalPrice = basePrice - discountAmount;
     
     setSelectedProducts(updatedProducts);
   };
@@ -330,16 +468,100 @@ export default function EnquiryListPage() {
     // Calculate discount percentage from amount
     const discountPercent = basePrice > 0 ? (discountAmountValue / basePrice) * 100 : 0;
     updatedProducts[index].discountPercent = parseFloat(discountPercent.toFixed(2));
+    updatedProducts[index].discountAmount = discountAmountValue;
     updatedProducts[index].finalPrice = basePrice - discountAmountValue;
     
     setSelectedProducts(updatedProducts);
   };
 
+  // Spare handling functions
+  const handleAddSpare = (spareId) => {
+    const spare = spares.find(s => s._id === spareId);
+    if (!spare) return;
+
+    const alreadyAdded = selectedSpares.find(s => s.spare._id === spareId || s.spare === spareId);
+    if (alreadyAdded) {
+      Swal.fire("Info", "Spare already added!", "info");
+      return;
+    }
+
+    // Use customer price as base, pre-populate with spare's discount %
+    const basePrice = spare.customerPrice || 0;
+    const discountPercent = spare.customerDiscount || 0;
+    const discountAmount = (basePrice * discountPercent / 100);
+    const finalPrice = spare.customerDiscountPrice || basePrice;
+
+    const newSpare = {
+      spare: spare,
+      quantity: 1,
+      basePrice: basePrice,
+      discountPercent: discountPercent,
+      discountAmount: discountAmount,
+      finalPrice: finalPrice,
+    };
+
+    setSelectedSpares([...selectedSpares, newSpare]);
+  };
+
+  const handleRemoveSpare = (index) => {
+    setSelectedSpares(selectedSpares.filter((_, i) => i !== index));
+  };
+
+  const handleSpareQuantityChange = (index, quantity) => {
+    const updatedSpares = [...selectedSpares];
+    const quantityValue = parseInt(quantity) || 1;
+    
+    if (quantityValue < 1) {
+      Swal.fire("Error", "Quantity must be at least 1", "error");
+      return;
+    }
+
+    updatedSpares[index].quantity = quantityValue;
+    setSelectedSpares(updatedSpares);
+  };
+
+  const handleSpareDiscountChange = (index, discount) => {
+    const updatedSpares = [...selectedSpares];
+    const discountValue = parseFloat(discount) || 0;
+    
+    if (discountValue < 0 || discountValue > 100) {
+      Swal.fire("Error", "Discount must be between 0 and 100%", "error");
+      return;
+    }
+
+    updatedSpares[index].discountPercent = discountValue;
+    const basePrice = updatedSpares[index].basePrice;
+    const discountAmount = (basePrice * discountValue / 100);
+    updatedSpares[index].discountAmount = discountAmount;
+    updatedSpares[index].finalPrice = basePrice - discountAmount;
+    
+    setSelectedSpares(updatedSpares);
+  };
+
+  const handleSpareDiscountAmountChange = (index, discountAmount) => {
+    const updatedSpares = [...selectedSpares];
+    const discountAmountValue = parseFloat(discountAmount) || 0;
+    const basePrice = updatedSpares[index].basePrice;
+    
+    if (discountAmountValue < 0 || discountAmountValue > basePrice) {
+      Swal.fire("Error", "Discount amount cannot be negative or greater than base price", "error");
+      return;
+    }
+
+    // Calculate discount percentage from amount
+    const discountPercent = basePrice > 0 ? (discountAmountValue / basePrice) * 100 : 0;
+    updatedSpares[index].discountPercent = parseFloat(discountPercent.toFixed(2));
+    updatedSpares[index].discountAmount = discountAmountValue;
+    updatedSpares[index].finalPrice = basePrice - discountAmountValue;
+    
+    setSelectedSpares(updatedSpares);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!formData.name.trim() || !formData.email.trim() || !formData.phone.trim() || !formData.message.trim()) {
-      Swal.fire("Error", "Please fill all required fields!", "error");
+    if (!formData.name.trim() || !formData.phone.trim()) {
+      Swal.fire("Error", "Please fill all required fields (Name and Phone)!", "error");
       return;
     }
 
@@ -361,6 +583,14 @@ export default function EnquiryListPage() {
         finalPrice: p.finalPrice,
       }));
 
+      const sparesData = selectedSpares.map(s => ({
+        spare: s.spare._id || s.spare,
+        quantity: s.quantity || 1,
+        basePrice: s.basePrice,
+        discountPercent: s.discountPercent,
+        finalPrice: s.finalPrice,
+      }));
+
       const url = editingEnquiry ? '/api/enquiries/' + editingEnquiry._id : '/api/enquiries';
       const method = editingEnquiry ? 'PUT' : 'POST';
 
@@ -373,6 +603,7 @@ export default function EnquiryListPage() {
         body: JSON.stringify({
           ...formData,
           products: productsData,
+          spares: sparesData,
         }),
       });
 
@@ -577,7 +808,10 @@ export default function EnquiryListPage() {
       'Phone': e.phone || 'N/A',
       'Message': e.message || 'N/A',
       'Status': e.status || 'N/A',
-      'Products Count': e.products?.length || 0,
+      'Products': e.products?.map(p => p.product?.name).join(', ') || 'None',
+      'Spares': e.spares?.map(s => s.spare?.name).join(', ') || 'None',
+      'Total Items': (e.products?.length || 0) + (e.spares?.length || 0),
+      'Total Amount': (e.products?.reduce((sum, p) => sum + ((p.finalPrice || 0) * (p.quantity || 1)), 0) || 0) + (e.spares?.reduce((sum, s) => sum + ((s.finalPrice || 0) * (s.quantity || 1)), 0) || 0),
       'Employee': e.assignedTo ? (e.assignedTo.name || `${e.assignedTo.firstName} ${e.assignedTo.lastName}`) : (e.createdBy?.name || 'N/A'),
       'Created At': new Date(e.createdAt).toLocaleString(),
     }));
@@ -593,14 +827,16 @@ export default function EnquiryListPage() {
     doc.text("Enquiry List", 14, 10);
     
     autoTable(doc, {
-      head: [["Enquiry #", "Name", "Email", "Phone", "Status", "Products", "Employee", "Date"]],
+      head: [["Enquiry #", "Name", "Phone", "Status", "Products", "Spares", "Items", "Total", "Employee", "Date"]],
       body: filteredEnquiries.map((e) => [
         e.enquiryNumber || 'N/A',
         e.name || 'N/A',
-        e.email || 'N/A',
         e.phone || 'N/A',
         e.status || 'N/A',
         e.products?.length || 0,
+        e.spares?.length || 0,
+        (e.products?.length || 0) + (e.spares?.length || 0),
+        '₹' + ((e.products?.reduce((sum, p) => sum + ((p.finalPrice || 0) * (p.quantity || 1)), 0) || 0) + (e.spares?.reduce((sum, s) => sum + ((s.finalPrice || 0) * (s.quantity || 1)), 0) || 0)).toLocaleString(),
         e.createdBy?.name || 'N/A',
         new Date(e.createdAt).toLocaleDateString(),
       ]),
@@ -616,7 +852,9 @@ export default function EnquiryListPage() {
   };
 
   const calculateTotal = () => {
-    return selectedProducts.reduce((sum, p) => sum + (p.finalPrice * (p.quantity || 1)), 0);
+    const productsTotal = selectedProducts.reduce((sum, p) => sum + (p.finalPrice * (p.quantity || 1)), 0);
+    const sparesTotal = selectedSpares.reduce((sum, s) => sum + (s.finalPrice * (s.quantity || 1)), 0);
+    return productsTotal + sparesTotal;
   };
 
   if (isLoading) {
@@ -643,8 +881,8 @@ export default function EnquiryListPage() {
               <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
-                placeholder="Search enquiries..."
-                className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent w-64"
+                placeholder="Search by Name, Enquiry ID, Phone..."
+                className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent w-80"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -711,6 +949,20 @@ export default function EnquiryListPage() {
                 />
               </>
             )}
+
+            {/* Filter Buttons */}
+            <button
+              onClick={handleApplyFilters}
+              className="flex items-center gap-2 bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg transition font-medium"
+            >
+              Apply Filter
+            </button>
+            <button
+              onClick={handleRemoveFilters}
+              className="flex items-center gap-2 bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg transition font-medium"
+            >
+              <FaTimes /> Remove Filter
+            </button>
           </div>
 
           <div className="flex gap-2">
@@ -741,14 +993,14 @@ export default function EnquiryListPage() {
         <table className="min-w-full text-left text-sm text-gray-700">
           <thead className="bg-gradient-to-r from-orange-400 to-orange-500 text-white uppercase text-xs">
             <tr>
-              {["Enquiry #", "Customer Name", "Products", "Phone", "Status", "Products Count", "Total Amount", "Employee", "Date", "Actions"].map((head) => (
+              {["Enquiry #", "Customer Name", "Products", "Spares", "Phone", "Status", "Items Count", "Total Amount", "Employee", "Date", "Actions"].map((head) => (
                 <th key={head} className="px-6 py-4">{head}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {filteredEnquiries.length > 0 ? (
-              filteredEnquiries.map((enquiry, index) => (
+            {paginatedEnquiries.length > 0 ? (
+              paginatedEnquiries.map((enquiry, index) => (
                 <tr
                   key={enquiry._id}
                   className={(index % 2 === 0 ? "bg-orange-50" : "bg-white") + " border-b hover:bg-orange-100 transition"}
@@ -760,21 +1012,29 @@ export default function EnquiryListPage() {
                       ? enquiry.products.map((p) => (p.product?.name || 'Product')).join(', ')
                       : 'No products'}
                   </td>
+                  <td className="px-6 py-4">
+                    {enquiry.spares && enquiry.spares.length > 0
+                      ? enquiry.spares.map((s) => (s.spare?.name || 'Spare')).join(', ')
+                      : 'No spares'}
+                  </td>
                   <td className="px-6 py-4">{enquiry.phone}</td>
                   <td className="px-6 py-4">
                     <span className={"inline-block px-3 py-1 rounded-full text-xs font-semibold " + getStatusBadge(enquiry.status).color}>
                       {getStatusBadge(enquiry.status).label}
                     </span>
                   </td>
-                  <td className="px-6 py-4">{enquiry.products?.length || 0} items</td>
+                  <td className="px-6 py-4">{(enquiry.products?.length || 0) + (enquiry.spares?.length || 0)} items</td>
                   <td className="px-6 py-4 font-semibold text-green-600">
-                    ₹{(enquiry.products?.reduce((sum, p) => sum + ((p.finalPrice || 0) * (p.quantity || 1)), 0) || 0).toLocaleString()}
+                    ₹{(
+                      (enquiry.products?.reduce((sum, p) => sum + ((p.finalPrice || 0) * (p.quantity || 1)), 0) || 0) +
+                      (enquiry.spares?.reduce((sum, s) => sum + ((s.finalPrice || 0) * (s.quantity || 1)), 0) || 0)
+                    ).toLocaleString()}
                   </td>
                   <td className="px-6 py-4">
                     <span className="text-purple-600 font-medium">
                       {enquiry.assignedTo 
                         ? (enquiry.assignedTo.name || `${enquiry.assignedTo.firstName} ${enquiry.assignedTo.lastName}`)
-                        : (enquiry.createdBy?.name || 'N/A')
+                        : 'Not Assigned'
                       }
                     </span>
                   </td>
@@ -789,21 +1049,19 @@ export default function EnquiryListPage() {
                         <FaEye size={18} />
                       </button>
                       <button
+                        className="text-teal-500 hover:text-teal-700 transition transform hover:scale-110"
+                        onClick={() => router.push(`/enquiry/customer/${encodeURIComponent(enquiry.phone)}`)}
+                        title="View Customer Details"
+                      >
+                        <FaUser size={18} />
+                      </button>
+                      <button
                         className="text-purple-500 hover:text-purple-700 transition transform hover:scale-110"
                         onClick={() => router.push(`/enquiry/brochure/${enquiry._id}`)}
                         title="Generate Brochure"
                       >
                         <FaFileInvoice size={18} />
                       </button>
-                      {currentUser?.role === 'admin' && (
-                        <button
-                          className="text-cyan-500 hover:text-cyan-700 transition transform hover:scale-110"
-                          onClick={() => handleOpenAssignModal(enquiry)}
-                          title="Assign to Employee"
-                        >
-                          <FaUserPlus size={18} />
-                        </button>
-                      )}
                       <button
                         className="text-indigo-500 hover:text-indigo-700 transition transform hover:scale-110"
                         onClick={() => handleOpenScheduleModal(enquiry)}
@@ -854,6 +1112,85 @@ export default function EnquiryListPage() {
         </table>
       </div>
 
+      {/* Pagination Controls */}
+      {filteredEnquiries.length > 0 && (
+        <div className="mt-4 flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-4 rounded-lg shadow">
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-gray-600">Items per page:</span>
+            <select
+              value={itemsPerPage}
+              onChange={(e) => handleItemsPerPageChange(e.target.value)}
+              className="px-3 py-1 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+            >
+              <option value="10">10</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+              <option value="all">All</option>
+            </select>
+            <span className="text-sm text-gray-600">
+              Showing {itemsPerPage === 'all' ? filteredEnquiries.length : Math.min((currentPage - 1) * itemsPerPage + 1, filteredEnquiries.length)} - {itemsPerPage === 'all' ? filteredEnquiries.length : Math.min(currentPage * itemsPerPage, filteredEnquiries.length)} of {filteredEnquiries.length} enquiries
+            </span>
+          </div>
+
+          {itemsPerPage !== 'all' && totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={currentPage === 1}
+                className={`px-3 py-1 rounded-lg ${
+                  currentPage === 1
+                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                    : 'bg-orange-500 text-white hover:bg-orange-600'
+                }`}
+              >
+                Previous
+              </button>
+
+              <div className="flex gap-1">
+                {[...Array(totalPages)].map((_, i) => {
+                  const page = i + 1;
+                  // Show first page, last page, current page, and pages around current
+                  if (
+                    page === 1 ||
+                    page === totalPages ||
+                    (page >= currentPage - 1 && page <= currentPage + 1)
+                  ) {
+                    return (
+                      <button
+                        key={page}
+                        onClick={() => handlePageChange(page)}
+                        className={`px-3 py-1 rounded-lg ${
+                          currentPage === page
+                            ? 'bg-orange-500 text-white'
+                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    );
+                  } else if (page === currentPage - 2 || page === currentPage + 2) {
+                    return <span key={page} className="px-2">...</span>;
+                  }
+                  return null;
+                })}
+              </div>
+
+              <button
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={currentPage === totalPages}
+                className={`px-3 py-1 rounded-lg ${
+                  currentPage === totalPages
+                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                    : 'bg-orange-500 text-white hover:bg-orange-600'
+                }`}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Add/Edit/View Modal */}
       {showModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
@@ -878,7 +1215,7 @@ export default function EnquiryListPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1">Email *</label>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Email</label>
                   <input
                     type="email"
                     name="email"
@@ -886,7 +1223,7 @@ export default function EnquiryListPage() {
                     value={formData.email}
                     onChange={handleInputChange}
                     disabled={isSubmitting || viewMode}
-                    required
+                    placeholder="Optional"
                   />
                 </div>
 
@@ -917,27 +1254,42 @@ export default function EnquiryListPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1">City</label>
-                  <input
-                    type="text"
-                    name="city"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    value={formData.city}
-                    onChange={handleInputChange}
-                    disabled={isSubmitting || viewMode}
-                  />
-                </div>
-
-                <div>
                   <label className="block text-sm font-medium text-gray-600 mb-1">State</label>
-                  <input
-                    type="text"
+                  <select
                     name="state"
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                     value={formData.state}
                     onChange={handleInputChange}
                     disabled={isSubmitting || viewMode}
-                  />
+                  >
+                    <option value="">-- Select State --</option>
+                    {states.map((state) => (
+                      <option key={state} value={state}>
+                        {state}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">City</label>
+                  <select
+                    name="city"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={formData.city}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting || viewMode || !formData.state}
+                  >
+                    <option value="">-- Select City --</option>
+                    {availableCities.map((city) => (
+                      <option key={city} value={city}>
+                        {city}
+                      </option>
+                    ))}
+                  </select>
+                  {!formData.state && (
+                    <p className="text-xs text-gray-500 mt-1">Please select a state first</p>
+                  )}
                 </div>
 
                 <div>
@@ -959,9 +1311,9 @@ export default function EnquiryListPage() {
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                     value={formData.status}
                     onChange={handleInputChange}
-                    disabled={isSubmitting || viewMode}
+                    disabled={isSubmitting || viewMode || !editingEnquiry}
                   >
-                    {statusOptions.map((status) => (
+                    {(!editingEnquiry ? statusOptions.filter(s => s.value === 'assigned') : statusOptions).map((status) => (
                       <option key={status.value} value={status.value}>
                         {status.label}
                       </option>
@@ -971,7 +1323,7 @@ export default function EnquiryListPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">Message *</label>
+                <label className="block text-sm font-medium text-gray-600 mb-1">Message</label>
                 <textarea
                   name="message"
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
@@ -979,19 +1331,7 @@ export default function EnquiryListPage() {
                   onChange={handleInputChange}
                   rows="3"
                   disabled={isSubmitting || viewMode}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">Notes</label>
-                <textarea
-                  name="notes"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                  value={formData.notes}
-                  onChange={handleInputChange}
-                  rows="2"
-                  disabled={isSubmitting || viewMode}
+                  placeholder="Optional"
                 />
               </div>
 
@@ -1090,7 +1430,7 @@ export default function EnquiryListPage() {
                             <label className="text-gray-600">Discount Amount</label>
                             {viewMode ? (
                               <p className="font-semibold text-red-600">
-                                -₹{(item.basePrice * item.discountPercent / 100).toFixed(2)}
+                                -₹{(item.discountAmount || 0).toFixed(2)}
                               </p>
                             ) : (
                               <input
@@ -1099,7 +1439,7 @@ export default function EnquiryListPage() {
                                 max={item.basePrice}
                                 step="0.01"
                                 className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
-                                value={(item.basePrice * item.discountPercent / 100).toFixed(2)}
+                                value={item.discountAmount || 0}
                                 onChange={(e) => handleProductDiscountAmountChange(index, e.target.value)}
                                 disabled={isSubmitting}
                               />
@@ -1116,49 +1456,205 @@ export default function EnquiryListPage() {
                         </div>
                       </div>
                     ))}
-                    
-                    <div className="bg-orange-50 p-4 rounded-lg border border-orange-200">
-                      <div className="flex justify-between items-center mb-3">
-                        <span className="text-lg font-semibold text-gray-800">Total Amount:</span>
-                        <span className="text-2xl font-bold text-orange-600">
-                          ₹{calculateTotal().toFixed(2)}
-                        </span>
-                      </div>
-                      
-                      {/* Advance Payment Input */}
-                      <div className="border-t border-orange-300 pt-3 mt-3">
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Advance Payment Received
-                        </label>
-                        <input
-                          type="number"
-                          name="advancePayment"
-                          min="0"
-                          max={calculateTotal()}
-                          step="0.01"
-                          className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                          value={formData.advancePayment}
-                          onChange={handleInputChange}
-                          disabled={isSubmitting || viewMode}
-                          placeholder="Enter advance amount"
-                        />
-                      </div>
-                      
-                      {/* Remaining Amount Display */}
-                      {formData.advancePayment > 0 && (
-                        <div className="flex justify-between items-center mt-3 pt-3 border-t border-orange-300">
-                          <span className="text-sm font-semibold text-gray-700">Remaining Amount:</span>
-                          <span className="text-lg font-bold text-green-600">
-                            ₹{(calculateTotal() - (parseFloat(formData.advancePayment) || 0)).toFixed(2)}
-                          </span>
-                        </div>
-                      )}
-                    </div>
                   </div>
                 ) : (
                   <p className="text-gray-500 text-center py-4">No products added</p>
                 )}
               </div>
+
+              {/* Spares Section */}
+              <div className="border-t pt-4">
+                <h3 className="text-lg font-semibold text-gray-700 mb-3">Spares</h3>
+                
+                {!viewMode && (
+                  <div className="mb-4 space-y-3">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">Select Product First</label>
+                      <select
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                        value={selectedSpareProduct}
+                        onChange={(e) => setSelectedSpareProduct(e.target.value)}
+                        disabled={isSubmitting}
+                      >
+                        <option value="">-- Select Product --</option>
+                        {products.map((product) => (
+                          <option key={product._id} value={product._id}>
+                            {product.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    
+                    <div>
+                      <label className="block text-sm font-medium text-gray-600 mb-1">Add Spare</label>
+                      <select
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            handleAddSpare(e.target.value);
+                            e.target.value = "";
+                          }
+                        }}
+                        disabled={isSubmitting || !selectedSpareProduct}
+                      >
+                        <option value="">-- Select Spare --</option>
+                        {spares
+                          .filter(spare => !selectedSpareProduct || spare.product?._id === selectedSpareProduct)
+                          .map((spare) => (
+                            <option key={spare._id} value={spare._id}>
+                              {spare.name} - ₹{spare.customerDiscountPrice || spare.customerPrice}
+                            </option>
+                          ))}
+                      </select>
+                      {!selectedSpareProduct && (
+                        <p className="text-xs text-gray-500 mt-1">Please select a product first</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Selected Spares List */}
+                {selectedSpares.length > 0 ? (
+                  <div className="space-y-3">
+                    {selectedSpares.map((item, index) => (
+                      <div key={index} className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                        <div className="flex justify-between items-start mb-2">
+                          <div className="flex-1">
+                            <h4 className="font-semibold text-gray-800">
+                              {item.spare?.name || 'Spare'}
+                            </h4>
+                            <p className="text-sm text-gray-600">
+                              Code: {item.spare?.spareCode || 'N/A'} | Product: {item.spare?.product?.name || 'N/A'}
+                            </p>
+                          </div>
+                          {!viewMode && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveSpare(index)}
+                              className="text-red-500 hover:text-red-700"
+                              disabled={isSubmitting}
+                            >
+                              <FaTimes />
+                            </button>
+                          )}
+                        </div>
+                        
+                        <div className="grid grid-cols-2 md:grid-cols-6 gap-3 text-sm">
+                          <div>
+                            <label className="text-gray-600">Quantity</label>
+                            {viewMode ? (
+                              <p className="font-semibold text-blue-600">{item.quantity || 1}</p>
+                            ) : (
+                              <input
+                                type="number"
+                                min="1"
+                                step="1"
+                                className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
+                                value={item.quantity || 1}
+                                onChange={(e) => handleSpareQuantityChange(index, e.target.value)}
+                                disabled={isSubmitting}
+                              />
+                            )}
+                          </div>
+                          <div>
+                            <label className="text-gray-600">Base Price</label>
+                            <p className="font-semibold text-green-600">₹{item.basePrice.toLocaleString()}</p>
+                          </div>
+                          <div>
+                            <label className="text-gray-600">Discount %</label>
+                            {viewMode ? (
+                              <p className="font-semibold text-orange-600">{item.discountPercent}%</p>
+                            ) : (
+                              <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="0.01"
+                                className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
+                                value={item.discountPercent}
+                                onChange={(e) => handleSpareDiscountChange(index, e.target.value)}
+                                disabled={isSubmitting}
+                              />
+                            )}
+                          </div>
+                          <div>
+                            <label className="text-gray-600">Discount Amount</label>
+                            {viewMode ? (
+                              <p className="font-semibold text-red-600">
+                                -₹{(item.discountAmount || 0).toFixed(2)}
+                              </p>
+                            ) : (
+                              <input
+                                type="number"
+                                min="0"
+                                max={item.basePrice}
+                                step="0.01"
+                                className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
+                                value={item.discountAmount || 0}
+                                onChange={(e) => handleSpareDiscountAmountChange(index, e.target.value)}
+                                disabled={isSubmitting}
+                              />
+                            )}
+                          </div>
+                          <div>
+                            <label className="text-gray-600">Unit Price</label>
+                            <p className="font-semibold text-blue-600">₹{item.finalPrice.toFixed(2)}</p>
+                          </div>
+                          <div>
+                            <label className="text-gray-600">Total</label>
+                            <p className="font-semibold text-purple-600">₹{(item.finalPrice * (item.quantity || 1)).toFixed(2)}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-gray-500 text-center py-4">No spares added</p>
+                )}
+              </div>
+
+              {/* Total Amount Section */}
+              {(selectedProducts.length > 0 || selectedSpares.length > 0) && (
+                <div className="border-t pt-4">
+                  <div className="bg-orange-50 p-4 rounded-lg border border-orange-200">
+                    <div className="flex justify-between items-center mb-3">
+                      <span className="text-lg font-semibold text-gray-800">Total Amount:</span>
+                      <span className="text-2xl font-bold text-orange-600">
+                        ₹{calculateTotal().toFixed(2)}
+                      </span>
+                    </div>
+                    
+                    {/* Advance Payment Input */}
+                    <div className="border-t border-orange-300 pt-3 mt-3">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Advance Payment Received
+                      </label>
+                      <input
+                        type="number"
+                        name="advancePayment"
+                        min="0"
+                        max={calculateTotal()}
+                        step="0.01"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                        value={formData.advancePayment}
+                        onChange={handleInputChange}
+                        disabled={isSubmitting || viewMode}
+                        placeholder="Enter advance amount"
+                      />
+                    </div>
+                    
+                    {/* Remaining Amount Display */}
+                    {formData.advancePayment > 0 && (
+                      <div className="flex justify-between items-center mt-3 pt-3 border-t border-orange-300">
+                        <span className="text-sm font-semibold text-gray-700">Remaining Amount:</span>
+                        <span className="text-lg font-bold text-green-600">
+                          ₹{(calculateTotal() - (parseFloat(formData.advancePayment) || 0)).toFixed(2)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div className="flex gap-3 pt-4">
                 <button
