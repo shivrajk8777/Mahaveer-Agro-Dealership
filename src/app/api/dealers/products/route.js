@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Dealer from '@/models/Dealer';
 import Product from '@/models/Product';
+import ProductApplication from '@/models/ProductApplication';
 import { verifyJwt } from '@/lib/jwt';
 
 export const dynamic = 'force-dynamic';
@@ -24,24 +25,21 @@ export async function GET(request) {
     }
 
     // Find dealer
-    const dealer = await Dealer.findOne({ userId: payload.id }).populate('productRange');
+    const dealer = await Dealer.findOne({ userId: payload.id });
     if (!dealer) {
       return NextResponse.json({ success: false, message: 'Dealer not found' }, { status: 404 });
     }
 
-    // Get products based on dealer's product range
-    let products;
-    if (dealer.productRange && dealer.productRange.length > 0) {
-      // If dealer has specific product range, get those products
-      const productIds = dealer.productRange.map(p => p._id);
-      products = await Product.find({ 
-        _id: { $in: productIds },
-        isActive: true 
-      }).lean();
-    } else {
-      // If no specific range, get all active products
-      products = await Product.find({ isActive: true }).lean();
-    }
+    // Get approved products from ProductApplication
+    const approvedApplications = await ProductApplication.find({
+      dealerId: dealer._id,
+      status: 'approved'
+    }).populate('productId').lean();
+
+    // Extract products from approved applications
+    const products = approvedApplications
+      .map(app => app.productId)
+      .filter(product => product && product.isActive !== false);
 
     return NextResponse.json({
       success: true,
@@ -49,9 +47,19 @@ export async function GET(request) {
         id: product._id,
         name: product.name,
         description: product.description,
-        price: product.price,
+        // Use new pricing fields
+        dealershipPrice: product.dealershipPrice,
+        dealershipDiscount: product.dealershipDiscount,
+        dealershipDiscountPrice: product.dealershipDiscountPrice,
+        customerPrice: product.customerPrice,
+        customerDiscount: product.customerDiscount,
+        customerDiscountPrice: product.customerDiscountPrice,
+        gst: product.gst,
+        hsnCode: product.hsnCode,
         image: product.image,
-        category: product.category
+        category: product.category,
+        // Keep basePrice for backward compatibility
+        basePrice: product.dealershipPrice || product.customerPrice
       }))
     });
 

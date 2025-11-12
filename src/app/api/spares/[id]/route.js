@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Spare from '@/models/Spare';
+import User from '@/models/User';
+import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 import cloudinary from '@/lib/cloudinary';
 
@@ -9,10 +11,14 @@ export async function GET(request, { params }) {
   try {
     await connectToDatabase();
     
-    const spare = await Spare.findById(params.id)
-      .populate('createdBy', 'name email');
+    // Await params in Next.js 15
+    const { id } = await params;
+    
+    const spare = await Spare.findById(id)
+      .populate('createdBy', 'name email')
+      .populate('updatedBy', 'name email');
 
-    if (!spare || !spare.isActive) {
+    if (!spare) {
       return NextResponse.json(
         { success: false, message: 'Spare not found' },
         { status: 404 }
@@ -21,7 +27,7 @@ export async function GET(request, { params }) {
 
     return NextResponse.json({
       success: true,
-      data: spare,
+      spare,
     });
   } catch (error) {
     console.error('GET /api/spares/[id] error:', error);
@@ -36,6 +42,9 @@ export async function GET(request, { params }) {
 export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
+    
+    // Await params in Next.js 15
+    const { id } = await params;
     
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
@@ -52,56 +61,92 @@ export async function PUT(request, { params }) {
         { status: 401 }
       );
     }
+    
+    // Determine if user is admin or employee
+    let userModel = 'User';
+    const user = await User.findById(decoded.id);
+    if (!user) {
+      const employee = await Employee.findById(decoded.id);
+      if (employee) {
+        userModel = 'Employee';
+      }
+    }
 
-    const spare = await Spare.findById(params.id);
-    if (!spare || !spare.isActive) {
+    const spare = await Spare.findById(id);
+    if (!spare) {
       return NextResponse.json(
         { success: false, message: 'Spare not found' },
         { status: 404 }
       );
     }
+    
+    // For backward compatibility: if old spare doesn't have createdByModel, set it
+    if (!spare.createdByModel && spare.createdBy) {
+      const creator = await User.findById(spare.createdBy);
+      if (creator) {
+        spare.createdByModel = 'User';
+      } else {
+        const employeeCreator = await Employee.findById(spare.createdBy);
+        if (employeeCreator) {
+          spare.createdByModel = 'Employee';
+        } else {
+          spare.createdByModel = 'User'; // Default fallback
+        }
+      }
+    }
 
     const formData = await request.formData();
     const name = formData.get('name');
-    const price = formData.get('price');
-    const stock = formData.get('stock');
+    const basePrice = formData.get('basePrice');
+    const baseDiscount = formData.get('baseDiscount');
+    const discountedPrice = formData.get('discountedPrice');
+    const price = formData.get('price'); // Keep for backward compatibility
     const image = formData.get('image');
 
     // Validation
-    if (!name || !price || isNaN(price) || parseFloat(price) < 0) {
+    if (!name || (!basePrice && !price)) {
       return NextResponse.json(
-        { success: false, message: 'Invalid spare data' },
+        { success: false, message: 'All fields are required' },
         { status: 400 }
       );
     }
 
-    if (stock && (isNaN(stock) || parseInt(stock) < 0)) {
+    const finalBasePrice = basePrice || price;
+    const finalBaseDiscount = baseDiscount || 0;
+    const finalDiscountedPrice = discountedPrice || (finalBasePrice * (1 - finalBaseDiscount / 100));
+
+    if (isNaN(finalBasePrice) || parseFloat(finalBasePrice) < 0) {
       return NextResponse.json(
-        { success: false, message: 'Invalid stock quantity' },
+        { success: false, message: 'Invalid base price' },
         { status: 400 }
       );
     }
 
-    // Update fields
-    spare.name = name.trim();
-    spare.price = parseFloat(price);
-    if (stock !== null && stock !== undefined) {
-      spare.stock = parseInt(stock);
+    if (isNaN(finalBaseDiscount) || parseFloat(finalBaseDiscount) < 0 || parseFloat(finalBaseDiscount) > 100) {
+      return NextResponse.json(
+        { success: false, message: 'Base discount must be between 0 and 100%' },
+        { status: 400 }
+      );
     }
 
-    // Handle image update
+    if (isNaN(finalDiscountedPrice) || parseFloat(finalDiscountedPrice) < 0) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid discounted price' },
+        { status: 400 }
+      );
+    }
+
+    if (parseFloat(finalDiscountedPrice) > parseFloat(finalBasePrice)) {
+      return NextResponse.json(
+        { success: false, message: 'Discounted price cannot be greater than base price' },
+        { status: 400 }
+      );
+    }
+
+
+    // Handle image upload if new image provided
+    let imageUrl = spare.image; // Keep existing image by default
     if (image && image.size > 0) {
-      // Delete old image from Cloudinary if it exists
-      if (spare.image) {
-        try {
-          const publicId = spare.image.split('/').pop().split('.')[0];
-          await cloudinary.uploader.destroy(`spares/${publicId}`);
-        } catch (error) {
-          console.log('Error deleting old image:', error);
-        }
-      }
-
-      // Upload new image
       const bytes = await image.arrayBuffer();
       const buffer = Buffer.from(bytes);
       
@@ -122,16 +167,30 @@ export async function PUT(request, { params }) {
         ).end(buffer);
       });
 
-      spare.image = uploadResponse.secure_url;
+      imageUrl = uploadResponse.secure_url;
     }
+
+    // Update spare
+    spare.name = name.trim();
+    spare.image = imageUrl;
+    spare.basePrice = parseFloat(finalBasePrice);
+    spare.baseDiscount = parseFloat(finalBaseDiscount);
+    spare.discountedPrice = parseFloat(finalDiscountedPrice);
+    spare.price = parseFloat(finalBasePrice); // Keep for backward compatibility
+    spare.updatedBy = decoded.id; // Set the user who is updating
+    spare.updatedByModel = userModel; // Set the model type
+    spare.updatedAt = new Date(); // Ensure updatedAt is set
+
+    console.log('Updating spare with updatedBy:', decoded.id);
 
     await spare.save();
     await spare.populate('createdBy', 'name email');
+    await spare.populate('updatedBy', 'name email');
 
     return NextResponse.json({
       success: true,
       message: 'Spare updated successfully',
-      data: spare,
+      spare,
     });
 
   } catch (error) {
@@ -143,10 +202,13 @@ export async function PUT(request, { params }) {
   }
 }
 
-// DELETE - Delete spare (soft delete)
+// DELETE - Delete spare
 export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
+    
+    // Await params in Next.js 15
+    const { id } = await params;
     
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
@@ -164,17 +226,15 @@ export async function DELETE(request, { params }) {
       );
     }
 
-    const spare = await Spare.findById(params.id);
-    if (!spare || !spare.isActive) {
+    const spare = await Spare.findById(id);
+    if (!spare) {
       return NextResponse.json(
         { success: false, message: 'Spare not found' },
         { status: 404 }
       );
     }
 
-    // Soft delete - just mark as inactive
-    spare.isActive = false;
-    await spare.save();
+    await Spare.findByIdAndDelete(id);
 
     return NextResponse.json({
       success: true,

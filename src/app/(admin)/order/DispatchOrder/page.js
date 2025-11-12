@@ -105,95 +105,14 @@ export default function DispatchOrders() {
     }
   };
 
-  const handleDispatch = async (order) => {
-    const itemsHTML = order.items
-      .map(
-        (item, idx) => `
-        <div style="margin-bottom:10px; padding:10px; border:1px solid #ddd; border-radius:6px;">
-          <label style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
-            <span>${item.productName} (Qty: ${item.quantity})</span>
-            <input type="checkbox" id="item-${idx}" checked />
-          </label>
-          <input id="serial-${idx}" class="swal2-input" placeholder="Serial Numbers (comma-separated)" />
-        </div>
-      `
-      )
-      .join("");
+  const handleDispatchRedirect = (order) => {
+    // Navigate to DispatchNow page with order ID as query parameter
+    router.push(`/order/dispatch-now?orderId=${order._id}`);
+  };
 
-    const { value: formValues } = await Swal.fire({
-      title: "🚚 Dispatch Order",
-      html: `
-        <div style="text-align:left; max-height:400px; overflow-y:auto;">
-          <div style="margin-bottom:15px;">
-            <h4>Order: ${order.orderId}</h4>
-            <p>Dealer: ${order.dealerName} | ${order.dealerLocation}</p>
-            <p>Total Amount: ₹${order.totalAmount.toLocaleString()}</p>
-          </div>
-          <hr style="margin:15px 0;" />
-          <h4>Products to Dispatch:</h4>
-          ${itemsHTML}
-          <hr style="margin:15px 0;" />
-          <h4>Dispatch Information:</h4>
-          <input type="datetime-local" id="dispatchDate" class="swal2-input" placeholder="Dispatch Date & Time" />
-          <input id="transportName" class="swal2-input" placeholder="Transport Name" />
-          <input id="vehicleNumber" class="swal2-input" placeholder="Vehicle Number" />
-          <input id="driverContact" class="swal2-input" placeholder="Driver Contact" />
-          <textarea id="dispatchRemarks" class="swal2-textarea" placeholder="Dispatch Remarks (optional)"></textarea>
-        </div>
-      `,
-      focusConfirm: false,
-      showCancelButton: true,
-      confirmButtonText: "Dispatch Order",
-      cancelButtonText: "Cancel",
-      preConfirm: () => {
-        const dispatchDate = document.getElementById("dispatchDate").value;
-        const transportName = document.getElementById("transportName").value;
-        const vehicleNumber = document.getElementById("vehicleNumber").value;
-        const driverContact = document.getElementById("driverContact").value;
-        const dispatchRemarks = document.getElementById("dispatchRemarks").value;
-
-        if (!dispatchDate || !transportName || !vehicleNumber || !driverContact) {
-          Swal.showValidationMessage('Please fill all required dispatch fields');
-          return false;
-        }
-
-        const selectedItems = order.items
-          .map((item, i) => {
-            const checked = document.getElementById(`item-${i}`).checked;
-            const serialInput = document.getElementById(`serial-${i}`).value;
-            if (checked) {
-              return {
-                ...item,
-                serialNumbers: serialInput
-                  .split(",")
-                  .map((s) => s.trim())
-                  .filter((s) => s),
-              };
-            }
-            return null;
-          })
-          .filter(Boolean);
-
-        if (selectedItems.length === 0) {
-          Swal.showValidationMessage('Please select at least one product to dispatch');
-          return false;
-        }
-
-        return {
-          dispatchDate,
-          transportName,
-          vehicleNumber,
-          driverContact,
-          dispatchRemarks,
-          items: selectedItems,
-        };
-      },
-    });
-
-    if (formValues) {
-      const remarks = `Dispatched via ${formValues.transportName} (${formValues.vehicleNumber}). Driver: ${formValues.driverContact}. Dispatch Date: ${new Date(formValues.dispatchDate).toLocaleString()}. ${formValues.dispatchRemarks ? 'Notes: ' + formValues.dispatchRemarks : ''}`;
-      await handleStatusUpdate(order._id, 'dispatch', remarks);
-    }
+  const handleDownloadInvoice = (order) => {
+    // Navigate to invoice page with order ID
+    window.open(`/order/product-invoice?orderId=${order._id}`, '_blank');
   };
 
   const handlePageChange = (page) => {
@@ -330,9 +249,19 @@ export default function DispatchOrders() {
                 {order.status === "manufacturing_completed" && (
                   <button
                     className="px-5 py-2 bg-orange-600 text-white rounded hover:bg-orange-700"
-                    onClick={() => handleDispatch(order)}
+                    onClick={() => handleDispatchRedirect(order)}
                   >
                     🚚 Dispatch Now
+                  </button>
+                )}
+                
+                {/* Invoice Download Button for dispatched and delivered orders */}
+                {(order.status === 'dispatched' || order.status === 'delivered') && (
+                  <button
+                    onClick={() => handleDownloadInvoice(order)}
+                    className="px-5 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+                  >
+                    📄 Download Invoice
                   </button>
                 )}
               </div>

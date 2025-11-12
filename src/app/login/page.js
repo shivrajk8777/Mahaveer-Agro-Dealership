@@ -5,7 +5,7 @@ import Image from 'next/image';
 
 export default function Login() {
   const router = useRouter();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(''); // Can be email or username
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -94,12 +94,12 @@ export default function Login() {
           )}
 
           <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Email or Username</label>
             <input
-              type="email"
+              type="text"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email id"
+              placeholder="Enter your email or username"
               className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-orange-300 focus:outline-none"
             />
           </div>
@@ -117,12 +117,29 @@ export default function Login() {
 
           <button
             onClick={handleLogin}
-            className="w-full bg-orange-600 hover:bg-orange-700 text-white py-3 rounded-full font-semibold transition mb-5"
+            className="w-full bg-orange-600 hover:bg-orange-700 text-white py-3 rounded-full font-semibold transition mb-4"
             disabled={loading}
           >
             {loading ? 'Logging in...' : 'Login'}
           </button>
-          <a href='./dealership-registration'>Register</a>
+          
+          <div className="text-center mb-4">
+            <a 
+              href="/forgot-password" 
+              className="text-orange-600 hover:text-orange-700 text-sm font-medium transition-colors"
+            >
+              Forgot your password?
+            </a>
+          </div>
+          
+          <div className="text-center">
+            <a 
+              href="./dealership-registration"
+              className="text-gray-600 hover:text-gray-700 text-sm transition-colors"
+            >
+              Don't have an account? Register
+            </a>
+          </div>
         </div>
       </div>
     </div>

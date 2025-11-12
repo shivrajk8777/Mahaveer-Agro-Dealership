@@ -37,33 +37,34 @@ export default function DealershipPage() {
             const result = await response.json();
             
             if (result.success) {
-                setProductOptions(result.data);
+                console.log('Products fetched:', result.products);
+                setProductOptions(result.products || []);
             } else {
                 console.error('Failed to fetch products:', result.message);
-                // Fallback to default options if API fails
+                // Fallback to default options if API fails - convert strings to objects
                 setProductOptions([
-                    "Agricultural Equipment",
-                    "Tractor Attachments", 
-                    "Sprayers",
-                    "Rotavators",
-                    "Harvesters",
-                    "Seeders",
-                    "Ploughs",
-                    "Irrigation Systems",
+                    { _id: "fallback-1", name: "Agricultural Equipment", image: null },
+                    { _id: "fallback-2", name: "Tractor Attachments", image: null }, 
+                    { _id: "fallback-3", name: "Sprayers", image: null },
+                    { _id: "fallback-4", name: "Rotavators", image: null }, 
+                    { _id: "fallback-5", name: "Harvesters", image: null },
+                    { _id: "fallback-6", name: "Seeders", image: null },
+                    { _id: "fallback-7", name: "Ploughs", image: null },
+                    { _id: "fallback-8", name: "Irrigation Systems", image: null },
                 ]);
             }
         } catch (error) {
             console.error('Error fetching products:', error);
             // Fallback to default options if API fails
             setProductOptions([
-                "Agricultural Equipment",
-                "Tractor Attachments",
-                "Sprayers", 
-                "Rotavators",
-                "Harvesters",
-                "Seeders",
-                "Ploughs",
-                "Irrigation Systems",
+                { _id: "fallback-1", name: "Agricultural Equipment", image: null },
+                { _id: "fallback-2", name: "Tractor Attachments", image: null },
+                { _id: "fallback-3", name: "Sprayers", image: null }, 
+                { _id: "fallback-4", name: "Rotavators", image: null },
+                { _id: "fallback-5", name: "Harvesters", image: null },
+                { _id: "fallback-6", name: "Seeders", image: null },
+                { _id: "fallback-7", name: "Ploughs", image: null },
+                { _id: "fallback-8", name: "Irrigation Systems", image: null },
             ]);
         } finally {
             setIsLoadingProducts(false);
@@ -415,40 +416,47 @@ export default function DealershipPage() {
                                     </div>
                                 ) : (
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-64 overflow-y-auto">
-                                        {productOptions.map((product, idx) => (
-                                            <label key={product._id || idx} className="flex items-start space-x-3 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
-                                                <input
-                                                    type="checkbox"
-                                                    value={product._id}
-                                                    checked={formData.productRange.includes(product._id)}
-                                                    onChange={() => {
-                                                        const isSelected = formData.productRange.includes(product._id);
-                                                        const updatedRange = isSelected
-                                                            ? formData.productRange.filter((item) => item !== product._id)
-                                                            : [...formData.productRange, product._id];
-                                                        setFormData({ ...formData, productRange: updatedRange });
-                                                    }}
-                                                    className="mt-1"
-                                                />
-                                                <div className="flex-1">
-                                                    <div className="flex items-center space-x-2">
-                                                        {product.image && (
-                                                            <img 
-                                                                src={product.image} 
-                                                                alt={product.name}
-                                                                className="w-8 h-8 object-cover rounded border"
-                                                            />
-                                                        )}
-                                                        <div>
-                                                            <span className="text-gray-700 text-sm font-medium">{product.name}</span>                              
+                                        {productOptions && Array.isArray(productOptions) && productOptions.map((product, idx) => {
+                                            // Handle both object and string formats safely
+                                            const productId = product?._id || product || `product-${idx}`;
+                                            const productName = product?.name || product || `Product ${idx + 1}`;
+                                            const productImage = product?.image;
+                                            
+                                            return (
+                                                <label key={productId} className="flex items-start space-x-3 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                                    <input
+                                                        type="checkbox"
+                                                        value={productId}
+                                                        checked={formData.productRange.includes(productId)}
+                                                        onChange={() => {
+                                                            const isSelected = formData.productRange.includes(productId);
+                                                            const updatedRange = isSelected
+                                                                ? formData.productRange.filter((item) => item !== productId)
+                                                                : [...formData.productRange, productId];
+                                                            setFormData({ ...formData, productRange: updatedRange });
+                                                        }}
+                                                        className="mt-1"
+                                                    />
+                                                    <div className="flex-1">
+                                                        <div className="flex items-center space-x-2">
+                                                            {productImage && (
+                                                                <img 
+                                                                    src={productImage} 
+                                                                    alt={productName}
+                                                                    className="w-8 h-8 object-cover rounded border"
+                                                                />
+                                                            )}
+                                                            <div>
+                                                                <span className="text-gray-700 text-sm font-medium">{productName}</span>                              
+                                                            </div>
                                                         </div>
                                                     </div>
-                                                </div>
-                                            </label>
-                                        ))}
+                                                </label>
+                                            );
+                                        })}
                                     </div>
                                 )}
-                                {productOptions.length === 0 && !isLoadingProducts && (
+                                {(productOptions || []).length === 0 && !isLoadingProducts && (
                                     <div className="text-center py-4 text-gray-500">
                                         No products available at the moment.
                                     </div>

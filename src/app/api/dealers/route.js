@@ -6,7 +6,7 @@ import { verifyJwt } from '@/lib/jwt';
 
 export const dynamic = 'force-dynamic';
 
-// GET /api/dealers - Fetch all dealership requests (admin/subadmin/manager only)
+// GET /api/dealers - Fetch all dealership requests (admin/subadmin/manager/manufacturing_plant/crm/service_engineer only)
 export async function GET(request) {
   try {
     await connectToDatabase();
@@ -26,8 +26,8 @@ export async function GET(request) {
 
     // Check if user has permission to view dealership requests
     const requestingUser = await User.findById(payload.id).lean();
-    if (!requestingUser || !['admin', 'subadmin', 'manager'].includes(requestingUser.role)) {
-      return NextResponse.json({ success: false, message: 'Access denied. Only admin, subadmin, and manager can view dealership requests.' }, { status: 403 });
+    if (!requestingUser || !['admin', 'subadmin', 'manager', 'manufacturing_plant', 'crm', 'service_engineer'].includes(requestingUser.role)) {
+      return NextResponse.json({ success: false, message: 'Access denied. Only admin, subadmin, manager, manufacturing_plant, crm, and service_engineer can view dealership requests.' }, { status: 403 });
     }
 
     // Fetch all dealers with user information

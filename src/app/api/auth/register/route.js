@@ -44,9 +44,10 @@ export async function POST(request) {
       return NextResponse.json({ success: false, message: 'Invalid email format' }, { status: 400 });
     }
 
-    // Validate role - only subadmin and manager can be created through this endpoint
-    if (!['subadmin', 'manager'].includes(role)) {
-      return NextResponse.json({ success: false, message: 'Invalid role. Only subadmin and manager roles are allowed.' }, { status: 400 });
+    // Validate role - allow all valid roles except admin
+    const validRoles = ['subadmin', 'manager', 'manufacturing_plant', 'crm', 'service_engineer'];
+    if (!validRoles.includes(role)) {
+      return NextResponse.json({ success: false, message: 'Invalid role. Only subadmin, manager, manufacturing_plant, crm, and service_engineer roles are allowed.' }, { status: 400 });
     }
 
     // Check if user already exists

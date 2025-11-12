@@ -198,9 +198,12 @@ export default function UserListPage() {
       role === 'admin' ? 'bg-purple-100 text-purple-700' :
       role === 'subadmin' ? 'bg-blue-100 text-blue-700' :
       role === 'manager' ? 'bg-orange-100 text-orange-700' :
+      role === 'manufacturing_plant' ? 'bg-green-100 text-green-700' :
+      role === 'crm' ? 'bg-indigo-100 text-indigo-700' :
+      role === 'service_engineer' ? 'bg-teal-100 text-teal-700' :
       'bg-gray-100 text-gray-700'
     }`}>
-      {role.charAt(0).toUpperCase() + role.slice(1)}
+      {role.charAt(0).toUpperCase() + role.slice(1).replace('_', ' ')}
     </span>
   );
 
@@ -310,11 +313,11 @@ export default function UserListPage() {
                         )}
                       </button>
                       
-                      {(user.role === 'subadmin' || user.role === 'manager') && (
+                      {user.role !== 'admin' && (
                         <button
                           onClick={() => handleEditPermissions(user.id)}
                           className="p-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition"
-                          title="Edit Permissions"
+                          title="Edit User"
                         >
                           <FaEdit />
                         </button>

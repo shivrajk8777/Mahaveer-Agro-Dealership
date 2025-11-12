@@ -31,22 +31,24 @@ export async function GET(request, { params }) {
     
     // Get pricing for this dealer-product combination
     const pricing = await DealerPricing.findOne({
-      dealer: dealerId,
-      product: productId,
+      dealerId: dealerId,
+      productId: productId,
       isActive: true
-    }).populate('dealer', 'name email company roleApplied')
-      .populate('product', 'name image price');
+    }).populate('dealerId', 'name email company roleApplied')
+      .populate('productId', 'name image dealershipPrice dealershipDiscount dealershipDiscountPrice customerPrice customerDiscount customerDiscountPrice');
     
     if (!pricing) {
-      // Return default pricing based on product base price
+      // Return default pricing based on product dealership price
       return NextResponse.json({
         success: true,
         data: {
-          dealer: dealer,
-          product: product,
-          basePrice: product.price,
-          dealerPrice: product.price * 0.9, // 10% discount for dealers
-          distributorPrice: product.price * 0.85, // 15% discount for distributors
+          dealerId: dealer,
+          productId: product,
+          dealershipPrice: product.dealershipPrice,
+          customerPrice: product.customerPrice,
+          dealerPrice: product.dealershipPrice * 0.9, // 10% discount for dealers
+          dealerDiscountedPrice: product.dealershipPrice * 0.1, // 10% discount amount
+          dealerDiscountPercentage: 10,
           isDefault: true
         }
       });

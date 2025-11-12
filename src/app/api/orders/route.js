@@ -4,6 +4,7 @@ import Order from '@/models/Order';
 import Dealer from '@/models/Dealer';
 import Product from '@/models/Product';
 import { verifyJwt } from '@/lib/jwt';
+import cloudinary from '@/lib/cloudinary';
 
 export const dynamic = 'force-dynamic';
 
@@ -108,8 +109,35 @@ export async function POST(request) {
       return NextResponse.json({ success: false, message: 'Invalid token' }, { status: 401 });
     }
 
-    const body = await request.json();
-    const { items, remarks } = body;
+    // Check content type to handle both JSON and FormData
+    const contentType = request.headers.get('content-type') || '';
+    let items, remarks, paymentData = {};
+
+    if (contentType.includes('multipart/form-data')) {
+      // Handle FormData (with payment info and file upload)
+      const formData = await request.formData();
+      
+      items = JSON.parse(formData.get('items') || '[]');
+      remarks = formData.get('remarks') || '';
+      
+      // Extract payment data
+      paymentData = {
+        screenshot: formData.get('paymentScreenshot'),
+        transactionId: formData.get('transactionId'),
+        paymentMethod: formData.get('paymentMethod'),
+        // accountName: formData.get('accountName'),
+        // accountNumber: formData.get('accountNumber'),
+        // bankName: formData.get('bankName'),
+        // ifscCode: formData.get('ifscCode'),
+        // upiId: formData.get('upiId'),
+        totalAmount: formData.get('totalAmount')
+      };
+    } else {
+      // Handle JSON (backward compatibility)
+      const body = await request.json();
+      items = body.items;
+      remarks = body.remarks;
+    }
 
     // Validate items
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -153,29 +181,74 @@ export async function POST(request) {
       console.log('Product details:', {
         id: product._id,
         name: product.name,
-        price: product.price
+        basePrice: product.basePrice
       });
 
-      const itemTotal = (product.price || 0) * item.quantity;
+      const itemTotal = (product.basePrice || 0) * item.quantity;
       totalAmount += itemTotal;
 
       processedItems.push({
         productId: product._id,
         productName: product.name || 'Unknown Product',
         quantity: item.quantity,
-        unitPrice: product.price || 0,
+        unitPrice: product.basePrice || 0,
         totalPrice: itemTotal
       });
     }
 
-    // Create order
+    // Handle payment screenshot upload if provided
+    let paymentScreenshotUrl = null;
+    if (paymentData.screenshot && paymentData.screenshot.size > 0) {
+      try {
+        const bytes = await paymentData.screenshot.arrayBuffer();
+        const buffer = Buffer.from(bytes);
+        
+        const uploadResponse = await new Promise((resolve, reject) => {
+          cloudinary.uploader.upload_stream(
+            {
+              resource_type: 'image',
+              folder: 'payment-screenshots',
+              transformation: [
+                { width: 800, height: 600, crop: 'limit' },
+                { quality: 'auto' }
+              ]
+            },
+            (error, result) => {
+              if (error) reject(error);
+              else resolve(result);
+            }
+          ).end(buffer);
+        });
+
+        paymentScreenshotUrl = uploadResponse.secure_url;
+      } catch (uploadError) {
+        console.error('Error uploading payment screenshot:', uploadError);
+        return NextResponse.json({ 
+          success: false, 
+          message: 'Failed to upload payment screenshot' 
+        }, { status: 500 });
+      }
+    }
+
+    // Create order with payment information
     const order = new Order({
       dealerId: dealer._id,
       dealerName: dealer.name || 'Unknown Dealer',
       dealerLocation: `${dealer.city || ''}, ${dealer.state || ''}`.trim() || 'Unknown Location',
       items: processedItems,
       totalAmount,
-      remarks: remarks || ''
+      remarks: remarks || '',
+      paymentInfo: {
+        screenshot: paymentScreenshotUrl,
+        transactionId: paymentData.transactionId,
+        paymentMethod: paymentData.paymentMethod,
+        // accountName: paymentData.accountName,
+        // accountNumber: paymentData.accountNumber,
+        // bankName: paymentData.bankName,
+        // ifscCode: paymentData.ifscCode,
+        // upiId: paymentData.upiId,
+        paidAmount: parseFloat(paymentData.totalAmount) || totalAmount
+      }
     });
 
     console.log('Creating order with data:', {
