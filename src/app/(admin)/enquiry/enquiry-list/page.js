@@ -7,10 +7,12 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { states, getCitiesByState } from "@/data/indiaStatesCities";
+import { MdRefresh } from "react-icons/md";
+
 
 export default function EnquiryListPage() {
   const router = useRouter();
-  
+
   const [enquiries, setEnquiries] = useState([]);
   const [products, setProducts] = useState([]);
   const [spares, setSpares] = useState([]);
@@ -22,14 +24,14 @@ export default function EnquiryListPage() {
   const [dateFilter, setDateFilter] = useState("all"); // all, today, week, year, custom
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
-  
+
   // Applied filters (actual filters being used)
   const [appliedStatusFilter, setAppliedStatusFilter] = useState("");
   const [appliedEmployeeFilter, setAppliedEmployeeFilter] = useState("");
   const [appliedDateFilter, setAppliedDateFilter] = useState("all");
   const [appliedStartDate, setAppliedStartDate] = useState("");
   const [appliedEndDate, setAppliedEndDate] = useState("");
-  
+
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -214,7 +216,7 @@ export default function EnquiryListPage() {
     setAppliedStartDate(customStartDate);
     setAppliedEndDate(customEndDate);
     setCurrentPage(1);
-    
+
     // Pass filter values directly to avoid state update delay
     fetchEnquiries({
       employeeFilter: employeeFilter,
@@ -231,16 +233,16 @@ export default function EnquiryListPage() {
     setDateFilter("all");
     setCustomStartDate("");
     setCustomEndDate("");
-    
+
     // Reset applied filters
     setAppliedStatusFilter("");
     setAppliedEmployeeFilter("");
     setAppliedDateFilter("all");
     setAppliedStartDate("");
     setAppliedEndDate("");
-    
+
     setCurrentPage(1);
-    
+
     // Fetch all enquiries with empty filters
     fetchEnquiries({
       employeeFilter: "",
@@ -252,28 +254,28 @@ export default function EnquiryListPage() {
 
   const filteredEnquiries = enquiries.filter((enquiry) => {
     // Enhanced search: customer name, enquiry number, phone
-    const matchesSearch = 
+    const matchesSearch =
       enquiry.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       enquiry.enquiryNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       enquiry.phone?.includes(searchTerm);
-    
+
     // Apply status filter
     const matchesStatus = !appliedStatusFilter || enquiry.status === appliedStatusFilter;
-    
+
     return matchesSearch && matchesStatus;
   });
 
   // Pagination logic
-  const totalPages = itemsPerPage === 'all' 
-    ? 1 
+  const totalPages = itemsPerPage === 'all'
+    ? 1
     : Math.ceil(filteredEnquiries.length / itemsPerPage);
-  
+
   const paginatedEnquiries = itemsPerPage === 'all'
     ? filteredEnquiries
     : filteredEnquiries.slice(
-        (currentPage - 1) * itemsPerPage,
-        currentPage * itemsPerPage
-      );
+      (currentPage - 1) * itemsPerPage,
+      currentPage * itemsPerPage
+    );
 
   const handlePageChange = (page) => {
     setCurrentPage(page);
@@ -296,12 +298,12 @@ export default function EnquiryListPage() {
     setEditingEnquiry(enquiry);
     setViewMode(true);
     setShowModal(true);
-    
+
     // Set available cities if state exists
     if (enquiry.state) {
       setAvailableCities(getCitiesByState(enquiry.state));
     }
-    
+
     setFormData({
       name: enquiry.name,
       email: enquiry.email || "",
@@ -323,12 +325,12 @@ export default function EnquiryListPage() {
     setEditingEnquiry(enquiry);
     setViewMode(false);
     setShowModal(true);
-    
+
     // Set available cities if state exists
     if (enquiry.state) {
       setAvailableCities(getCitiesByState(enquiry.state));
     }
-    
+
     setFormData({
       name: enquiry.name,
       email: enquiry.email || "",
@@ -374,7 +376,7 @@ export default function EnquiryListPage() {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    
+
     // If state changes, update available cities and reset city
     if (name === 'state') {
       const cities = getCitiesByState(value);
@@ -427,7 +429,7 @@ export default function EnquiryListPage() {
   const handleProductQuantityChange = (index, quantity) => {
     const updatedProducts = [...selectedProducts];
     const quantityValue = parseInt(quantity) || 1;
-    
+
     if (quantityValue < 1) {
       Swal.fire("Error", "Quantity must be at least 1", "error");
       return;
@@ -440,7 +442,7 @@ export default function EnquiryListPage() {
   const handleProductDiscountChange = (index, discount) => {
     const updatedProducts = [...selectedProducts];
     const discountValue = parseFloat(discount) || 0;
-    
+
     if (discountValue < 0 || discountValue > 100) {
       Swal.fire("Error", "Discount must be between 0 and 100%", "error");
       return;
@@ -451,7 +453,7 @@ export default function EnquiryListPage() {
     const discountAmount = (basePrice * discountValue / 100);
     updatedProducts[index].discountAmount = discountAmount;
     updatedProducts[index].finalPrice = basePrice - discountAmount;
-    
+
     setSelectedProducts(updatedProducts);
   };
 
@@ -459,7 +461,7 @@ export default function EnquiryListPage() {
     const updatedProducts = [...selectedProducts];
     const discountAmountValue = parseFloat(discountAmount) || 0;
     const basePrice = updatedProducts[index].basePrice;
-    
+
     if (discountAmountValue < 0 || discountAmountValue > basePrice) {
       Swal.fire("Error", "Discount amount cannot be negative or greater than base price", "error");
       return;
@@ -470,7 +472,7 @@ export default function EnquiryListPage() {
     updatedProducts[index].discountPercent = parseFloat(discountPercent.toFixed(2));
     updatedProducts[index].discountAmount = discountAmountValue;
     updatedProducts[index].finalPrice = basePrice - discountAmountValue;
-    
+
     setSelectedProducts(updatedProducts);
   };
 
@@ -510,7 +512,7 @@ export default function EnquiryListPage() {
   const handleSpareQuantityChange = (index, quantity) => {
     const updatedSpares = [...selectedSpares];
     const quantityValue = parseInt(quantity) || 1;
-    
+
     if (quantityValue < 1) {
       Swal.fire("Error", "Quantity must be at least 1", "error");
       return;
@@ -523,7 +525,7 @@ export default function EnquiryListPage() {
   const handleSpareDiscountChange = (index, discount) => {
     const updatedSpares = [...selectedSpares];
     const discountValue = parseFloat(discount) || 0;
-    
+
     if (discountValue < 0 || discountValue > 100) {
       Swal.fire("Error", "Discount must be between 0 and 100%", "error");
       return;
@@ -534,7 +536,7 @@ export default function EnquiryListPage() {
     const discountAmount = (basePrice * discountValue / 100);
     updatedSpares[index].discountAmount = discountAmount;
     updatedSpares[index].finalPrice = basePrice - discountAmount;
-    
+
     setSelectedSpares(updatedSpares);
   };
 
@@ -542,7 +544,7 @@ export default function EnquiryListPage() {
     const updatedSpares = [...selectedSpares];
     const discountAmountValue = parseFloat(discountAmount) || 0;
     const basePrice = updatedSpares[index].basePrice;
-    
+
     if (discountAmountValue < 0 || discountAmountValue > basePrice) {
       Swal.fire("Error", "Discount amount cannot be negative or greater than base price", "error");
       return;
@@ -553,7 +555,7 @@ export default function EnquiryListPage() {
     updatedSpares[index].discountPercent = parseFloat(discountPercent.toFixed(2));
     updatedSpares[index].discountAmount = discountAmountValue;
     updatedSpares[index].finalPrice = basePrice - discountAmountValue;
-    
+
     setSelectedSpares(updatedSpares);
   };
 
@@ -825,7 +827,7 @@ export default function EnquiryListPage() {
   const exportToPDF = () => {
     const doc = new jsPDF('l', 'mm', 'a4');
     doc.text("Enquiry List", 14, 10);
-    
+
     autoTable(doc, {
       head: [["Enquiry #", "Name", "Phone", "Status", "Products", "Spares", "Items", "Total", "Employee", "Date"]],
       body: filteredEnquiries.map((e) => [
@@ -873,16 +875,43 @@ export default function EnquiryListPage() {
   return (
     <div className="p-6">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold text-orange-600 mb-2">Enquiry Management</h1>
-        
+
+        <div className="flex flex-col md:flex-row justify-between items-center gap-4 mt-4">
+          <div className="flex flex-wrap items-center justify-between w-full mb-4">
+            <h4 className="text-2xl font-bold text-orange-600 mb-2">Enquiry Management</h4>          
+            <div className="flex gap-2">
+              <button
+                onClick={handleOpenAddModal}
+                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition"
+              >
+                <FaPlus /> Add Enquiry
+              </button>
+              <button
+                onClick={exportToExcel}
+                className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition"
+              >
+                <FaFileExcel /> Excel
+              </button>
+              <button
+                onClick={exportToPDF}
+                className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition"
+              >
+                <FaFilePdf /> PDF
+              </button>
+            </div>
+
+          </div>
+        </div>
+
+
         <div className="flex flex-col md:flex-row justify-between items-center gap-4 mt-4">
           <div className="flex flex-wrap items-center gap-4 w-full md:w-auto">
             <div className="relative">
               <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
-                placeholder="Search by Name, Enquiry ID, Phone..."
-                className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent w-80"
+                placeholder="Search"
+                className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent w-50"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -959,34 +988,19 @@ export default function EnquiryListPage() {
             </button>
             <button
               onClick={handleRemoveFilters}
+              title=" Remove Filter"
               className="flex items-center gap-2 bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg transition font-medium"
             >
-              <FaTimes /> Remove Filter
+              <MdRefresh size={25}/>
+
             </button>
           </div>
 
-          <div className="flex gap-2">
-            <button
-              onClick={exportToExcel}
-              className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition"
-            >
-              <FaFileExcel /> Excel
-            </button>
-            <button
-              onClick={exportToPDF}
-              className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition"
-            >
-              <FaFilePdf /> PDF
-            </button>
-            <button
-              onClick={handleOpenAddModal}
-              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition"
-            >
-              <FaPlus /> Add Enquiry
-            </button>
-          </div>
+
         </div>
       </div>
+
+
 
       {/* Enquiries Table */}
       <div className="overflow-x-auto bg-white rounded-xl shadow-xl border border-orange-200">
@@ -1032,7 +1046,7 @@ export default function EnquiryListPage() {
                   </td>
                   <td className="px-6 py-4">
                     <span className="text-purple-600 font-medium">
-                      {enquiry.assignedTo 
+                      {enquiry.assignedTo
                         ? (enquiry.assignedTo.name || `${enquiry.assignedTo.firstName} ${enquiry.assignedTo.lastName}`)
                         : 'Not Assigned'
                       }
@@ -1058,7 +1072,7 @@ export default function EnquiryListPage() {
                       <button
                         className="text-purple-500 hover:text-purple-700 transition transform hover:scale-110"
                         onClick={() => router.push(`/enquiry/brochure/${enquiry._id}`)}
-                        title="Generate Brochure"
+                        title="Generate Quotation Bill"
                       >
                         <FaFileInvoice size={18} />
                       </button>
@@ -1085,13 +1099,13 @@ export default function EnquiryListPage() {
                           >
                             <FaEdit size={18} />
                           </button>
-                          <button
+                          {/* <button
                             className="text-red-500 hover:text-red-700 transition transform hover:scale-110"
                             onClick={() => handleDelete(enquiry)}
                             title="Delete enquiry"
                           >
                             <FaTrash size={18} />
-                          </button>
+                          </button> */}
                         </>
                       )}
                       {enquiry.status === 'under-review' && (
@@ -1137,11 +1151,10 @@ export default function EnquiryListPage() {
               <button
                 onClick={() => handlePageChange(currentPage - 1)}
                 disabled={currentPage === 1}
-                className={`px-3 py-1 rounded-lg ${
-                  currentPage === 1
-                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                    : 'bg-orange-500 text-white hover:bg-orange-600'
-                }`}
+                className={`px-3 py-1 rounded-lg ${currentPage === 1
+                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                  : 'bg-orange-500 text-white hover:bg-orange-600'
+                  }`}
               >
                 Previous
               </button>
@@ -1159,11 +1172,10 @@ export default function EnquiryListPage() {
                       <button
                         key={page}
                         onClick={() => handlePageChange(page)}
-                        className={`px-3 py-1 rounded-lg ${
-                          currentPage === page
-                            ? 'bg-orange-500 text-white'
-                            : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                        }`}
+                        className={`px-3 py-1 rounded-lg ${currentPage === page
+                          ? 'bg-orange-500 text-white'
+                          : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                          }`}
                       >
                         {page}
                       </button>
@@ -1178,11 +1190,10 @@ export default function EnquiryListPage() {
               <button
                 onClick={() => handlePageChange(currentPage + 1)}
                 disabled={currentPage === totalPages}
-                className={`px-3 py-1 rounded-lg ${
-                  currentPage === totalPages
-                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                    : 'bg-orange-500 text-white hover:bg-orange-600'
-                }`}
+                className={`px-3 py-1 rounded-lg ${currentPage === totalPages
+                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                  : 'bg-orange-500 text-white hover:bg-orange-600'
+                  }`}
               >
                 Next
               </button>
@@ -1198,7 +1209,7 @@ export default function EnquiryListPage() {
             <h2 className="text-xl font-bold text-orange-700 mb-4">
               {viewMode ? `View Enquiry - ${editingEnquiry?.enquiryNumber || ''}` : editingEnquiry ? `Edit Enquiry - ${editingEnquiry?.enquiryNumber || ''}` : 'Add New Enquiry'}
             </h2>
-            
+
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -1338,7 +1349,7 @@ export default function EnquiryListPage() {
               {/* Products Section */}
               <div className="border-t pt-4">
                 <h3 className="text-lg font-semibold text-gray-700 mb-3">Products</h3>
-                
+
                 {!viewMode && (
                   <div className="mb-4">
                     <label className="block text-sm font-medium text-gray-600 mb-1">Add Product</label>
@@ -1387,7 +1398,7 @@ export default function EnquiryListPage() {
                             </button>
                           )}
                         </div>
-                        
+
                         <div className="grid grid-cols-2 md:grid-cols-6 gap-3 text-sm">
                           <div>
                             <label className="text-gray-600">Quantity</label>
@@ -1465,7 +1476,7 @@ export default function EnquiryListPage() {
               {/* Spares Section */}
               <div className="border-t pt-4">
                 <h3 className="text-lg font-semibold text-gray-700 mb-3">Spares</h3>
-                
+
                 {!viewMode && (
                   <div className="mb-4 space-y-3">
                     <div>
@@ -1484,7 +1495,7 @@ export default function EnquiryListPage() {
                         ))}
                       </select>
                     </div>
-                    
+
                     <div>
                       <label className="block text-sm font-medium text-gray-600 mb-1">Add Spare</label>
                       <select
@@ -1538,7 +1549,7 @@ export default function EnquiryListPage() {
                             </button>
                           )}
                         </div>
-                        
+
                         <div className="grid grid-cols-2 md:grid-cols-6 gap-3 text-sm">
                           <div>
                             <label className="text-gray-600">Quantity</label>
@@ -1623,7 +1634,7 @@ export default function EnquiryListPage() {
                         ₹{calculateTotal().toFixed(2)}
                       </span>
                     </div>
-                    
+
                     {/* Advance Payment Input */}
                     <div className="border-t border-orange-300 pt-3 mt-3">
                       <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1642,7 +1653,7 @@ export default function EnquiryListPage() {
                         placeholder="Enter advance amount"
                       />
                     </div>
-                    
+
                     {/* Remaining Amount Display */}
                     {formData.advancePayment > 0 && (
                       <div className="flex justify-between items-center mt-3 pt-3 border-t border-orange-300">
@@ -1696,7 +1707,7 @@ export default function EnquiryListPage() {
             <h2 className="text-xl font-bold text-orange-700 mb-4">
               Assign Enquiry - {assigningEnquiry?.enquiryNumber}
             </h2>
-            
+
             <div className="mb-4">
               <p className="text-sm text-gray-600 mb-2">
                 <strong>Customer:</strong> {assigningEnquiry?.name}
@@ -1704,7 +1715,7 @@ export default function EnquiryListPage() {
               <p className="text-sm text-gray-600 mb-4">
                 <strong>Phone:</strong> {assigningEnquiry?.phone}
               </p>
-              
+
               <label className="block text-sm font-medium text-gray-600 mb-2">
                 Assign to Employee *
               </label>
@@ -1720,7 +1731,7 @@ export default function EnquiryListPage() {
                   </option>
                 ))}
               </select>
-              
+
               {assigningEnquiry?.assignedTo && (
                 <p className="text-xs text-gray-500 mt-2">
                   Currently assigned to: {assigningEnquiry.assignedTo.firstName} {assigningEnquiry.assignedTo.lastName}
@@ -1754,7 +1765,7 @@ export default function EnquiryListPage() {
             <h2 className="text-xl font-bold text-indigo-700 mb-4">
               Schedule Notification - {schedulingEnquiry?.enquiryNumber}
             </h2>
-            
+
             <div className="mb-4 space-y-4">
               <div>
                 <p className="text-sm text-gray-600 mb-2">
@@ -1764,7 +1775,7 @@ export default function EnquiryListPage() {
                   <strong>Phone:</strong> {schedulingEnquiry?.phone}
                 </p>
               </div>
-              
+
               {currentUser?.role === 'admin' && (
                 <div>
                   <label className="block text-sm font-medium text-gray-600 mb-2">
@@ -1784,7 +1795,7 @@ export default function EnquiryListPage() {
                   </select>
                 </div>
               )}
-              
+
               {currentUser?.role !== 'admin' && (
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                   <p className="text-sm text-blue-800">
