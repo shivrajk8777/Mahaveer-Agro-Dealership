@@ -107,7 +107,7 @@ export async function PUT(request, { params }) {
 
     const { id } = await params;
     const body = await request.json();
-    const { name, email, phone, address, city, state, pincode, status, message, notes, products, advancePayment } = body;
+    const { name, email, phone, address, city, state, pincode, status, message, notes, products, spares, advancePayment } = body;
 
     // Validation
     if (!name || !email || !phone || !message) {
@@ -148,7 +148,36 @@ export async function PUT(request, { params }) {
           quantity: quantity,
           basePrice: parseFloat(prod.basePrice),
           discountPercent: parseFloat(prod.discountPercent) || 0,
+          discountAmount: parseFloat(prod.discountAmount) || 0,
           finalPrice: parseFloat(prod.finalPrice),
+        });
+      }
+    }
+
+    // Validate spares if provided
+    const enquirySpares = [];
+    if (spares && Array.isArray(spares) && spares.length > 0) {
+      for (const spr of spares) {
+        if (!spr.spare || !spr.basePrice || spr.finalPrice === undefined) {
+          return NextResponse.json(
+            { success: false, message: 'Invalid spare data' },
+            { status: 400 }
+          );
+        }
+        const quantity = parseInt(spr.quantity) || 1;
+        if (quantity < 1) {
+          return NextResponse.json(
+            { success: false, message: 'Spare quantity must be at least 1' },
+            { status: 400 }
+          );
+        }
+        enquirySpares.push({
+          spare: spr.spare,
+          quantity: quantity,
+          basePrice: parseFloat(spr.basePrice),
+          discountPercent: parseFloat(spr.discountPercent) || 0,
+          discountAmount: parseFloat(spr.discountAmount) || 0,
+          finalPrice: parseFloat(spr.finalPrice),
         });
       }
     }
@@ -165,6 +194,7 @@ export async function PUT(request, { params }) {
     enquiry.message = message.trim();
     enquiry.notes = notes?.trim() || '';
     enquiry.products = enquiryProducts;
+    enquiry.spares = enquirySpares;
     enquiry.advancePayment = parseFloat(advancePayment) || 0;
     enquiry.updatedBy = decoded.id;
 

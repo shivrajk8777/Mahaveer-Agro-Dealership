@@ -93,6 +93,14 @@ export default function MenuPermissionPage() {
       ]
     },
     { 
+      label: "Dealer Management", 
+      value: "DealerManagement", 
+      children: [
+        { label: "Dealer List", value: "DealerManagement.DealerList" },
+        { label: "Add Dealer Info", value: "DealerManagement.AddDealerInfo" },
+      ]
+    },
+    { 
       label: "Product Range", 
       value: "ProductRange", 
       children: [

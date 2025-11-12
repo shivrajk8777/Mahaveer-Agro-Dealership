@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Spare from '@/models/Spare';
 import User from '@/models/User';
+import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 import cloudinary from '@/lib/cloudinary';
 
@@ -24,59 +25,33 @@ export async function GET(request) {
       ];
     }
 
-    // Fetch spares with proper population
+    // Fetch spares with proper population using dynamic refs
     const allSpares = await Spare.find({})
       .populate({
         path: 'createdBy',
-        select: 'name email'
+        select: 'name email firstName lastName'
       })
       .populate({
         path: 'updatedBy',
-        select: 'name email'
+        select: 'name email firstName lastName'
       })
       .populate({
         path: 'product',
         select: 'name'
       })
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
         
-    // Convert to plain objects and ensure population worked
-    const sparesWithUsers = await Promise.all(
-      allSpares.map(async (spare) => {
-        const spareObj = spare.toObject();
-        
-        // If population didn't work, manually fetch user data
-        if (spareObj.createdBy && typeof spareObj.createdBy === 'string') {
-          try {
-            const creator = await User.findById(spareObj.createdBy).select('name email').lean();
-            spareObj.createdBy = creator;
-          } catch (error) {
-            console.log('Error fetching creator:', error);
-            spareObj.createdBy = null;
-          }
-        }
-        
-        if (spareObj.updatedBy && typeof spareObj.updatedBy === 'string') {
-          try {
-            const updater = await User.findById(spareObj.updatedBy).select('name email').lean();
-            spareObj.updatedBy = updater;
-          } catch (error) {
-            console.log('Error fetching updater:', error);
-            spareObj.updatedBy = null;
-          }
-        }
-        
-        return spareObj;
-      })
-    );
-
-    console.log('Fetched spares with creator/updater info:', sparesWithUsers.map(s => ({
-      name: s.name,
-      createdBy: s.createdBy,
-      updatedBy: s.updatedBy,
-      createdByType: typeof s.createdBy,
-      updatedByType: typeof s.updatedBy
-    })));
+    // Format employee names (combine firstName + lastName)
+    const sparesWithUsers = allSpares.map(spare => {
+      if (spare.createdBy && spare.createdBy.firstName) {
+        spare.createdBy.name = `${spare.createdBy.firstName} ${spare.createdBy.lastName}`;
+      }
+      if (spare.updatedBy && spare.updatedBy.firstName) {
+        spare.updatedBy.name = `${spare.updatedBy.firstName} ${spare.updatedBy.lastName}`;
+      }
+      return spare;
+    });
 
     return NextResponse.json({
       success: true,
@@ -113,6 +88,16 @@ export async function POST(request) {
         { success: false, message: 'Invalid or expired token' },
         { status: 401 }
       );
+    }
+    
+    // Determine if user is admin or employee
+    let userModel = 'User';
+    const user = await User.findById(decoded.id);
+    if (!user) {
+      const employee = await Employee.findById(decoded.id);
+      if (employee) {
+        userModel = 'Employee';
+      }
     }
 
     const formData = await request.formData();
@@ -198,6 +183,7 @@ export async function POST(request) {
       customerDiscountPrice: parseFloat(customerDiscountPrice),
       gst: parseFloat(gst),
       createdBy: decoded.id,
+      createdByModel: userModel,
     });
 
     await spare.save();

@@ -22,6 +22,11 @@ const EnquiryProductSchema = new mongoose.Schema({
     min: 0,
     max: 100,
   },
+  discountAmount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
   finalPrice: {
     type: Number,
     required: true,
@@ -49,6 +54,11 @@ const EnquirySpareSchema = new mongoose.Schema({
     default: 0,
     min: 0,
     max: 100,
+  },
+  discountAmount: {
+    type: Number,
+    default: 0,
+    min: 0,
   },
   finalPrice: {
     type: Number,

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import User from '@/models/User';
+import Employee from '@/models/Employee';
+import ProductCategory from '@/models/ProductCategory';
 import { verifyJwt } from '@/lib/jwt';
 import cloudinary from '@/lib/cloudinary';
 
@@ -78,7 +80,7 @@ export async function GET(request) {
       // await Product.insertMany(sampleProducts);
       // console.log('Sample products created successfully');
 
-      // Fetch all products with proper population
+      // Fetch all products with proper population using dynamic refs
       const Product = await getProductModel();
       const allProducts = await Product.find({})
         .populate({
@@ -87,51 +89,25 @@ export async function GET(request) {
         })
         .populate({
           path: 'createdBy',
-          select: 'name email'
+          select: 'name email firstName lastName'
         })
         .populate({
           path: 'updatedBy',
-          select: 'name email'
+          select: 'name email firstName lastName'
         })
-        .sort({ createdAt: -1 });
+        .sort({ createdAt: -1 })
+        .lean();
         
-      // Convert to plain objects and ensure population worked
-      const productsWithUsers = await Promise.all(
-        allProducts.map(async (product) => {
-          const productObj = product.toObject();
-          
-          // If population didn't work, manually fetch user data
-          if (productObj.createdBy && typeof productObj.createdBy === 'string') {
-            try {
-              const creator = await User.findById(productObj.createdBy).select('name email').lean();
-              productObj.createdBy = creator;
-            } catch (error) {
-              console.log('Error fetching creator:', error);
-              productObj.createdBy = null;
-            }
-          }
-          
-          if (productObj.updatedBy && typeof productObj.updatedBy === 'string') {
-            try {
-              const updater = await User.findById(productObj.updatedBy).select('name email').lean();
-              productObj.updatedBy = updater;
-            } catch (error) {
-              console.log('Error fetching updater:', error);
-              productObj.updatedBy = null;
-            }
-          }
-          
-          return productObj;
-        })
-      );
-      
-      console.log('Fetched products with creator/updater info:', productsWithUsers.map(p => ({
-        name: p.name,
-        createdBy: p.createdBy,
-        updatedBy: p.updatedBy,
-        createdByType: typeof p.createdBy,
-        updatedByType: typeof p.updatedBy
-      })));
+      // Format employee names (combine firstName + lastName)
+      const productsWithUsers = allProducts.map(product => {
+        if (product.createdBy && product.createdBy.firstName) {
+          product.createdBy.name = `${product.createdBy.firstName} ${product.createdBy.lastName}`;
+        }
+        if (product.updatedBy && product.updatedBy.firstName) {
+          product.updatedBy.name = `${product.updatedBy.firstName} ${product.updatedBy.lastName}`;
+        }
+        return product;
+      });
       
       return NextResponse.json({
         success: true,
@@ -171,6 +147,16 @@ export async function POST(request) {
         { success: false, message: 'Invalid token' },
         { status: 401 }
       );
+    }
+    
+    // Determine if user is admin or employee
+    let userModel = 'User';
+    const user = await User.findById(decoded.id);
+    if (!user) {
+      const employee = await Employee.findById(decoded.id);
+      if (employee) {
+        userModel = 'Employee';
+      }
     }
     
     const formData = await request.formData();
@@ -267,6 +253,7 @@ export async function POST(request) {
       hsnCode: hsnCode.trim(),
       image: uploadResponse.secure_url,
       createdBy: decoded.id,
+      createdByModel: userModel,
       description: typeof description === 'string' ? description.trim() : ''
     };
     

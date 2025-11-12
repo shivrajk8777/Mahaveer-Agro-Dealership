@@ -31,9 +31,11 @@ export async function GET(request) {
     // Get user to check role
     let user = await User.findById(decoded.id).select('role');
     let isEmployee = false;
+    let employee = null;
+    let hasEnquiryReviewPermission = false;
     
     if (!user) {
-      const employee = await Employee.findById(decoded.id).select('_id');
+      employee = await Employee.findById(decoded.id).populate('role', 'menuPermissions');
       if (!employee) {
         return NextResponse.json(
           { success: false, message: 'User not found' },
@@ -41,18 +43,29 @@ export async function GET(request) {
         );
       }
       isEmployee = true;
+      
+      // Check if employee has "enquiry review" menu permission
+      if (employee.role && employee.role.menuPermissions) {
+        hasEnquiryReviewPermission = employee.role.menuPermissions.includes('EnquiryManagement.EnquiryReview');
+      }
     }
 
-    // Build query - admin sees all under-review, employees see only assigned to them
+    // Build query - admin and employees with permission see all under-review, others see only assigned
     const query = { 
       isActive: true,
       status: 'under-review'
     };
     
-    if (isEmployee || user?.role === 'employee') {
-      // Employees only see enquiries assigned to them
+    // If admin or employee with enquiry-review permission, see all enquiries
+    // Otherwise, employees only see enquiries assigned to them
+    if (isEmployee && !hasEnquiryReviewPermission) {
+      // Regular employees only see enquiries assigned to them
+      query.assignedTo = decoded.id;
+    } else if (user?.role === 'employee') {
+      // User model employees only see enquiries assigned to them
       query.assignedTo = decoded.id;
     }
+    // Admin and employees with enquiry-review permission see all (no assignedTo filter)
 
     // Fetch enquiries with role-based filtering
     let enquiries = await Enquiry.find(query)

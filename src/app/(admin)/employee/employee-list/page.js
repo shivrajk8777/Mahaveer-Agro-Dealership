@@ -287,7 +287,7 @@ export default function EmployeeListPage() {
         <table className="min-w-full text-left text-sm text-gray-700">
           <thead className="bg-gray-100 border-b">
             <tr>
-              {["UserName", "Firstname", "Lastname", "Email", "PhoneNumber", "Action"].map((head) => (
+              {["UserName", "Name", "Email", "PhoneNumber", "Role", "Action"].map((head) => (
                 <th key={head} className="px-6 py-3 font-medium text-gray-700">{head}</th>
               ))}
             </tr>
@@ -300,10 +300,14 @@ export default function EmployeeListPage() {
                   className="border-b hover:bg-gray-50 transition"
                 >
                   <td className="px-6 py-4">{employee.userName}</td>
-                  <td className="px-6 py-4">{employee.firstName}</td>
-                  <td className="px-6 py-4">{employee.lastName}</td>
+                  <td className="px-6 py-4 font-semibold">{employee.firstName} {employee.lastName}</td>
                   <td className="px-6 py-4">{employee.email}</td>
                   <td className="px-6 py-4">{employee.phoneNumber || '-'}</td>
+                  <td className="px-6 py-4">
+                    <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800">
+                      {employee.role?.roleName || 'No Role'}
+                    </span>
+                  </td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2">
                       <button

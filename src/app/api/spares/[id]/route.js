@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Spare from '@/models/Spare';
 import User from '@/models/User';
+import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 import cloudinary from '@/lib/cloudinary';
 
@@ -10,7 +11,10 @@ export async function GET(request, { params }) {
   try {
     await connectToDatabase();
     
-    const spare = await Spare.findById(params.id)
+    // Await params in Next.js 15
+    const { id } = await params;
+    
+    const spare = await Spare.findById(id)
       .populate('createdBy', 'name email')
       .populate('updatedBy', 'name email');
 
@@ -39,6 +43,9 @@ export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
     
+    // Await params in Next.js 15
+    const { id } = await params;
+    
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
       return NextResponse.json(
@@ -54,13 +61,38 @@ export async function PUT(request, { params }) {
         { status: 401 }
       );
     }
+    
+    // Determine if user is admin or employee
+    let userModel = 'User';
+    const user = await User.findById(decoded.id);
+    if (!user) {
+      const employee = await Employee.findById(decoded.id);
+      if (employee) {
+        userModel = 'Employee';
+      }
+    }
 
-    const spare = await Spare.findById(params.id);
+    const spare = await Spare.findById(id);
     if (!spare) {
       return NextResponse.json(
         { success: false, message: 'Spare not found' },
         { status: 404 }
       );
+    }
+    
+    // For backward compatibility: if old spare doesn't have createdByModel, set it
+    if (!spare.createdByModel && spare.createdBy) {
+      const creator = await User.findById(spare.createdBy);
+      if (creator) {
+        spare.createdByModel = 'User';
+      } else {
+        const employeeCreator = await Employee.findById(spare.createdBy);
+        if (employeeCreator) {
+          spare.createdByModel = 'Employee';
+        } else {
+          spare.createdByModel = 'User'; // Default fallback
+        }
+      }
     }
 
     const formData = await request.formData();
@@ -146,6 +178,7 @@ export async function PUT(request, { params }) {
     spare.discountedPrice = parseFloat(finalDiscountedPrice);
     spare.price = parseFloat(finalBasePrice); // Keep for backward compatibility
     spare.updatedBy = decoded.id; // Set the user who is updating
+    spare.updatedByModel = userModel; // Set the model type
     spare.updatedAt = new Date(); // Ensure updatedAt is set
 
     console.log('Updating spare with updatedBy:', decoded.id);
@@ -174,6 +207,9 @@ export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
     
+    // Await params in Next.js 15
+    const { id } = await params;
+    
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
       return NextResponse.json(
@@ -190,7 +226,7 @@ export async function DELETE(request, { params }) {
       );
     }
 
-    const spare = await Spare.findById(params.id);
+    const spare = await Spare.findById(id);
     if (!spare) {
       return NextResponse.json(
         { success: false, message: 'Spare not found' },
@@ -198,7 +234,7 @@ export async function DELETE(request, { params }) {
       );
     }
 
-    await Spare.findByIdAndDelete(params.id);
+    await Spare.findByIdAndDelete(id);
 
     return NextResponse.json({
       success: true,

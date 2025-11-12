@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
+import User from '@/models/User';
+import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 import cloudinary from '@/lib/cloudinary';
 
@@ -14,8 +16,11 @@ export async function GET(request, { params }) {
   try {
     await connectToDatabase();
     
+    // Await params in Next.js 15
+    const { id } = await params;
+    
     const Product = await getProductModel();
-    const product = await Product.findById(params.id)
+    const product = await Product.findById(id)
       .populate('category', 'name description')
       .populate('createdBy', 'name email');
 
@@ -45,6 +50,9 @@ export async function PUT(request, { params }) {
     await connectToDatabase();
     const Product = await getProductModel();
     
+    // Await params in Next.js 15
+    const { id } = await params;
+    
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
       return NextResponse.json(
@@ -60,13 +68,38 @@ export async function PUT(request, { params }) {
         { status: 401 }
       );
     }
+    
+    // Determine if user is admin or employee
+    let userModel = 'User';
+    const user = await User.findById(decoded.id);
+    if (!user) {
+      const employee = await Employee.findById(decoded.id);
+      if (employee) {
+        userModel = 'Employee';
+      }
+    }
 
-    const product = await Product.findById(params.id);
+    const product = await Product.findById(id);
     if (!product || !product.isActive) {
       return NextResponse.json(
         { success: false, message: 'Product not found' },
         { status: 404 }
       );
+    }
+    
+    // For backward compatibility: if old product doesn't have createdByModel, set it
+    if (!product.createdByModel && product.createdBy) {
+      const creator = await User.findById(product.createdBy);
+      if (creator) {
+        product.createdByModel = 'User';
+      } else {
+        const employeeCreator = await Employee.findById(product.createdBy);
+        if (employeeCreator) {
+          product.createdByModel = 'Employee';
+        } else {
+          product.createdByModel = 'User'; // Default fallback
+        }
+      }
     }
 
     const formData = await request.formData();
@@ -140,6 +173,7 @@ export async function PUT(request, { params }) {
     product.gst = parseFloat(gst);
     product.hsnCode = hsnCode.trim();
     product.updatedBy = decoded.id; // Set the user who is updating
+    product.updatedByModel = userModel; // Set the model type
     
     if (typeof description === 'string') {
       product.description = description.trim();
@@ -189,14 +223,23 @@ export async function PUT(request, { params }) {
     await product.save();
     await product.populate([
       { path: 'category', select: 'name description' },
-      { path: 'createdBy', select: 'name email' },
-      { path: 'updatedBy', select: 'name email' }
+      { path: 'createdBy', select: 'name email firstName lastName' },
+      { path: 'updatedBy', select: 'name email firstName lastName' }
     ]);
+    
+    // Format employee names
+    const productObj = product.toObject();
+    if (productObj.createdBy && productObj.createdBy.firstName) {
+      productObj.createdBy.name = `${productObj.createdBy.firstName} ${productObj.createdBy.lastName}`;
+    }
+    if (productObj.updatedBy && productObj.updatedBy.firstName) {
+      productObj.updatedBy.name = `${productObj.updatedBy.firstName} ${productObj.updatedBy.lastName}`;
+    }
 
     return NextResponse.json({
       success: true,
       message: 'Product updated successfully',
-      data: product,
+      data: productObj,
     });
 
   } catch (error) {
@@ -273,6 +316,9 @@ export async function DELETE(request, { params }) {
     await connectToDatabase();
     const Product = await getProductModel();
     
+    // Await params in Next.js 15
+    const { id } = await params;
+    
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
       return NextResponse.json(
@@ -289,7 +335,7 @@ export async function DELETE(request, { params }) {
       );
     }
 
-    const product = await Product.findById(params.id);
+    const product = await Product.findById(id);
     if (!product || !product.isActive) {
       return NextResponse.json(
         { success: false, message: 'Product not found' },
