@@ -550,6 +550,7 @@ export default function EnquiryReviewPage() {
         quantity: p.quantity || 1,
         basePrice: p.basePrice,
         discountPercent: p.discountPercent,
+        discountAmount: p.discountAmount || 0,
         finalPrice: p.finalPrice,
       }));
       const sparesData = selectedSpares.map(s => ({
@@ -557,6 +558,7 @@ export default function EnquiryReviewPage() {
         quantity: s.quantity || 1,
         basePrice: s.basePrice,
         discountPercent: s.discountPercent,
+        discountAmount: s.discountAmount || 0,
         finalPrice: s.finalPrice,
       }));
 
@@ -1026,35 +1028,13 @@ export default function EnquiryReviewPage() {
                       >
                         <FaClock size={18} />
                       </button>
-                      {currentUser?.role === 'admin' && (
-                        <button
-                          className="text-green-500 hover:text-green-700 transition transform hover:scale-110"
-                          onClick={() => handleOpenAssignModal(enquiry)}
-                          title="Assign to Employee"
-                        >
-                          <FaUserPlus size={18} />
-                        </button>
-                      )}
-                      {enquiry.status !== 'under-review' ? (
-                        <>
-                          <button
-                            className="text-green-500 hover:text-green-700 transition transform hover:scale-110"
-                            onClick={() => handleForwardToReview(enquiry)}
-                            title="Forward to Review"
-                          >
-                            <FaArrowRight size={18} />
-                          </button>
-                          <button
-                            className="text-orange-500 hover:text-orange-700 transition transform hover:scale-110"
-                            onClick={() => handleEdit(enquiry)}
-                            title="Edit enquiry"
-                          >
-                            <FaEdit size={18} />
-                          </button>
-                        </>
-                      ) : (
-                        <span className="text-sm text-gray-500 italic">Under Review</span>
-                      )}
+                      <button
+                        className="text-orange-500 hover:text-orange-700 transition transform hover:scale-110"
+                        onClick={() => handleEdit(enquiry)}
+                        title="Edit enquiry"
+                      >
+                        <FaEdit size={18} />
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -1159,24 +1139,27 @@ export default function EnquiryReviewPage() {
                   <input
                     type="text"
                     name="name"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
                     value={formData.name}
                     onChange={handleInputChange}
-                    disabled={isSubmitting || viewMode}
+                    disabled={isSubmitting || viewMode || editingEnquiry}
                     required
                   />
+                  {editingEnquiry && !viewMode && (
+                    <p className="text-xs text-gray-500 mt-1">Customer info cannot be edited</p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1">Email *</label>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Email</label>
                   <input
                     type="email"
                     name="email"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
                     value={formData.email}
                     onChange={handleInputChange}
-                    disabled={isSubmitting || viewMode}
-                    required
+                    disabled={isSubmitting || viewMode || editingEnquiry}
+                    placeholder="Optional"
                   />
                 </div>
 
@@ -1185,77 +1168,83 @@ export default function EnquiryReviewPage() {
                   <input
                     type="text"
                     name="phone"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
                     value={formData.phone}
                     onChange={handleInputChange}
-                    disabled={isSubmitting || viewMode}
+                    disabled={isSubmitting || viewMode || editingEnquiry}
                     required
+                    maxLength="10"
+                    pattern="[0-9]{10}"
+                    title="Please enter a valid 10-digit phone number"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1">Address</label>
-                  <input
-                    type="text"
-                    name="address"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    value={formData.address}
-                    onChange={handleInputChange}
-                    disabled={isSubmitting || viewMode}
-                    placeholder="Street address"
-                  />
-                </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-1">State</label>
+                <select
+                  name="state"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  value={formData.state}
+                  onChange={handleInputChange}
+                  disabled={isSubmitting || viewMode || editingEnquiry}
+                >
+                  <option value="">-- Select State --</option>
+                  {states.map((state) => (
+                    <option key={state} value={state}>
+                      {state}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1">State</label>
-                  <select
-                    name="state"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    value={formData.state}
-                    onChange={handleInputChange}
-                    disabled={isSubmitting || viewMode}
-                  >
-                    <option value="">-- Select State --</option>
-                    {states.map((state) => (
-                      <option key={state} value={state}>
-                        {state}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-1">City</label>
+                <select
+                  name="city"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  value={formData.city}
+                  onChange={handleInputChange}
+                  disabled={isSubmitting || viewMode || editingEnquiry || !formData.state}
+                >
+                  <option value="">-- Select City --</option>
+                  {availableCities.map((city) => (
+                    <option key={city} value={city}>
+                      {city}
+                    </option>
+                  ))}
+                </select>
+                {!formData.state && !editingEnquiry && (
+                  <p className="text-xs text-gray-500 mt-1">Please select a state first</p>
+                )}
+              </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1">City</label>
-                  <select
-                    name="city"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    value={formData.city}
-                    onChange={handleInputChange}
-                    disabled={isSubmitting || viewMode || !formData.state}
-                  >
-                    <option value="">-- Select City --</option>
-                    {availableCities.map((city) => (
-                      <option key={city} value={city}>
-                        {city}
-                      </option>
-                    ))}
-                  </select>
-                  {!formData.state && (
-                    <p className="text-xs text-gray-500 mt-1">Please select a state first</p>
-                  )}
-                </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-1">Address</label>
+                <input
+                  type="text"
+                  name="address"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  value={formData.address}
+                  onChange={handleInputChange}
+                  disabled={isSubmitting || viewMode || editingEnquiry}
+                  placeholder="Street address"
+                />
+              </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1">Pincode</label>
-                  <input
-                    type="text"
-                    name="pincode"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    value={formData.pincode}
-                    onChange={handleInputChange}
-                    disabled={isSubmitting || viewMode}
-                  />
-                </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-1">Pincode</label>
+                <input
+                  type="text"
+                  name="pincode"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  value={formData.pincode}
+                  onChange={handleInputChange}
+                  disabled={isSubmitting || viewMode || editingEnquiry}
+                  maxLength="6"
+                  pattern="[0-9]{6}"
+                  title="Please enter a valid 6-digit pincode"
+                />
+              </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-600 mb-1">Status</label>
@@ -1276,27 +1265,15 @@ export default function EnquiryReviewPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">Message *</label>
+                <label className="block text-sm font-medium text-gray-600 mb-1">Message</label>
                 <textarea
                   name="message"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
                   value={formData.message}
                   onChange={handleInputChange}
                   rows="3"
-                  disabled={isSubmitting || viewMode}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">Notes</label>
-                <textarea
-                  name="notes"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                  value={formData.notes}
-                  onChange={handleInputChange}
-                  rows="2"
-                  disabled={isSubmitting || viewMode}
+                  disabled={isSubmitting || viewMode || editingEnquiry}
+                  placeholder="Optional"
                 />
               </div>
 

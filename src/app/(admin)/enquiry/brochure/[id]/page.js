@@ -76,6 +76,18 @@ export default function BrochurePage() {
     }
   };
 
+  const calculateSubtotal = () => {
+    const productsSubtotal = enquiry?.products?.reduce((sum, p) => sum + ((p.basePrice || 0) * (p.quantity || 1)), 0) || 0;
+    const sparesSubtotal = enquiry?.spares?.reduce((sum, s) => sum + ((s.basePrice || 0) * (s.quantity || 1)), 0) || 0;
+    return productsSubtotal + sparesSubtotal;
+  };
+
+  const calculateTotalDiscount = () => {
+    const productsDiscount = enquiry?.products?.reduce((sum, p) => sum + ((p.discountAmount || 0) * (p.quantity || 1)), 0) || 0;
+    const sparesDiscount = enquiry?.spares?.reduce((sum, s) => sum + ((s.discountAmount || 0) * (s.quantity || 1)), 0) || 0;
+    return productsDiscount + sparesDiscount;
+  };
+
   const calculateTotal = () => {
     const productsTotal = enquiry?.products?.reduce((sum, p) => sum + ((p.finalPrice || 0) * (p.quantity || 1)), 0) || 0;
     const sparesTotal = enquiry?.spares?.reduce((sum, s) => sum + ((s.finalPrice || 0) * (s.quantity || 1)), 0) || 0;
@@ -297,6 +309,11 @@ export default function BrochurePage() {
                   </td>
                   <td className="p-3 text-sm font-semibold align-middle" style={{ border: '1px solid #9ca3af' }}>
                     {item.product?.name?.toUpperCase() || 'N/A'}
+                    {item.discountAmount > 0 && (
+                      <div className="text-xs text-red-600 mt-1">
+                        Discount: -{item.discountAmount?.toLocaleString('en-IN')}/- ({item.discountPercent}%)
+                      </div>
+                    )}
                   </td>
                   <td className="p-3 text-center text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
                     {item.quantity || 1} Nos.
@@ -329,6 +346,11 @@ export default function BrochurePage() {
                   <td className="p-3 text-sm font-semibold align-middle" style={{ border: '1px solid #9ca3af' }}>
                     {item.spare?.name?.toUpperCase() || 'N/A'}
                     <div className="text-xs text-gray-600 mt-1">Code: {item.spare?.spareCode || 'N/A'}</div>
+                    {item.discountAmount > 0 && (
+                      <div className="text-xs text-red-600 mt-1">
+                        Discount: -{item.discountAmount?.toLocaleString('en-IN')}/- ({item.discountPercent}%)
+                      </div>
+                    )}
                   </td>
                   <td className="p-3 text-center text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
                     {item.quantity || 1} Nos.
@@ -386,6 +408,16 @@ export default function BrochurePage() {
           {/* Totals */}
           <div className="flex justify-end">
             <div className="w-64 space-y-2 text-sm">
+              <div className="flex justify-between border-t pt-2">
+                <span className="font-semibold">SUBTOTAL:</span>
+                <span className="font-semibold">{calculateSubtotal().toLocaleString('en-IN')}/-</span>
+              </div>
+              {calculateTotalDiscount() > 0 && (
+                <div className="flex justify-between" style={{ color: '#dc2626' }}>
+                  <span className="font-semibold">DISCOUNT:</span>
+                  <span className="font-semibold">-{calculateTotalDiscount().toLocaleString('en-IN')}/-</span>
+                </div>
+              )}
               <div className="flex justify-between border-t pt-2">
                 <span className="font-semibold">TOTAL:</span>
                 <span className="font-semibold">{calculateTotal().toLocaleString('en-IN')}/-</span>
