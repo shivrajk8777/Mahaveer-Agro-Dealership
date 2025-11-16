@@ -309,11 +309,6 @@ export default function BrochurePage() {
                   </td>
                   <td className="p-3 text-sm font-semibold align-middle" style={{ border: '1px solid #9ca3af' }}>
                     {item.product?.name?.toUpperCase() || 'N/A'}
-                    {item.discountAmount > 0 && (
-                      <div className="text-xs text-red-600 mt-1">
-                        Discount: -{item.discountAmount?.toLocaleString('en-IN')}/- ({item.discountPercent}%)
-                      </div>
-                    )}
                   </td>
                   <td className="p-3 text-center text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
                     {item.quantity || 1} Nos.
@@ -345,12 +340,6 @@ export default function BrochurePage() {
                   </td>
                   <td className="p-3 text-sm font-semibold align-middle" style={{ border: '1px solid #9ca3af' }}>
                     {item.spare?.name?.toUpperCase() || 'N/A'}
-                    <div className="text-xs text-gray-600 mt-1">Code: {item.spare?.spareCode || 'N/A'}</div>
-                    {item.discountAmount > 0 && (
-                      <div className="text-xs text-red-600 mt-1">
-                        Discount: -{item.discountAmount?.toLocaleString('en-IN')}/- ({item.discountPercent}%)
-                      </div>
-                    )}
                   </td>
                   <td className="p-3 text-center text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
                     {item.quantity || 1} Nos.
@@ -413,9 +402,9 @@ export default function BrochurePage() {
                 <span className="font-semibold">{calculateSubtotal().toLocaleString('en-IN')}/-</span>
               </div>
               {calculateTotalDiscount() > 0 && (
-                <div className="flex justify-between" style={{ color: '#dc2626' }}>
+                <div className="flex justify-between">
                   <span className="font-semibold">DISCOUNT:</span>
-                  <span className="font-semibold">-{calculateTotalDiscount().toLocaleString('en-IN')}/-</span>
+                  <span className="font-semibold">{calculateTotalDiscount().toLocaleString('en-IN')}/-</span>
                 </div>
               )}
               <div className="flex justify-between border-t pt-2">

@@ -1153,7 +1153,7 @@ export default function EnquiryReviewPage() {
                 <div>
                   <label className="block text-sm font-medium text-gray-600 mb-1">Email</label>
                   <input
-                    type="email"
+                    type="text"
                     name="email"
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
                     value={formData.email}
@@ -1362,9 +1362,10 @@ export default function EnquiryReviewPage() {
                                 max="100"
                                 step="0.01"
                                 className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
-                                value={item.discountPercent}
+                                value={item.discountPercent || ''}
                                 onChange={(e) => handleProductDiscountChange(index, e.target.value)}
                                 disabled={isSubmitting}
+                                placeholder="0"
                               />
                             )}
                           </div>
@@ -1381,9 +1382,10 @@ export default function EnquiryReviewPage() {
                                 max={item.basePrice}
                                 step="0.01"
                                 className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
-                                value={item.discountAmount || 0}
+                                value={item.discountAmount || ''}
                                 onChange={(e) => handleProductDiscountAmountChange(index, e.target.value)}
                                 disabled={isSubmitting}
+                                placeholder="0"
                               />
                             )}
                           </div>
@@ -1515,9 +1517,10 @@ export default function EnquiryReviewPage() {
                                 max="100"
                                 step="0.01"
                                 className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
-                                value={item.discountPercent}
+                                value={item.discountPercent || ''}
                                 onChange={(e) => handleSpareDiscountChange(index, e.target.value)}
                                 disabled={isSubmitting}
+                                placeholder="0"
                               />
                             )}
                           </div>
@@ -1534,9 +1537,10 @@ export default function EnquiryReviewPage() {
                                 max={item.basePrice}
                                 step="0.01"
                                 className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
-                                value={item.discountAmount || 0}
+                                value={item.discountAmount || ''}
                                 onChange={(e) => handleSpareDiscountAmountChange(index, e.target.value)}
                                 disabled={isSubmitting}
+                                placeholder="0"
                               />
                             )}
                           </div>
