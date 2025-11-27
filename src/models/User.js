@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const UserSchema = new mongoose.Schema(
   {
     name: { type: String, trim: true },
-    email: { type: String, required: true, unique: true, lowercase: true, index: true },
+    email: { type: String, required: true, unique: true, lowercase: true },
     password: { type: String, required: true },
     role: {
       type: String,
@@ -11,10 +11,10 @@ const UserSchema = new mongoose.Schema(
       default: 'admin',
       index: true,
     },
-    isActive: { 
-      type: Boolean, 
+    isActive: {
+      type: Boolean,
       default: true,
-      index: true 
+      index: true
     },
     permissions: {
       dashboard: { type: Boolean, default: true },

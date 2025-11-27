@@ -57,8 +57,6 @@ const EmployeeSchema = new mongoose.Schema({
 });
 
 // Add indexes
-EmployeeSchema.index({ userName: 1 });
-EmployeeSchema.index({ email: 1 });
 EmployeeSchema.index({ role: 1 });
 EmployeeSchema.index({ isActive: 1 });
 

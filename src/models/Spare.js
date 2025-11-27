@@ -93,7 +93,6 @@ const SpareSchema = new mongoose.Schema({
 
 // Add index for efficient searching
 SpareSchema.index({ name: 'text' });
-SpareSchema.index({ spareCode: 1 });
 SpareSchema.index({ product: 1 });
 SpareSchema.index({ createdBy: 1 });
 SpareSchema.index({ isActive: 1 });

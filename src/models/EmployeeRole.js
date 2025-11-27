@@ -38,7 +38,6 @@ const EmployeeRoleSchema = new mongoose.Schema({
 });
 
 // Add indexes
-EmployeeRoleSchema.index({ roleName: 1 });
 EmployeeRoleSchema.index({ isActive: 1 });
 
 export default mongoose.models.EmployeeRole || mongoose.model('EmployeeRole', EmployeeRoleSchema);
