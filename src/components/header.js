@@ -25,7 +25,7 @@ export default function Header() {
         if (data?.success) {
           setUser(data.user);
           const userRole = (data.user?.role || "").toLowerCase();
-          
+
           // If dealer/distributor, also check approval status
           if (userRole === "dealer" || userRole === "distributor") {
             const statusRes = await fetch("/api/dealers/status", { headers: { Authorization: `Bearer ${token}` } });
@@ -55,7 +55,7 @@ export default function Header() {
     try {
       const token = typeof window !== "undefined" ? localStorage.getItem("adminToken") : null;
       if (!token) return;
-      
+
       const res = await fetch("/api/notifications", {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store"
@@ -74,7 +74,7 @@ export default function Header() {
     try {
       const token = typeof window !== "undefined" ? localStorage.getItem("adminToken") : null;
       if (!token) return;
-      
+
       const res = await fetch(`/api/notifications/${notificationId}/read`, {
         method: 'PUT',
         headers: { Authorization: `Bearer ${token}` },
@@ -96,7 +96,7 @@ export default function Header() {
     try {
       const token = typeof window !== "undefined" ? localStorage.getItem("adminToken") : null;
       if (!token) return;
-      
+
       const res = await fetch(`/api/notifications/${notificationId}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
@@ -122,18 +122,63 @@ export default function Header() {
       ),
       href: "/dashboard",
     },
-    {
-      label: "Dealership",
-      value: "Dealership",
-      icon: (
-        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
-          <path d="M4 6h16M4 12h16M4 18h16" />
-        </svg>
-      ),
-       href: "/dealership"
-    },
     // {
     //   label: "Dealership",
+    //   value: "Dealership",
+    //   icon: (
+    //     <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+    //       <path d="M4 6h16M4 12h16M4 18h16" />
+    //     </svg>
+    //   ),
+    //    href: "/dealership"
+    // },
+
+    // {
+    //   label: "Order",
+    //   value: "Order",
+    //   icon: (
+    //     <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+    //       <path d="M20 12H4" />
+    //     </svg>
+    //   ),
+    //   dropdown: true,
+    //   children: [
+    //     { label: "Dealership Order Request", value: "Order.DealershipOrderRequest", href: "/order/DealershipOrderRequest" },
+    //     { label: "View Order Requests", value: "Order.ViewOrderRequests", href: "/order/ViewOrderRequests" },
+    //     { label: "AcceptOrderRequests", value: "Order.AcceptOrderRequests", href: "/order/AcceptOrderRequests" },
+    //     { label: "Manufacturing Orders", value: "Order.ManufacturingOrders", href: "/order/ManufacturingOrders" },
+    //     { label: "Dispatched Orders", value: "Order.DispatchedOrders", href: "/order/DispatchOrder" },
+    //   ],
+    // },
+    // {
+    //   label: "Stock",
+    //   value: "Stock",
+    //   icon: (
+    //     <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+    //       <path d="M20 12H4" />
+    //     </svg>
+    //   ),
+    //   dropdown: true,
+    //   children: [{ label: "Manage Parts Stock", value: "Stock.ManagePartsStock", href: "/Stock/ManagePartsStock" }],
+    // },
+    // {
+    //   label: "Accounts",
+    //   value: "Accounts",
+    //   icon: (
+    //     <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+    //       <path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    //     </svg>
+    //   ),
+    //   dropdown: true,
+    //   children: [
+    //     { label: "All Transactions", value: "Accounts.AllTransactions", href: "/accounts" },
+    //     { label: "Add Transaction", value: "Accounts.AddTransaction", href: "/accounts/add-transaction" },
+    //     { label: "Reports", value: "Accounts.Reports", href: "/accounts/reports" },
+    //   ],
+    // },
+    // {
+    //   label: "Customer",
+    //   value: "Customer",
     //   icon: (
     //     <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
     //       <path d="M4 6h16M4 12h16M4 18h16" />
@@ -141,67 +186,10 @@ export default function Header() {
     //   ),
     //   dropdown: true,
     //   children: [
-    //     { label: "Dealership", href: "/dealership" },
-    //     { label: "Dealership Details", href: "/dealership/dealership-details" },
+    //     { label: "Customer Registration", value: "Customer.CustomerRegistration", href: "/customer/customer-registration" },
+    //     { label: "All Customer ", value: "Customer.AllCustomer", href: "/customer/all-customers" },
     //   ],
     // },
-    {
-      label: "Order",
-      value: "Order",
-      icon: (
-        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
-          <path d="M20 12H4" />
-        </svg>
-      ),
-      dropdown: true,
-      children: [
-        { label: "Dealership Order Request", value: "Order.DealershipOrderRequest", href: "/order/DealershipOrderRequest" },
-        { label: "View Order Requests", value: "Order.ViewOrderRequests", href: "/order/ViewOrderRequests" },
-        { label: "AcceptOrderRequests", value: "Order.AcceptOrderRequests", href: "/order/AcceptOrderRequests" },
-        { label: "Manufacturing Orders", value: "Order.ManufacturingOrders", href: "/order/ManufacturingOrders" },
-        { label: "Dispatched Orders", value: "Order.DispatchedOrders", href: "/order/DispatchOrder" },
-      ],
-    },
-    {
-      label: "Stock",
-      value: "Stock",
-      icon: (
-        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
-          <path d="M20 12H4" />
-        </svg>
-      ),
-      dropdown: true,
-      children: [{ label: "Manage Parts Stock", value: "Stock.ManagePartsStock", href: "/Stock/ManagePartsStock" }],
-    },
-    {
-      label: "Accounts",
-      value: "Accounts",
-      icon: (
-        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
-          <path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-      dropdown: true,
-      children: [
-        { label: "All Transactions", value: "Accounts.AllTransactions", href: "/accounts" },
-        { label: "Add Transaction", value: "Accounts.AddTransaction", href: "/accounts/add-transaction" },
-        { label: "Reports", value: "Accounts.Reports", href: "/accounts/reports" },
-      ],
-    },
-    {
-      label: "Customer",
-      value: "Customer",
-      icon: (
-        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
-          <path d="M4 6h16M4 12h16M4 18h16" />
-        </svg>
-      ),
-      dropdown: true,
-      children: [
-        { label: "Customer Registration", value: "Customer.CustomerRegistration", href: "/customer/customer-registration" },
-        { label: "All Customer ", value: "Customer.AllCustomer", href: "/customer/all-customers" },
-      ],
-    },
     {
       label: "Product",
       value: "Product",
@@ -214,9 +202,9 @@ export default function Header() {
       children: [
         { label: "Product Category", value: "Product.ProductCategory", href: "/product/product-category" },
         { label: "Products", value: "Product.AllProduct", href: "/product/all-product" },
-        { label: "Product Serials", value: "Product.ProductSerials", href: "/product/all-product-serial-number" },
-        { label: "Create Product", value: "Product.CreateProduct", href: "/product/create-product" },
-        { label: "Created Products", value: "Product.CreatedProducts", href: "/product/all-created-product" },
+        // { label: "Product Serials", value: "Product.ProductSerials", href: "/product/all-product-serial-number" },
+        // { label: "Create Product", value: "Product.CreateProduct", href: "/product/create-product" },
+        // { label: "Created Products", value: "Product.CreatedProducts", href: "/product/all-created-product" },
       ],
     },
     {
@@ -229,11 +217,11 @@ export default function Header() {
       ),
       dropdown: true,
       children: [
-        { label: "Spare Categories", value: "Spare.SpareCategories", href: "/spare/spare-category" },
+        // { label: "Spare Categories", value: "Spare.SpareCategories", href: "/spare/spare-category" },
         { label: "Spares", value: "Spare.Spares", href: "/spare/all-spare" },
-        { label: "Spare Stock", value: "Spare.SpareStock", href: "/spare/spare-stock" },
-        { label: "Add Spare Parts Serial Number", value: "Spare.AddSparePartsSerialNumber", href: "/spare/add-spare-parts-serial-number" },
-        { label: "All Spare Parts Serial Number", value: "Spare.AllSparePartsSerialNumber", href: "/spare/all-spare-parts-serial-number" },
+        // { label: "Spare Stock", value: "Spare.SpareStock", href: "/spare/spare-stock" },
+        // { label: "Add Spare Parts Serial Number", value: "Spare.AddSparePartsSerialNumber", href: "/spare/add-spare-parts-serial-number" },
+        // { label: "All Spare Parts Serial Number", value: "Spare.AllSparePartsSerialNumber", href: "/spare/all-spare-parts-serial-number" },
       ],
     },
     {
@@ -279,32 +267,32 @@ export default function Header() {
         { label: "Add Dealer Info", value: "DealerManagement.AddDealerInfo", href: "/dealers/add-dealer" },
       ],
     },
-    {
-      label: "Product Range",
-      value: "ProductRange",
-      icon: (
-        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
-          <path d="M20 12H4" />
-        </svg>
-      ),
-      dropdown: true,
-      children: [
-        { label: "My Product Range ", value: "ProductRange.MyProductRange", href: "/product-range" },
-        { label: "New Product Request ", value: "ProductRange.NewProductRequest", href: "/product-range/new-product-request" },
-      ],
-    },
-    {
-      label: "Profile",
-      value: "Profile",
-      icon: <CiSearch className="w-5 h-5 " />,
-      href: "/profile",
-    },
-    {
-      label: "Search Details",
-      value: "SearchDetails",
-      icon: <CiSearch className="w-5 h-5 " />,
-      href: "/search",
-    },
+    // {
+    //   label: "Product Range",
+    //   value: "ProductRange",
+    //   icon: (
+    //     <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+    //       <path d="M20 12H4" />
+    //     </svg>
+    //   ),
+    //   dropdown: true,
+    //   children: [
+    //     { label: "My Product Range ", value: "ProductRange.MyProductRange", href: "/product-range" },
+    //     { label: "New Product Request ", value: "ProductRange.NewProductRequest", href: "/product-range/new-product-request" },
+    //   ],
+    // },
+    // {
+    //   label: "Profile",
+    //   value: "Profile",
+    //   icon: <CiSearch className="w-5 h-5 " />,
+    //   href: "/profile",
+    // },
+    // {
+    //   label: "Search Details",
+    //   value: "SearchDetails",
+    //   icon: <CiSearch className="w-5 h-5 " />,
+    //   href: "/search",
+    // },
   ];
 
   // Helper function to check if menu is allowed for employee
@@ -316,11 +304,11 @@ export default function Header() {
   // Filter menu items based on role and permissions
   const menuItems = (() => {
     if (!user) return [];
-    
+
     const role = (user.role || "").toLowerCase();
     const permissions = user.permissions || {};
     const userType = user.userType || 'admin';
-    
+
     // Check if user is active
     if (user.isActive === false) {
       return []; // No menu items for inactive users
@@ -339,71 +327,71 @@ export default function Header() {
             const filteredChildren = item.children.filter((child) => {
               return isMenuAllowed(child.value);
             });
-            
+
             // If no children are allowed, skip this parent
             if (filteredChildren.length === 0) return null;
-            
+
             // Return new item with filtered children (don't mutate original)
             return { ...item, children: filteredChildren };
           }
-          
+
           return item;
         })
         .filter(item => item !== null); // Remove null items
     }
-    
-        if (role === "dealer" || role === "distributor") {
-          // If not approved, only show dashboard
-          if (dealerStatus !== 'approved') {
-            return baseMenuItems.filter((m) => m.href === "/dashboard");
-          }
-          // If approved, show limited menus with specific filtering
-                      return baseMenuItems.filter((item) =>
-                  !["Dealership", "Manage User", "Product", "Spare", "Stock", "Accounts"].includes(item.label)
-                ).map((item) => {
-            // Filter Order menu items for dealers/distributors
-            if (item.label === "Order" && item.children) {
-              const filteredChildren = item.children.filter((child) => {
-                const path = child.href.split('/').pop();
-                // Only show specific order items to dealers/distributors
-                return ['DealershipOrderRequest', 'ViewOrderRequests'].includes(path);
-              });
-              return { ...item, children: filteredChildren };
-            }
-            // Filter Product Range menu items for dealers/distributors - only show My Product Range
-            if (item.label === "Product Range" && item.children) {
-              const filteredChildren = item.children.filter((child) => {
-                return child.href === "/product-range";
-              });
-              return { ...item, children: filteredChildren };
-            }
-            return item;
+
+    if (role === "dealer" || role === "distributor") {
+      // If not approved, only show dashboard
+      if (dealerStatus !== 'approved') {
+        return baseMenuItems.filter((m) => m.href === "/dashboard");
+      }
+      // If approved, show limited menus with specific filtering
+      return baseMenuItems.filter((item) =>
+        !["Dealership", "Manage User", "Product", "Spare", "Stock", "Accounts"].includes(item.label)
+      ).map((item) => {
+        // Filter Order menu items for dealers/distributors
+        if (item.label === "Order" && item.children) {
+          const filteredChildren = item.children.filter((child) => {
+            const path = child.href.split('/').pop();
+            // Only show specific order items to dealers/distributors
+            return ['DealershipOrderRequest', 'ViewOrderRequests'].includes(path);
           });
+          return { ...item, children: filteredChildren };
         }
-    
-        // For admin - show all menus except Customer (which is only for dealers/distributors)
-        if (role === "admin") {
-          return baseMenuItems.map((item) => {
-            // Filter Order menu items for admin - exclude dealer-specific items
-            if (item.label === "Order" && item.children) {
-              const filteredChildren = item.children.filter((child) => {
-                const path = child.href.split('/').pop();
-                // Exclude dealer-specific order items for admin
-                return !['DealershipOrderRequest', 'ViewOrderRequests'].includes(path);
-              });
-              return { ...item, children: filteredChildren };
-            }
-            // Filter Product Range menu items for admin - only show New Product Request
-            if (item.label === "Product Range" && item.children) {
-              const filteredChildren = item.children.filter((child) => {
-                return child.href === "/product-range/new-product-request";
-              });
-              return { ...item, children: filteredChildren };
-            }
-            return item;
-          }).filter((item) => item.label !== "Customer");
+        // Filter Product Range menu items for dealers/distributors - only show My Product Range
+        if (item.label === "Product Range" && item.children) {
+          const filteredChildren = item.children.filter((child) => {
+            return child.href === "/product-range";
+          });
+          return { ...item, children: filteredChildren };
         }
-    
+        return item;
+      });
+    }
+
+    // For admin - show all menus except Customer (which is only for dealers/distributors)
+    if (role === "admin") {
+      return baseMenuItems.map((item) => {
+        // Filter Order menu items for admin - exclude dealer-specific items
+        if (item.label === "Order" && item.children) {
+          const filteredChildren = item.children.filter((child) => {
+            const path = child.href.split('/').pop();
+            // Exclude dealer-specific order items for admin
+            return !['DealershipOrderRequest', 'ViewOrderRequests'].includes(path);
+          });
+          return { ...item, children: filteredChildren };
+        }
+        // Filter Product Range menu items for admin - only show New Product Request
+        if (item.label === "Product Range" && item.children) {
+          const filteredChildren = item.children.filter((child) => {
+            return child.href === "/product-range/new-product-request";
+          });
+          return { ...item, children: filteredChildren };
+        }
+        return item;
+      }).filter((item) => item.label !== "Customer");
+    }
+
     // For subadmin, manager, manufacturing_plant, crm, service_engineer - filter by permissions
     if (["subadmin", "manager", "manufacturing_plant", "crm", "service_engineer"].includes(role)) {
       return baseMenuItems.filter((item) => {
@@ -411,7 +399,7 @@ export default function Header() {
         if (["Customer", "Product Range"].includes(item.label)) {
           return false;
         }
-        
+
         if (item.href === "/dashboard") return permissions.dashboard !== false;
         if (item.label === "Dealership") return permissions.dealership;
         if (item.label === "Order") return permissions.order;
@@ -456,9 +444,9 @@ export default function Header() {
         return item;
       });
     }
-    
+
     // For other roles, show limited menus (no dealership management)
-    return baseMenuItems.filter((item) => 
+    return baseMenuItems.filter((item) =>
       !["Dealership", "Manage User"].includes(item.label)
     );
   })();
@@ -615,8 +603,8 @@ export default function Header() {
       )}
 
       {/* Notification Bell for Desktop - Fixed Position */}
-      <button 
-        onClick={toggleNotificationSidebar} 
+      <button
+        onClick={toggleNotificationSidebar}
         className="hidden lg:block fixed top-6 right-6 z-50 bg-orange-600 hover:bg-orange-700 text-white p-3 rounded-full shadow-lg transition transform hover:scale-110"
         aria-label="Notifications"
       >
@@ -659,11 +647,10 @@ export default function Header() {
                   {notifications.map((notification) => (
                     <div
                       key={notification._id}
-                      className={`p-4 rounded-lg border transition ${
-                        notification.isRead
-                          ? 'bg-gray-50 border-gray-200'
-                          : 'bg-orange-50 border-orange-200'
-                      }`}
+                      className={`p-4 rounded-lg border transition ${notification.isRead
+                        ? 'bg-gray-50 border-gray-200'
+                        : 'bg-orange-50 border-orange-200'
+                        }`}
                     >
                       <div className="flex items-start gap-3">
                         <div className="flex-shrink-0">
@@ -686,7 +673,7 @@ export default function Header() {
                           <p className="text-xs text-gray-400 mt-2">
                             {new Date(notification.createdAt).toLocaleString()}
                           </p>
-                          
+
                           {/* Action Buttons */}
                           <div className="flex gap-2 mt-3">
                             {notification.enquiry?._id && (

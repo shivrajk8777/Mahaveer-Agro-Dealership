@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Spare from '@/models/Spare';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 import cloudinary from '@/lib/cloudinary';
 
@@ -10,7 +9,7 @@ import cloudinary from '@/lib/cloudinary';
 export async function GET(request) {
   try {
     await connectToDatabase();
-    
+
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || '';
     const page = parseInt(searchParams.get('page')) || 1;
@@ -41,7 +40,7 @@ export async function GET(request) {
       })
       .sort({ createdAt: -1 })
       .lean();
-        
+
     // Format employee names (combine firstName + lastName)
     const sparesWithUsers = allSpares.map(spare => {
       if (spare.createdBy && spare.createdBy.firstName) {
@@ -71,10 +70,10 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -89,7 +88,7 @@ export async function POST(request) {
         { status: 401 }
       );
     }
-    
+
     // Determine if user is admin or employee
     let userModel = 'User';
     const user = await User.findById(decoded.id);
@@ -148,7 +147,7 @@ export async function POST(request) {
     if (image && image.size > 0) {
       const bytes = await image.arrayBuffer();
       const buffer = Buffer.from(bytes);
-      
+
       const uploadResponse = await new Promise((resolve, reject) => {
         cloudinary.uploader.upload_stream(
           {
@@ -187,7 +186,7 @@ export async function POST(request) {
     });
 
     await spare.save();
-    
+
     await spare.populate('createdBy', 'name email');
     await spare.populate('product', 'name');
 

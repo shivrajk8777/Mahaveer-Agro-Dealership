@@ -2,17 +2,16 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Enquiry from '@/models/Enquiry';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 
 // GET - Fetch all enquiries under review
 export async function GET(request) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -29,40 +28,33 @@ export async function GET(request) {
     }
 
     // Get user to check role
-    let user = await User.findById(decoded.id).select('role');
-    let isEmployee = false;
-    let employee = null;
-    let hasEnquiryReviewPermission = false;
-    
+    const user = await User.findById(decoded.id).populate('employeeRole', 'menuPermissions').select('role employeeRole');
+
     if (!user) {
-      employee = await Employee.findById(decoded.id).populate('role', 'menuPermissions');
-      if (!employee) {
-        return NextResponse.json(
-          { success: false, message: 'User not found' },
-          { status: 404 }
-        );
-      }
-      isEmployee = true;
-      
-      // Check if employee has "enquiry review" menu permission
-      if (employee.role && employee.role.menuPermissions) {
-        hasEnquiryReviewPermission = employee.role.menuPermissions.includes('EnquiryManagement.EnquiryReview');
-      }
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    const isEmployee = user.role === 'employee';
+    let hasEnquiryReviewPermission = false;
+
+    // Check if employee has "enquiry review" menu permission
+    if (isEmployee && user.employeeRole && user.employeeRole.menuPermissions) {
+      hasEnquiryReviewPermission = user.employeeRole.menuPermissions.includes('EnquiryManagement.EnquiryReview');
     }
 
     // Build query - admin and employees with permission see all under-review, others see only assigned
-    const query = { 
+    const query = {
       isActive: true,
       status: 'under-review'
     };
-    
+
     // If admin or employee with enquiry-review permission, see all enquiries
     // Otherwise, employees only see enquiries assigned to them
     if (isEmployee && !hasEnquiryReviewPermission) {
       // Regular employees only see enquiries assigned to them
-      query.assignedTo = decoded.id;
-    } else if (user?.role === 'employee') {
-      // User model employees only see enquiries assigned to them
       query.assignedTo = decoded.id;
     }
     // Admin and employees with enquiry-review permission see all (no assignedTo filter)
@@ -77,42 +69,34 @@ export async function GET(request) {
           select: 'name'
         }
       })
+      .populate({
+        path: 'createdBy',
+        select: 'name email firstName lastName'
+      })
+      .populate({
+        path: 'updatedBy',
+        select: 'name email firstName lastName'
+      })
+      .populate({
+        path: 'assignedTo',
+        select: 'name email firstName lastName'
+      })
       .sort({ createdAt: -1 })
       .lean();
 
-    // Manually populate createdBy, updatedBy, and assignedTo from both User and Employee collections
-    for (let enquiry of enquiries) {
-      if (enquiry.createdBy) {
-        let creator = await User.findById(enquiry.createdBy).select('name email').lean();
-        if (!creator) {
-          creator = await Employee.findById(enquiry.createdBy).select('firstName lastName email').lean();
-          if (creator) {
-            creator.name = `${creator.firstName} ${creator.lastName}`;
-          }
-        }
-        enquiry.createdBy = creator;
+    // Transform user references to include full name for employees
+    enquiries = enquiries.map(enquiry => {
+      if (enquiry.createdBy && enquiry.createdBy.firstName) {
+        enquiry.createdBy.name = `${enquiry.createdBy.firstName} ${enquiry.createdBy.lastName}`;
       }
-      if (enquiry.updatedBy) {
-        let updater = await User.findById(enquiry.updatedBy).select('name email').lean();
-        if (!updater) {
-          updater = await Employee.findById(enquiry.updatedBy).select('firstName lastName email').lean();
-          if (updater) {
-            updater.name = `${updater.firstName} ${updater.lastName}`;
-          }
-        }
-        enquiry.updatedBy = updater;
+      if (enquiry.updatedBy && enquiry.updatedBy.firstName) {
+        enquiry.updatedBy.name = `${enquiry.updatedBy.firstName} ${enquiry.updatedBy.lastName}`;
       }
-      if (enquiry.assignedTo) {
-        let assignee = await User.findById(enquiry.assignedTo).select('name email').lean();
-        if (!assignee) {
-          assignee = await Employee.findById(enquiry.assignedTo).select('firstName lastName email').lean();
-          if (assignee) {
-            assignee.name = `${assignee.firstName} ${assignee.lastName}`;
-          }
-        }
-        enquiry.assignedTo = assignee;
+      if (enquiry.assignedTo && enquiry.assignedTo.firstName) {
+        enquiry.assignedTo.name = `${enquiry.assignedTo.firstName} ${enquiry.assignedTo.lastName}`;
       }
-    }
+      return enquiry;
+    });
 
     return NextResponse.json({
       success: true,

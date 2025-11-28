@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Notification from '@/models/Notification';
 import Enquiry from '@/models/Enquiry';
+import ScheduledNotification from '@/models/ScheduledNotification';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 
 export async function POST(request) {
@@ -12,7 +12,7 @@ export async function POST(request) {
 
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
     }
@@ -22,49 +22,41 @@ export async function POST(request) {
       return NextResponse.json({ success: false, message: 'Invalid token' }, { status: 401 });
     }
 
-    // Check both User and Employee collections
-    let currentUser = await User.findById(decoded.id);
-    let isEmployee = false;
-    
+    // Check User collection
+    const currentUser = await User.findById(decoded.id);
+
     if (!currentUser) {
-      currentUser = await Employee.findById(decoded.id);
-      if (!currentUser) {
-        return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });
-      }
-      isEmployee = true;
+      return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });
     }
 
     const { enquiryId, employeeId, scheduledDate, title, message } = await request.json();
 
     if (!enquiryId || !scheduledDate) {
-      return NextResponse.json({ 
-        success: false, 
-        message: 'Enquiry ID and Scheduled Date are required' 
+      return NextResponse.json({
+        success: false,
+        message: 'Enquiry ID and Scheduled Date are required'
       }, { status: 400 });
     }
 
     // Determine recipient based on role
     let recipientId = employeeId;
-    
+
     // If employee (not admin), they can only schedule for themselves
-    if (isEmployee || currentUser.role === 'employee') {
+    if (currentUser.role === 'employee') {
       recipientId = decoded.id;
     } else {
       // Admin must specify an employee
       if (!employeeId) {
-        return NextResponse.json({ 
-          success: false, 
-          message: 'Employee ID is required for admin' 
+        return NextResponse.json({
+          success: false,
+          message: 'Employee ID is required for admin'
         }, { status: 400 });
       }
-      
+
       // Verify employee exists
-      let employee = await User.findById(employeeId);
+      const employee = await User.findById(employeeId);
       if (!employee) {
-        employee = await Employee.findById(employeeId);
-        if (!employee) {
-          return NextResponse.json({ success: false, message: 'Employee not found' }, { status: 404 });
-        }
+        return NextResponse.json({ success: false, message: 'Employee not found' }, { status: 404 });
       }
     }
 

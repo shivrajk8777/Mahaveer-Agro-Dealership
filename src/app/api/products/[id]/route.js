@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 import cloudinary from '@/lib/cloudinary';
 
@@ -15,10 +14,10 @@ const getProductModel = async () => {
 export async function GET(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     // Await params in Next.js 15
     const { id } = await params;
-    
+
     const Product = await getProductModel();
     const product = await Product.findById(id)
       .populate('category', 'name description')
@@ -49,10 +48,10 @@ export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
     const Product = await getProductModel();
-    
+
     // Await params in Next.js 15
     const { id } = await params;
-    
+
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
       return NextResponse.json(
@@ -68,7 +67,7 @@ export async function PUT(request, { params }) {
         { status: 401 }
       );
     }
-    
+
     // Determine if user is admin or employee
     let userModel = 'User';
     const user = await User.findById(decoded.id);
@@ -86,7 +85,7 @@ export async function PUT(request, { params }) {
         { status: 404 }
       );
     }
-    
+
     // For backward compatibility: if old product doesn't have createdByModel, set it
     if (!product.createdByModel && product.createdBy) {
       const creator = await User.findById(product.createdBy);
@@ -117,43 +116,43 @@ export async function PUT(request, { params }) {
     const description = formData.get('description');
 
     // Validation
-    if (!name || !category || !dealershipPrice || !dealershipDiscount || !dealershipDiscountPrice || 
-        !customerPrice || !customerDiscount || !customerDiscountPrice || 
-        !gst || !hsnCode) {
+    if (!name || !category || !dealershipPrice || !dealershipDiscount || !dealershipDiscountPrice ||
+      !customerPrice || !customerDiscount || !customerDiscountPrice ||
+      !gst || !hsnCode) {
       return NextResponse.json(
         { success: false, message: 'All fields are required' },
         { status: 400 }
       );
     }
-    
+
     if (isNaN(dealershipPrice) || parseFloat(dealershipPrice) <= 0) {
       return NextResponse.json(
         { success: false, message: 'Dealership price must be greater than 0' },
         { status: 400 }
       );
     }
-    
+
     if (isNaN(customerPrice) || parseFloat(customerPrice) <= 0) {
       return NextResponse.json(
         { success: false, message: 'Customer price must be greater than 0' },
         { status: 400 }
       );
     }
-    
+
     if (isNaN(dealershipDiscount) || parseFloat(dealershipDiscount) < 0 || parseFloat(dealershipDiscount) > 100) {
       return NextResponse.json(
         { success: false, message: 'Dealership discount must be between 0 and 100' },
         { status: 400 }
       );
     }
-    
+
     if (isNaN(customerDiscount) || parseFloat(customerDiscount) < 0 || parseFloat(customerDiscount) > 100) {
       return NextResponse.json(
         { success: false, message: 'Customer discount must be between 0 and 100' },
         { status: 400 }
       );
     }
-    
+
     if (isNaN(gst) || parseFloat(gst) < 0 || parseFloat(gst) > 100) {
       return NextResponse.json(
         { success: false, message: 'GST must be between 0 and 100' },
@@ -174,14 +173,14 @@ export async function PUT(request, { params }) {
     product.hsnCode = hsnCode.trim();
     product.updatedBy = decoded.id; // Set the user who is updating
     product.updatedByModel = userModel; // Set the model type
-    
+
     if (typeof description === 'string') {
       product.description = description.trim();
     }
-    
+
     // Ensure updatedAt is set
     product.updatedAt = new Date();
-    
+
     console.log('Updating product with updatedBy:', decoded.id);
 
     // Handle image update
@@ -199,7 +198,7 @@ export async function PUT(request, { params }) {
       // Upload new image
       const bytes = await image.arrayBuffer();
       const buffer = Buffer.from(bytes);
-      
+
       const uploadResponse = await new Promise((resolve, reject) => {
         cloudinary.uploader.upload_stream(
           {
@@ -226,7 +225,7 @@ export async function PUT(request, { params }) {
       { path: 'createdBy', select: 'name email firstName lastName' },
       { path: 'updatedBy', select: 'name email firstName lastName' }
     ]);
-    
+
     // Format employee names
     const productObj = product.toObject();
     if (productObj.createdBy && productObj.createdBy.firstName) {
@@ -256,7 +255,7 @@ export async function PATCH(request, { params }) {
   try {
     await connectToDatabase();
     const Product = await getProductModel();
-    
+
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
       return NextResponse.json(
@@ -274,7 +273,7 @@ export async function PATCH(request, { params }) {
     }
 
     const { isActive } = await request.json();
-    
+
     if (typeof isActive !== 'boolean') {
       return NextResponse.json(
         { success: false, message: 'isActive must be a boolean value' },
@@ -315,10 +314,10 @@ export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
     const Product = await getProductModel();
-    
+
     // Await params in Next.js 15
     const { id } = await params;
-    
+
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
       return NextResponse.json(

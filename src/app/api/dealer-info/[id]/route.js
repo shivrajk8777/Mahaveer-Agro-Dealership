@@ -2,17 +2,16 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import DealerInfo from '@/models/DealerInfo';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 
 // GET - Fetch single dealer information
 export async function GET(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     // Await params in Next.js 15
     const { id } = await params;
-    
+
     const dealerInfo = await DealerInfo.findById(id)
       .populate('collectedBy', 'name email firstName lastName')
       .populate('updatedBy', 'name email firstName lastName')
@@ -50,10 +49,10 @@ export async function GET(request, { params }) {
 export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     // Await params in Next.js 15
     const { id } = await params;
-    
+
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
       return NextResponse.json(
@@ -69,7 +68,7 @@ export async function PUT(request, { params }) {
         { status: 401 }
       );
     }
-    
+
     // Determine if user is admin or employee
     let userModel = 'User';
     const user = await User.findById(decoded.id);
@@ -87,7 +86,7 @@ export async function PUT(request, { params }) {
         { status: 404 }
       );
     }
-    
+
     // For backward compatibility: if old dealer info doesn't have collectedByModel, set it
     if (!dealerInfo.collectedByModel && dealerInfo.collectedBy) {
       const creator = await User.findById(dealerInfo.collectedBy);
@@ -116,7 +115,7 @@ export async function PUT(request, { params }) {
     dealerInfo.updatedByModel = userModel;
 
     await dealerInfo.save();
-    
+
     await dealerInfo.populate('collectedBy', 'name email firstName lastName');
     await dealerInfo.populate('updatedBy', 'name email firstName lastName');
 
@@ -148,10 +147,10 @@ export async function PUT(request, { params }) {
 export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     // Await params in Next.js 15
     const { id } = await params;
-    
+
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
       return NextResponse.json(

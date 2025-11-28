@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Enquiry from '@/models/Enquiry';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import EnquiryCustomer from '@/models/EnquiryCustomer';
 import { verifyJwt } from '@/lib/jwt';
 
@@ -10,10 +9,10 @@ import { verifyJwt } from '@/lib/jwt';
 export async function GET(request) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -29,27 +28,22 @@ export async function GET(request) {
       );
     }
 
-    // Get user to check role - check both User and Employee collections
-    let user = await User.findById(decoded.id).select('role');
-    let isEmployee = false;
-    let employee = null;
-    let hasEnquiryReviewPermission = false;
-    
+    // Get user to check role - check User collection
+    const user = await User.findById(decoded.id).populate('employeeRole', 'menuPermissions').select('role employeeRole');
+
     if (!user) {
-      // Check if it's an employee
-      employee = await Employee.findById(decoded.id).populate('role', 'menuPermissions');
-      if (!employee) {
-        return NextResponse.json(
-          { success: false, message: 'User not found' },
-          { status: 404 }
-        );
-      }
-      isEmployee = true;
-      
-      // Check if employee has "enquiry review" menu permission
-      if (employee.role && employee.role.menuPermissions) {
-        hasEnquiryReviewPermission = employee.role.menuPermissions.includes('EnquiryManagement.EnquiryReview');
-      }
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    const isEmployee = user.role === 'employee';
+    let hasEnquiryReviewPermission = false;
+
+    // Check if employee has "enquiry review" menu permission
+    if (isEmployee && user.employeeRole && user.employeeRole.menuPermissions) {
+      hasEnquiryReviewPermission = user.employeeRole.menuPermissions.includes('EnquiryManagement.EnquiryReview');
     }
 
     // Get query parameters for filtering
@@ -61,15 +55,12 @@ export async function GET(request) {
 
     // Role-based filtering
     const query = { isActive: true };
-    
+
     // If admin, see all enquiries (no filter)
     // If employee with enquiry-review permission, see all enquiries
     // Otherwise, employees only see enquiries assigned to them
     if (isEmployee && !hasEnquiryReviewPermission) {
       // Regular employees only see enquiries assigned to them
-      query.assignedTo = decoded.id;
-    } else if (user?.role === 'employee') {
-      // User model employees only see enquiries assigned to them
       query.assignedTo = decoded.id;
     }
     // Admin and employees with enquiry-review permission see all (no assignedTo filter)
@@ -135,42 +126,34 @@ export async function GET(request) {
           select: 'name'
         }
       })
+      .populate({
+        path: 'createdBy',
+        select: 'name email firstName lastName'
+      })
+      .populate({
+        path: 'updatedBy',
+        select: 'name email firstName lastName'
+      })
+      .populate({
+        path: 'assignedTo',
+        select: 'name email firstName lastName'
+      })
       .sort({ createdAt: -1 })
       .lean();
 
-    // Manually populate createdBy, updatedBy, and assignedTo from both User and Employee collections
-    for (let enquiry of enquiries) {
-      if (enquiry.createdBy) {
-        let creator = await User.findById(enquiry.createdBy).select('name email').lean();
-        if (!creator) {
-          creator = await Employee.findById(enquiry.createdBy).select('firstName lastName email').lean();
-          if (creator) {
-            creator.name = `${creator.firstName} ${creator.lastName}`;
-          }
-        }
-        enquiry.createdBy = creator;
+    // Transform user references to include full name for employees
+    enquiries = enquiries.map(enquiry => {
+      if (enquiry.createdBy && enquiry.createdBy.firstName) {
+        enquiry.createdBy.name = `${enquiry.createdBy.firstName} ${enquiry.createdBy.lastName}`;
       }
-      if (enquiry.updatedBy) {
-        let updater = await User.findById(enquiry.updatedBy).select('name email').lean();
-        if (!updater) {
-          updater = await Employee.findById(enquiry.updatedBy).select('firstName lastName email').lean();
-          if (updater) {
-            updater.name = `${updater.firstName} ${updater.lastName}`;
-          }
-        }
-        enquiry.updatedBy = updater;
+      if (enquiry.updatedBy && enquiry.updatedBy.firstName) {
+        enquiry.updatedBy.name = `${enquiry.updatedBy.firstName} ${enquiry.updatedBy.lastName}`;
       }
-      if (enquiry.assignedTo) {
-        let assignee = await User.findById(enquiry.assignedTo).select('name email').lean();
-        if (!assignee) {
-          assignee = await Employee.findById(enquiry.assignedTo).select('firstName lastName email').lean();
-          if (assignee) {
-            assignee.name = `${assignee.firstName} ${assignee.lastName}`;
-          }
-        }
-        enquiry.assignedTo = assignee;
+      if (enquiry.assignedTo && enquiry.assignedTo.firstName) {
+        enquiry.assignedTo.name = `${enquiry.assignedTo.firstName} ${enquiry.assignedTo.lastName}`;
       }
-    }
+      return enquiry;
+    });
 
     return NextResponse.json({
       success: true,
@@ -190,10 +173,10 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -221,16 +204,14 @@ export async function POST(request) {
     }
 
     // Check if user is employee or admin
-    const employee = await Employee.findById(decoded.id);
-    const isEmployee = !!employee;
-    
     const user = await User.findById(decoded.id).select('role');
+    const isEmployee = user && user.role === 'employee';
     const isAdmin = user && user.role === 'admin';
 
     // Check if customer already exists (by phone number)
-    const existingCustomer = await EnquiryCustomer.findOne({ 
+    const existingCustomer = await EnquiryCustomer.findOne({
       phone: phone.trim(),
-      isActive: true 
+      isActive: true
     }).populate('assignedEmployee', 'firstName lastName');
 
     // If customer exists and is assigned to a different employee, prevent creation (only for employees, not admin)
@@ -238,9 +219,9 @@ export async function POST(request) {
       if (existingCustomer.assignedEmployee._id.toString() !== decoded.id) {
         const assignedEmployeeName = `${existingCustomer.assignedEmployee.firstName} ${existingCustomer.assignedEmployee.lastName}`;
         return NextResponse.json(
-          { 
-            success: false, 
-            message: `यह customer पहले से ${assignedEmployeeName} को assigned है। केवल वही इस customer के लिए enquiry create कर सकते हैं।` 
+          {
+            success: false,
+            message: `यह customer पहले से ${assignedEmployeeName} को assigned है। केवल वही इस customer के लिए enquiry create कर सकते हैं।`
           },
           { status: 403 }
         );
@@ -249,7 +230,7 @@ export async function POST(request) {
 
     // Determine who should be assigned to this enquiry
     let assignToId = null;
-    
+
     if (existingCustomer) {
       // If customer exists, assign to the employee who already has this customer
       assignToId = existingCustomer.assignedEmployee._id;
@@ -334,7 +315,7 @@ export async function POST(request) {
       const date = new Date();
       const year = date.getFullYear().toString().slice(-2);
       const month = String(date.getMonth() + 1).padStart(2, '0');
-      
+
       // Find the last enquiry number for this month
       const lastEnquiry = await Enquiry.findOne({
         enquiryNumber: new RegExp(`^ENQ${year}${month}`)
@@ -371,7 +352,7 @@ export async function POST(request) {
     });
 
     await enquiry.save();
-    
+
     await enquiry.populate([
       {
         path: 'products.product',

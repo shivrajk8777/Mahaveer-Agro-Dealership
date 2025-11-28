@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Notification from '@/models/Notification';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 
 export async function GET(request) {
@@ -11,7 +10,7 @@ export async function GET(request) {
 
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
     }
@@ -36,7 +35,7 @@ export async function GET(request) {
 
     // Build query - only show notifications that are not scheduled or scheduled date has passed
     const now = new Date();
-    const query = { 
+    const query = {
       recipient: decoded.id,
       $or: [
         { isScheduled: false },

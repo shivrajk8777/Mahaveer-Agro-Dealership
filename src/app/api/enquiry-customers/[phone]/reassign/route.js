@@ -2,17 +2,16 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import EnquiryCustomer from '@/models/EnquiryCustomer';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 
 // POST - Reassign customer to different employee (Admin only)
 export async function POST(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -58,9 +57,9 @@ export async function POST(request, { params }) {
     }
 
     // Find and update customer
-    const customer = await EnquiryCustomer.findOne({ 
+    const customer = await EnquiryCustomer.findOne({
       phone: phone,
-      isActive: true 
+      isActive: true
     });
 
     if (!customer) {

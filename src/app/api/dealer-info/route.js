@@ -2,17 +2,16 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import DealerInfo from '@/models/DealerInfo';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 
 // GET - Fetch all dealer information
 export async function GET(request) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -36,7 +35,7 @@ export async function GET(request) {
 
     // Build query
     const query = { isActive: true };
-    
+
     if (search) {
       query.$or = [
         { dealerShopName: { $regex: search, $options: 'i' } },
@@ -44,11 +43,11 @@ export async function GET(request) {
         { mobileNo: { $regex: search, $options: 'i' } },
       ];
     }
-    
+
     if (state) {
       query.state = state;
     }
-    
+
     if (city) {
       query.city = city;
     }
@@ -95,10 +94,10 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -154,7 +153,7 @@ export async function POST(request) {
     });
 
     await dealerInfo.save();
-    
+
     await dealerInfo.populate('collectedBy', 'name email firstName lastName');
 
     // Format employee name if applicable

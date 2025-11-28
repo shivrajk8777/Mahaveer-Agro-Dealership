@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Enquiry from '@/models/Enquiry';
 import Notification from '@/models/Notification';
+import EnquiryCustomer from '@/models/EnquiryCustomer';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 
 export async function POST(request, { params }) {
@@ -12,7 +12,7 @@ export async function POST(request, { params }) {
 
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
     }
@@ -39,13 +39,10 @@ export async function POST(request, { params }) {
       return NextResponse.json({ success: false, message: 'Employee ID is required' }, { status: 400 });
     }
 
-    // Check if employee exists (check both User and Employee collections)
-    let employee = await User.findById(employeeId);
+    // Check if employee exists in User collection
+    const employee = await User.findById(employeeId);
     if (!employee) {
-      employee = await Employee.findById(employeeId);
-      if (!employee) {
-        return NextResponse.json({ success: false, message: 'Employee not found' }, { status: 404 });
-      }
+      return NextResponse.json({ success: false, message: 'Employee not found' }, { status: 404 });
     }
 
     // Find and update enquiry

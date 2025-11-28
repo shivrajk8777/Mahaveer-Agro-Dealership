@@ -2,12 +2,13 @@ import mongoose from 'mongoose';
 
 const UserSchema = new mongoose.Schema(
   {
-    name: { type: String, trim: true },
+    // Common fields for all user types
+    name: { type: String, trim: true }, // Used for admin/dealer/distributor
     email: { type: String, required: true, unique: true, lowercase: true },
     password: { type: String, required: true },
     role: {
       type: String,
-      enum: ['admin', 'dealer', 'distributor', 'subadmin', 'manager', 'manufacturing_plant', 'crm', 'service_engineer'],
+      enum: ['admin', 'dealer', 'distributor', 'subadmin', 'manager', 'manufacturing_plant', 'crm', 'service_engineer', 'employee'],
       default: 'admin',
       index: true,
     },
@@ -15,6 +16,41 @@ const UserSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
       index: true
+    },
+
+    // Employee-specific fields (only used when role === 'employee')
+    userName: {
+      type: String,
+      trim: true,
+      sparse: true, // Allows null values, only enforces uniqueness on non-null values
+      unique: true,
+      index: true,
+    },
+    firstName: {
+      type: String,
+      trim: true,
+    },
+    lastName: {
+      type: String,
+      trim: true,
+    },
+    phoneNumber: {
+      type: String,
+      trim: true,
+    },
+    employeeRole: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'EmployeeRole',
+    },
+
+    // Audit fields
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    updatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
     },
     permissions: {
       dashboard: { type: Boolean, default: true },

@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Spare from '@/models/Spare';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 import cloudinary from '@/lib/cloudinary';
 
@@ -10,10 +9,10 @@ import cloudinary from '@/lib/cloudinary';
 export async function GET(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     // Await params in Next.js 15
     const { id } = await params;
-    
+
     const spare = await Spare.findById(id)
       .populate('createdBy', 'name email')
       .populate('updatedBy', 'name email');
@@ -42,10 +41,10 @@ export async function GET(request, { params }) {
 export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     // Await params in Next.js 15
     const { id } = await params;
-    
+
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
       return NextResponse.json(
@@ -61,7 +60,7 @@ export async function PUT(request, { params }) {
         { status: 401 }
       );
     }
-    
+
     // Determine if user is admin or employee
     let userModel = 'User';
     const user = await User.findById(decoded.id);
@@ -79,7 +78,7 @@ export async function PUT(request, { params }) {
         { status: 404 }
       );
     }
-    
+
     // For backward compatibility: if old spare doesn't have createdByModel, set it
     if (!spare.createdByModel && spare.createdBy) {
       const creator = await User.findById(spare.createdBy);
@@ -149,7 +148,7 @@ export async function PUT(request, { params }) {
     if (image && image.size > 0) {
       const bytes = await image.arrayBuffer();
       const buffer = Buffer.from(bytes);
-      
+
       const uploadResponse = await new Promise((resolve, reject) => {
         cloudinary.uploader.upload_stream(
           {
@@ -206,10 +205,10 @@ export async function PUT(request, { params }) {
 export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     // Await params in Next.js 15
     const { id } = await params;
-    
+
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
       return NextResponse.json(

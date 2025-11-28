@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
-import Employee from '@/models/Employee';
 import User from '@/models/User';
 import { verifyJwt } from '@/lib/jwt';
 import bcrypt from 'bcryptjs';
@@ -9,10 +8,10 @@ import bcrypt from 'bcryptjs';
 export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -41,7 +40,7 @@ export async function PUT(request, { params }) {
     }
 
     // Check if employee exists
-    const employee = await Employee.findById(id);
+    const employee = await User.findOne({ _id: id, role: 'employee' });
     if (!employee) {
       return NextResponse.json(
         { success: false, message: 'Employee not found' },
@@ -50,7 +49,7 @@ export async function PUT(request, { params }) {
     }
 
     // Check if username is taken by another employee
-    const existingUsername = await Employee.findOne({ 
+    const existingUsername = await User.findOne({
       userName,
       _id: { $ne: id }
     });
@@ -61,9 +60,9 @@ export async function PUT(request, { params }) {
       );
     }
 
-    // Check if email is taken by another employee
-    const existingEmail = await Employee.findOne({ 
-      email,
+    // Check if email is taken by another user
+    const existingEmail = await User.findOne({
+      email: email.toLowerCase(),
       _id: { $ne: id }
     });
     if (existingEmail) {
@@ -73,22 +72,13 @@ export async function PUT(request, { params }) {
       );
     }
 
-    // Check if email is taken in User collection (dealers/distributors/admins)
-    const existingUserEmail = await User.findOne({ email: email.toLowerCase() });
-    if (existingUserEmail) {
-      return NextResponse.json(
-        { success: false, message: 'Email already registered in the system' },
-        { status: 400 }
-      );
-    }
-
     // Update employee
     employee.userName = userName;
     employee.firstName = firstName;
     employee.lastName = lastName;
-    employee.email = email;
+    employee.email = email.toLowerCase();
     employee.phoneNumber = phoneNumber;
-    employee.role = role;
+    employee.employeeRole = role;
     employee.updatedBy = decoded.id;
 
     // Update password if provided
@@ -103,13 +93,14 @@ export async function PUT(request, { params }) {
     }
 
     await employee.save();
-    await employee.populate('role', 'roleName roleDescription');
-    await employee.populate('createdBy', 'name email');
-    await employee.populate('updatedBy', 'name email');
+    await employee.populate('employeeRole', 'roleName roleDescription');
+    await employee.populate('createdBy', 'name email firstName lastName');
+    await employee.populate('updatedBy', 'name email firstName lastName');
 
-    // Remove password from response
+    // Remove password from response and transform to match expected format
     const employeeObj = employee.toObject();
     delete employeeObj.password;
+    employeeObj.role = employeeObj.employeeRole;
 
     return NextResponse.json({
       success: true,
@@ -130,10 +121,10 @@ export async function PUT(request, { params }) {
 export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -152,7 +143,7 @@ export async function DELETE(request, { params }) {
     const { id } = params;
 
     // Check if employee exists
-    const employee = await Employee.findById(id);
+    const employee = await User.findOne({ _id: id, role: 'employee' });
     if (!employee) {
       return NextResponse.json(
         { success: false, message: 'Employee not found' },
