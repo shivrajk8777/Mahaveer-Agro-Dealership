@@ -13,7 +13,7 @@ export async function GET(request) {
     // Verify authorization
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json({ success: false, message: 'Authorization token required' }, { status: 401 });
     }
@@ -35,21 +35,29 @@ export async function GET(request) {
       .lean();
 
     // Format the response
-    const formattedUsers = users.map(user => ({
-      id: String(user._id),
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      isActive: user.isActive ?? true,
-      permissions: user.permissions || {},
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt
-    }));
+    const formattedUsers = users.map(user => {
+      const displayName = user.firstName && user.lastName
+        ? `${user.firstName} ${user.lastName}`
+        : (user.name || '');
 
-    return NextResponse.json({ 
-      success: true, 
+      return {
+        id: String(user._id),
+        name: displayName,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        role: user.role,
+        isActive: user.isActive ?? true,
+        permissions: user.permissions || {},
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt
+      };
+    });
+
+    return NextResponse.json({
+      success: true,
       users: formattedUsers,
-      total: formattedUsers.length 
+      total: formattedUsers.length
     });
 
   } catch (err) {

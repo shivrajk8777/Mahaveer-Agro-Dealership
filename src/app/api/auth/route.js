@@ -48,12 +48,19 @@ export async function GET(request) {
     });
   } else {
     const userRole = user.role || payload.role || 'admin';
+    // For admin/dealer/distributor, combine firstName and lastName if available, fallback to name
+    const displayName = user.firstName && user.lastName
+      ? `${user.firstName} ${user.lastName}`
+      : (user.name || payload.name || '');
+
     return NextResponse.json({
       success: true,
       user: {
         id: payload.id,
         email: payload.email,
-        name: payload.name || user.name,
+        name: displayName,
+        firstName: user.firstName,
+        lastName: user.lastName,
         role: userRole,
         userType: userRole, // 'admin', 'dealer', 'distributor', etc.
         isActive: user.isActive ?? true,
@@ -106,6 +113,8 @@ export async function POST(request) {
         email: user.email,
         userName: user.userName,
         name: user.firstName + ' ' + user.lastName,
+        firstName: user.firstName,
+        lastName: user.lastName,
         role: user.employeeRole?.roleName || 'employee',
         userType: 'employee',
         menuPermissions: user.employeeRole?.menuPermissions || []
@@ -113,10 +122,16 @@ export async function POST(request) {
       userType = 'employee';
     } else {
       const userRole = user.role || 'admin';
+      const displayName = user.firstName && user.lastName
+        ? `${user.firstName} ${user.lastName}`
+        : (user.name || '');
+
       tokenPayload = {
         id: String(user._id),
         email: user.email,
-        name: user.name || '',
+        name: displayName,
+        firstName: user.firstName,
+        lastName: user.lastName,
         role: userRole,
         userType: userRole
       };

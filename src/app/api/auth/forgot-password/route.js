@@ -24,9 +24,9 @@ export async function POST(request) {
     const user = await User.findOne({ email: email.toLowerCase() });
     if (!user) {
       // Don't reveal if user exists or not for security
-      return NextResponse.json({ 
-        success: true, 
-        message: 'If an account with that email exists, we have sent a password reset link.' 
+      return NextResponse.json({
+        success: true,
+        message: 'If an account with that email exists, we have sent a password reset link.'
       });
     }
 
@@ -58,7 +58,7 @@ export async function POST(request) {
           <div style="background: #f8f9fa; padding: 30px; border-radius: 10px; margin-bottom: 20px;">
             <h2 style="color: #333; margin-top: 0;">Password Reset Request</h2>
             <p style="color: #666; line-height: 1.6;">
-              Hello ${user.name || 'User'},
+              Hello ${user.firstName && user.lastName ? `${user.firstName} ${user.lastName}` : (user.name || 'User')},
             </p>
             <p style="color: #666; line-height: 1.6;">
               We received a request to reset your password for your Mahaveer Agro Dealership account. 
@@ -98,16 +98,16 @@ export async function POST(request) {
     // Send email
     await transporter.sendMail(mailOptions);
 
-    return NextResponse.json({ 
-      success: true, 
-      message: 'If an account with that email exists, we have sent a password reset link.' 
+    return NextResponse.json({
+      success: true,
+      message: 'If an account with that email exists, we have sent a password reset link.'
     });
 
   } catch (error) {
     console.error('Forgot password error:', error);
-    return NextResponse.json({ 
-      success: false, 
-      message: 'Server error. Please try again later.' 
+    return NextResponse.json({
+      success: false,
+      message: 'Server error. Please try again later.'
     }, { status: 500 });
   }
 }

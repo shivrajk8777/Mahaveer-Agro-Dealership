@@ -28,18 +28,41 @@ export async function GET(request) {
       );
     }
 
+
     const employees = await User.find({ role: 'employee', isActive: true })
       .populate('employeeRole', 'roleName roleDescription')
       .populate('createdBy', 'name email firstName lastName')
       .populate('updatedBy', 'name email firstName lastName')
       .select('-password')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean(); // Convert to plain JavaScript objects
 
     // Transform response to match expected format
-    const transformedEmployees = employees.map(emp => ({
-      ...emp,
-      role: emp.employeeRole
-    }));
+    const transformedEmployees = employees.map(emp => {
+      // Combine firstName and lastName for createdBy if available
+      if (emp.createdBy && emp.createdBy.firstName && emp.createdBy.lastName) {
+        emp.createdBy.name = `${emp.createdBy.firstName} ${emp.createdBy.lastName}`;
+      }
+      if (emp.updatedBy && emp.updatedBy.firstName && emp.updatedBy.lastName) {
+        emp.updatedBy.name = `${emp.updatedBy.firstName} ${emp.updatedBy.lastName}`;
+      }
+
+      return {
+        _id: emp._id,
+        userName: emp.userName,
+        firstName: emp.firstName,
+        lastName: emp.lastName,
+        email: emp.email,
+        phoneNumber: emp.phoneNumber,
+        role: emp.employeeRole, // Map employeeRole to role for backward compatibility
+        employeeRole: emp.employeeRole,
+        createdBy: emp.createdBy,
+        updatedBy: emp.updatedBy,
+        isActive: emp.isActive,
+        createdAt: emp.createdAt,
+        updatedAt: emp.updatedAt
+      };
+    });
 
     return NextResponse.json({
       success: true,
