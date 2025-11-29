@@ -68,14 +68,13 @@ export async function PUT(request, { params }) {
       );
     }
 
-    // Determine if user is admin or employee
-    let userModel = 'User';
+    // Check if user exists
     const user = await User.findById(decoded.id);
     if (!user) {
-      const employee = await Employee.findById(decoded.id);
-      if (employee) {
-        userModel = 'Employee';
-      }
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 401 }
+      );
     }
 
     const product = await Product.findById(id);
@@ -86,20 +85,6 @@ export async function PUT(request, { params }) {
       );
     }
 
-    // For backward compatibility: if old product doesn't have createdByModel, set it
-    if (!product.createdByModel && product.createdBy) {
-      const creator = await User.findById(product.createdBy);
-      if (creator) {
-        product.createdByModel = 'User';
-      } else {
-        const employeeCreator = await Employee.findById(product.createdBy);
-        if (employeeCreator) {
-          product.createdByModel = 'Employee';
-        } else {
-          product.createdByModel = 'User'; // Default fallback
-        }
-      }
-    }
 
     const formData = await request.formData();
     const name = formData.get('name');
@@ -172,7 +157,6 @@ export async function PUT(request, { params }) {
     product.gst = parseFloat(gst);
     product.hsnCode = hsnCode.trim();
     product.updatedBy = decoded.id; // Set the user who is updating
-    product.updatedByModel = userModel; // Set the model type
 
     if (typeof description === 'string') {
       product.description = description.trim();

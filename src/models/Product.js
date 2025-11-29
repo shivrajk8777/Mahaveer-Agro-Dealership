@@ -70,22 +70,12 @@ const ProductSchema = new mongoose.Schema({
   },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
-    refPath: 'createdByModel',
+    ref: 'User',
     required: true,
-  },
-  createdByModel: {
-    type: String,
-    required: false,
-    enum: ['User', 'Employee'],
-    default: 'User',
   },
   updatedBy: {
     type: mongoose.Schema.Types.ObjectId,
-    refPath: 'updatedByModel',
-  },
-  updatedByModel: {
-    type: String,
-    enum: ['User', 'Employee'],
+    ref: 'User',
   },
   isActive: {
     type: Boolean,

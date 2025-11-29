@@ -69,14 +69,13 @@ export async function PUT(request, { params }) {
       );
     }
 
-    // Determine if user is admin or employee
-    let userModel = 'User';
+    // Check if user exists
     const user = await User.findById(decoded.id);
     if (!user) {
-      const employee = await Employee.findById(decoded.id);
-      if (employee) {
-        userModel = 'Employee';
-      }
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 401 }
+      );
     }
 
     const dealerInfo = await DealerInfo.findById(id);
@@ -87,20 +86,6 @@ export async function PUT(request, { params }) {
       );
     }
 
-    // For backward compatibility: if old dealer info doesn't have collectedByModel, set it
-    if (!dealerInfo.collectedByModel && dealerInfo.collectedBy) {
-      const creator = await User.findById(dealerInfo.collectedBy);
-      if (creator) {
-        dealerInfo.collectedByModel = 'User';
-      } else {
-        const employeeCreator = await Employee.findById(dealerInfo.collectedBy);
-        if (employeeCreator) {
-          dealerInfo.collectedByModel = 'Employee';
-        } else {
-          dealerInfo.collectedByModel = 'User'; // Default fallback
-        }
-      }
-    }
 
     const data = await request.json();
 
@@ -112,7 +97,6 @@ export async function PUT(request, { params }) {
     });
 
     dealerInfo.updatedBy = decoded.id;
-    dealerInfo.updatedByModel = userModel;
 
     await dealerInfo.save();
 

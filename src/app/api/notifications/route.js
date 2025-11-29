@@ -20,13 +20,10 @@ export async function GET(request) {
       return NextResponse.json({ success: false, message: 'Invalid token' }, { status: 401 });
     }
 
-    // Check both User and Employee collections
-    let currentUser = await User.findById(decoded.id);
+    // Check User collection
+    const currentUser = await User.findById(decoded.id);
     if (!currentUser) {
-      currentUser = await Employee.findById(decoded.id);
-      if (!currentUser) {
-        return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });
-      }
+      return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });
     }
 
     // Get query parameters

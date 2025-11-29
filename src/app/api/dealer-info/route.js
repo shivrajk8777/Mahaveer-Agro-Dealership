@@ -113,14 +113,13 @@ export async function POST(request) {
       );
     }
 
-    // Determine if user is admin or employee
-    let userModel = 'User';
+    // Check if user exists
     const user = await User.findById(decoded.id);
     if (!user) {
-      const employee = await Employee.findById(decoded.id);
-      if (employee) {
-        userModel = 'Employee';
-      }
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 401 }
+      );
     }
 
     const data = await request.json();
@@ -149,7 +148,6 @@ export async function POST(request) {
     const dealerInfo = new DealerInfo({
       ...sanitizedData,
       collectedBy: decoded.id,
-      collectedByModel: userModel,
     });
 
     await dealerInfo.save();
