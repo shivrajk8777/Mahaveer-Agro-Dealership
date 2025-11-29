@@ -7,10 +7,10 @@ import { verifyJwt } from '@/lib/jwt';
 export async function GET(request) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -27,13 +27,25 @@ export async function GET(request) {
     }
 
     const categories = await ProductCategory.find({ isActive: true })
-      .populate('createdBy', 'name email')
-      .populate('updatedBy', 'name email')
-      .sort({ createdAt: -1 });
+      .populate('createdBy', 'name email firstName lastName')
+      .populate('updatedBy', 'name email firstName lastName')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // Transform categories to combine firstName and lastName for display
+    const transformedCategories = categories.map(cat => {
+      if (cat.createdBy && cat.createdBy.firstName && cat.createdBy.lastName) {
+        cat.createdBy.name = `${cat.createdBy.firstName} ${cat.createdBy.lastName}`;
+      }
+      if (cat.updatedBy && cat.updatedBy.firstName && cat.updatedBy.lastName) {
+        cat.updatedBy.name = `${cat.updatedBy.firstName} ${cat.updatedBy.lastName}`;
+      }
+      return cat;
+    });
 
     return NextResponse.json({
       success: true,
-      categories: categories,
+      categories: transformedCategories,
     }, { status: 200 });
 
   } catch (error) {
@@ -49,10 +61,10 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -80,7 +92,7 @@ export async function POST(request) {
     }
 
     // Check if category already exists
-    const existingCategory = await ProductCategory.findOne({ 
+    const existingCategory = await ProductCategory.findOne({
       name: { $regex: new RegExp('^' + name.trim() + '$', 'i') }
     });
 
@@ -98,13 +110,19 @@ export async function POST(request) {
     });
 
     await category.save();
-    
-    await category.populate('createdBy', 'name email');
+
+    await category.populate('createdBy', 'name email firstName lastName');
+
+    // Transform createdBy name
+    const categoryObj = category.toObject();
+    if (categoryObj.createdBy && categoryObj.createdBy.firstName && categoryObj.createdBy.lastName) {
+      categoryObj.createdBy.name = `${categoryObj.createdBy.firstName} ${categoryObj.createdBy.lastName}`;
+    }
 
     return NextResponse.json({
       success: true,
       message: 'Category created successfully',
-      category: category,
+      category: categoryObj,
     }, { status: 201 });
 
   } catch (error) {

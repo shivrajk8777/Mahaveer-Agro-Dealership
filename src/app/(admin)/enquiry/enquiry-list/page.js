@@ -54,6 +54,7 @@ export default function EnquiryListPage() {
     name: "",
     email: "",
     phone: "",
+    alternativePhone: "",
     address: "",
     city: "",
     state: "",
@@ -308,6 +309,7 @@ export default function EnquiryListPage() {
       name: enquiry.name,
       email: enquiry.email || "",
       phone: enquiry.phone,
+      alternativePhone: enquiry.alternativePhone || "",
       address: enquiry.address || "",
       city: enquiry.city || "",
       state: enquiry.state || "",
@@ -335,6 +337,7 @@ export default function EnquiryListPage() {
       name: enquiry.name,
       email: enquiry.email || "",
       phone: enquiry.phone,
+      alternativePhone: enquiry.alternativePhone || "",
       address: enquiry.address || "",
       city: enquiry.city || "",
       state: enquiry.state || "",
@@ -360,6 +363,7 @@ export default function EnquiryListPage() {
       name: "",
       email: "",
       phone: "",
+      alternativePhone: "",
       address: "",
       city: "",
       state: "",
@@ -880,7 +884,7 @@ export default function EnquiryListPage() {
 
         <div className="flex flex-col md:flex-row justify-between items-center gap-4 mt-4">
           <div className="flex flex-wrap items-center justify-between w-full mb-4">
-            <h4 className="text-2xl font-bold text-orange-600 mb-2">Enquiry Management</h4>          
+            <h4 className="text-2xl font-bold text-orange-600 mb-2">Enquiry Management</h4>
             <div className="flex gap-2">
               <button
                 onClick={handleOpenAddModal}
@@ -993,7 +997,7 @@ export default function EnquiryListPage() {
               title=" Remove Filter"
               className="flex items-center gap-2 bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg transition font-medium"
             >
-              <MdRefresh size={25}/>
+              <MdRefresh size={25} />
 
             </button>
           </div>
@@ -1259,72 +1263,88 @@ export default function EnquiryListPage() {
                   />
                 </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">State</label>
-                <select
-                  name="state"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
-                  value={formData.state}
-                  onChange={handleInputChange}
-                  disabled={isSubmitting || viewMode || editingEnquiry}
-                >
-                  <option value="">-- Select State --</option>
-                  {states.map((state) => (
-                    <option key={state} value={state}>
-                      {state}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Alternative Phone</label>
+                  <input
+                    type="text"
+                    name="alternativePhone"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
+                    value={formData.alternativePhone}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting || viewMode}
+                    maxLength="10"
+                    pattern="[0-9]{10}"
+                    title="Please enter a valid 10-digit phone number"
+                    placeholder="Optional"
+                  />
+                </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">City</label>
-                <select
-                  name="city"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
-                  value={formData.city}
-                  onChange={handleInputChange}
-                  disabled={isSubmitting || viewMode || editingEnquiry || !formData.state}
-                >
-                  <option value="">-- Select City --</option>
-                  {availableCities.map((city) => (
-                    <option key={city} value={city}>
-                      {city}
-                    </option>
-                  ))}
-                </select>
-                {!formData.state && !editingEnquiry && (
-                  <p className="text-xs text-gray-500 mt-1">Please select a state first</p>
-                )}
-              </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">State</label>
+                  <select
+                    name="state"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
+                    value={formData.state}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting || viewMode || editingEnquiry}
+                  >
+                    <option value="">-- Select State --</option>
+                    {states.map((state) => (
+                      <option key={state} value={state}>
+                        {state}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">Address</label>
-                <input
-                  type="text"
-                  name="address"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
-                  value={formData.address}
-                  onChange={handleInputChange}
-                  disabled={isSubmitting || viewMode || editingEnquiry}
-                  placeholder="Street address"
-                />
-              </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">City</label>
+                  <select
+                    name="city"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
+                    value={formData.city}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting || viewMode || editingEnquiry || !formData.state}
+                  >
+                    <option value="">-- Select City --</option>
+                    {availableCities.map((city) => (
+                      <option key={city} value={city}>
+                        {city}
+                      </option>
+                    ))}
+                  </select>
+                  {!formData.state && !editingEnquiry && (
+                    <p className="text-xs text-gray-500 mt-1">Please select a state first</p>
+                  )}
+                </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">Pincode</label>
-                <input
-                  type="text"
-                  name="pincode"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
-                  value={formData.pincode}
-                  onChange={handleInputChange}
-                  disabled={isSubmitting || viewMode || editingEnquiry}
-                  maxLength="6"
-                  pattern="[0-9]{6}"
-                  title="Please enter a valid 6-digit pincode"
-                />
-              </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Address</label>
+                  <input
+                    type="text"
+                    name="address"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
+                    value={formData.address}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting || viewMode || editingEnquiry}
+                    placeholder="Street address"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Pincode</label>
+                  <input
+                    type="text"
+                    name="pincode"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
+                    value={formData.pincode}
+                    onChange={handleInputChange}
+                    disabled={isSubmitting || viewMode || editingEnquiry}
+                    maxLength="6"
+                    pattern="[0-9]{6}"
+                    title="Please enter a valid 6-digit pincode"
+                  />
+                </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-600 mb-1">Status</label>

@@ -103,7 +103,7 @@ export async function PUT(request, { params }) {
 
     const { id } = await params;
     const body = await request.json();
-    const { name, email, phone, address, city, state, pincode, status, message, notes, products, spares, advancePayment } = body;
+    const { name, email, phone, alternativePhone, address, city, state, pincode, status, message, notes, products, spares, advancePayment } = body;
 
     // Validation
     if (!name || !email || !phone || !message) {
@@ -182,6 +182,7 @@ export async function PUT(request, { params }) {
     enquiry.name = name.trim();
     enquiry.email = email.trim().toLowerCase();
     enquiry.phone = phone.trim();
+    enquiry.alternativePhone = alternativePhone?.trim() || '';
     enquiry.address = address?.trim() || '';
     enquiry.city = city?.trim() || '';
     enquiry.state = state?.trim() || '';

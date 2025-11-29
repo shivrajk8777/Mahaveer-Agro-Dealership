@@ -14,14 +14,24 @@ export async function GET(request, { params }) {
     const { id } = await params;
 
     const spare = await Spare.findById(id)
-      .populate('createdBy', 'name email')
-      .populate('updatedBy', 'name email');
+      .populate('createdBy', 'name email firstName lastName')
+      .populate('updatedBy', 'name email firstName lastName')
+      .populate('product', 'name')
+      .lean();
 
     if (!spare) {
       return NextResponse.json(
         { success: false, message: 'Spare not found' },
         { status: 404 }
       );
+    }
+
+    // Transform names
+    if (spare.createdBy && spare.createdBy.firstName && spare.createdBy.lastName) {
+      spare.createdBy.name = `${spare.createdBy.firstName} ${spare.createdBy.lastName}`;
+    }
+    if (spare.updatedBy && spare.updatedBy.firstName && spare.updatedBy.lastName) {
+      spare.updatedBy.name = `${spare.updatedBy.firstName} ${spare.updatedBy.lastName}`;
     }
 
     return NextResponse.json({
@@ -61,14 +71,13 @@ export async function PUT(request, { params }) {
       );
     }
 
-    // Determine if user is admin or employee
-    let userModel = 'User';
+    // Check if user exists
     const user = await User.findById(decoded.id);
     if (!user) {
-      const employee = await Employee.findById(decoded.id);
-      if (employee) {
-        userModel = 'Employee';
-      }
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 404 }
+      );
     }
 
     const spare = await Spare.findById(id);
@@ -79,69 +88,54 @@ export async function PUT(request, { params }) {
       );
     }
 
-    // For backward compatibility: if old spare doesn't have createdByModel, set it
-    if (!spare.createdByModel && spare.createdBy) {
-      const creator = await User.findById(spare.createdBy);
-      if (creator) {
-        spare.createdByModel = 'User';
-      } else {
-        const employeeCreator = await Employee.findById(spare.createdBy);
-        if (employeeCreator) {
-          spare.createdByModel = 'Employee';
-        } else {
-          spare.createdByModel = 'User'; // Default fallback
-        }
-      }
-    }
-
     const formData = await request.formData();
+    const product = formData.get('product');
+    const spareCode = formData.get('spareCode');
     const name = formData.get('name');
-    const basePrice = formData.get('basePrice');
-    const baseDiscount = formData.get('baseDiscount');
-    const discountedPrice = formData.get('discountedPrice');
-    const price = formData.get('price'); // Keep for backward compatibility
+    const dealerPrice = formData.get('dealerPrice');
+    const dealerDiscount = formData.get('dealerDiscount');
+    const dealerDiscountPrice = formData.get('dealerDiscountPrice');
+    const customerPrice = formData.get('customerPrice');
+    const customerDiscount = formData.get('customerDiscount');
+    const customerDiscountPrice = formData.get('customerDiscountPrice');
+    const gst = formData.get('gst');
     const image = formData.get('image');
 
     // Validation
-    if (!name || (!basePrice && !price)) {
+    if (!name || !name.trim()) {
       return NextResponse.json(
-        { success: false, message: 'All fields are required' },
+        { success: false, message: 'Spare name is required' },
         { status: 400 }
       );
     }
 
-    const finalBasePrice = basePrice || price;
-    const finalBaseDiscount = baseDiscount || 0;
-    const finalDiscountedPrice = discountedPrice || (finalBasePrice * (1 - finalBaseDiscount / 100));
-
-    if (isNaN(finalBasePrice) || parseFloat(finalBasePrice) < 0) {
+    if (!dealerPrice || !customerPrice) {
       return NextResponse.json(
-        { success: false, message: 'Invalid base price' },
+        { success: false, message: 'Dealer price and customer price are required' },
         { status: 400 }
       );
     }
 
-    if (isNaN(finalBaseDiscount) || parseFloat(finalBaseDiscount) < 0 || parseFloat(finalBaseDiscount) > 100) {
+    if (isNaN(dealerPrice) || parseFloat(dealerPrice) <= 0) {
       return NextResponse.json(
-        { success: false, message: 'Base discount must be between 0 and 100%' },
+        { success: false, message: 'Dealer price must be greater than 0' },
         { status: 400 }
       );
     }
 
-    if (isNaN(finalDiscountedPrice) || parseFloat(finalDiscountedPrice) < 0) {
+    if (isNaN(customerPrice) || parseFloat(customerPrice) <= 0) {
       return NextResponse.json(
-        { success: false, message: 'Invalid discounted price' },
+        { success: false, message: 'Customer price must be greater than 0' },
         { status: 400 }
       );
     }
 
-    if (parseFloat(finalDiscountedPrice) > parseFloat(finalBasePrice)) {
+    if (gst && (isNaN(gst) || parseFloat(gst) < 0 || parseFloat(gst) > 100)) {
       return NextResponse.json(
-        { success: false, message: 'Discounted price cannot be greater than base price' },
+        { success: false, message: 'GST must be between 0 and 100%' },
         { status: 400 }
       );
     }
-
 
     // Handle image upload if new image provided
     let imageUrl = spare.image; // Keep existing image by default
@@ -170,26 +164,38 @@ export async function PUT(request, { params }) {
     }
 
     // Update spare
+    if (product) spare.product = product;
+    if (spareCode) spare.spareCode = spareCode.trim();
     spare.name = name.trim();
     spare.image = imageUrl;
-    spare.basePrice = parseFloat(finalBasePrice);
-    spare.baseDiscount = parseFloat(finalBaseDiscount);
-    spare.discountedPrice = parseFloat(finalDiscountedPrice);
-    spare.price = parseFloat(finalBasePrice); // Keep for backward compatibility
-    spare.updatedBy = decoded.id; // Set the user who is updating
-    spare.updatedByModel = userModel; // Set the model type
-    spare.updatedAt = new Date(); // Ensure updatedAt is set
-
-    console.log('Updating spare with updatedBy:', decoded.id);
+    spare.dealerPrice = parseFloat(dealerPrice);
+    spare.dealerDiscount = parseFloat(dealerDiscount) || 0;
+    spare.dealerDiscountPrice = parseFloat(dealerDiscountPrice);
+    spare.customerPrice = parseFloat(customerPrice);
+    spare.customerDiscount = parseFloat(customerDiscount) || 0;
+    spare.customerDiscountPrice = parseFloat(customerDiscountPrice);
+    if (gst) spare.gst = parseFloat(gst);
+    spare.updatedBy = decoded.id;
+    spare.updatedAt = new Date();
 
     await spare.save();
-    await spare.populate('createdBy', 'name email');
-    await spare.populate('updatedBy', 'name email');
+    await spare.populate('createdBy', 'name email firstName lastName');
+    await spare.populate('updatedBy', 'name email firstName lastName');
+    await spare.populate('product', 'name');
+
+    // Transform to plain object and fix names
+    const spareObj = spare.toObject();
+    if (spareObj.createdBy && spareObj.createdBy.firstName && spareObj.createdBy.lastName) {
+      spareObj.createdBy.name = `${spareObj.createdBy.firstName} ${spareObj.createdBy.lastName}`;
+    }
+    if (spareObj.updatedBy && spareObj.updatedBy.firstName && spareObj.updatedBy.lastName) {
+      spareObj.updatedBy.name = `${spareObj.updatedBy.firstName} ${spareObj.updatedBy.lastName}`;
+    }
 
     return NextResponse.json({
       success: true,
       message: 'Spare updated successfully',
-      spare,
+      spare: spareObj,
     });
 
   } catch (error) {

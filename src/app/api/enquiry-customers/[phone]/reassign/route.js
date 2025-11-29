@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import EnquiryCustomer from '@/models/EnquiryCustomer';
+import Enquiry from '@/models/Enquiry';
 import User from '@/models/User';
 import { verifyJwt } from '@/lib/jwt';
 
@@ -47,11 +48,11 @@ export async function POST(request, { params }) {
       );
     }
 
-    // Verify new employee exists
-    const newEmployee = await Employee.findById(newEmployeeId);
-    if (!newEmployee) {
+    // Verify new employee exists and is an employee
+    const newEmployee = await User.findById(newEmployeeId).select('role');
+    if (!newEmployee || newEmployee.role !== 'employee') {
       return NextResponse.json(
-        { success: false, message: 'Employee not found' },
+        { success: false, message: 'Employee not found or invalid user type' },
         { status: 404 }
       );
     }
@@ -69,16 +70,32 @@ export async function POST(request, { params }) {
       );
     }
 
+    // Update customer's assigned employee
     customer.assignedEmployee = newEmployeeId;
     customer.updatedBy = decoded.id;
     await customer.save();
+
+    // Also update all enquiries for this customer to be assigned to the new employee
+    const updateResult = await Enquiry.updateMany(
+      {
+        phone: phone,
+        isActive: true
+      },
+      {
+        $set: {
+          assignedTo: newEmployeeId,
+          updatedBy: decoded.id
+        }
+      }
+    );
 
     await customer.populate('assignedEmployee', 'firstName lastName email');
 
     return NextResponse.json({
       success: true,
-      message: 'Customer reassigned successfully',
+      message: `Customer reassigned successfully. ${updateResult.modifiedCount} enquiries updated.`,
       customer: customer,
+      enquiriesUpdated: updateResult.modifiedCount,
     }, { status: 200 });
 
   } catch (error) {

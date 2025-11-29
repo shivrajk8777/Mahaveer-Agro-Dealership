@@ -103,7 +103,7 @@ export async function PUT(request, { params }) {
 
     const { phone } = params;
     const body = await request.json();
-    const { name, email, address, city, state, pincode } = body;
+    const { name, email, alternativePhone, address, city, state, pincode } = body;
 
     // Find customer
     const customer = await EnquiryCustomer.findOne({
@@ -121,6 +121,7 @@ export async function PUT(request, { params }) {
     // Update customer fields
     if (name) customer.name = name.trim();
     if (email !== undefined) customer.email = email.trim().toLowerCase();
+    if (alternativePhone !== undefined) customer.alternativePhone = alternativePhone.trim();
     if (address !== undefined) customer.address = address.trim();
     if (city !== undefined) customer.city = city.trim();
     if (state !== undefined) customer.state = state.trim();

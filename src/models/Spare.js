@@ -66,7 +66,7 @@ const SpareSchema = new mongoose.Schema({
   },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
-    refPath: 'createdByModel',
+    ref: 'User', // Changed from refPath to direct ref
     required: true,
   },
   createdByModel: {
@@ -77,7 +77,7 @@ const SpareSchema = new mongoose.Schema({
   },
   updatedBy: {
     type: mongoose.Schema.Types.ObjectId,
-    refPath: 'updatedByModel',
+    ref: 'User', // Changed from refPath to direct ref
   },
   updatedByModel: {
     type: String,

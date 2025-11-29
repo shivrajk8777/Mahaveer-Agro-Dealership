@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import { connectToDatabase } from '@/lib/mongoose';
 import Enquiry from '@/models/Enquiry';
 import User from '@/models/User';
@@ -39,12 +40,7 @@ export async function GET(request) {
     }
 
     const isEmployee = user.role === 'employee';
-    let hasEnquiryReviewPermission = false;
-
-    // Check if employee has "enquiry review" menu permission
-    if (isEmployee && user.employeeRole && user.employeeRole.menuPermissions) {
-      hasEnquiryReviewPermission = user.employeeRole.menuPermissions.includes('EnquiryManagement.EnquiryReview');
-    }
+    const isAdmin = user.role === 'admin';
 
     // Get query parameters for filtering
     const { searchParams } = new URL(request.url);
@@ -53,22 +49,18 @@ export async function GET(request) {
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
 
-    // Role-based filtering
-    const query = { isActive: true };
+    // Build match stage for aggregation
+    const matchStage = { isActive: true };
 
-    // If admin, see all enquiries (no filter)
-    // If employee with enquiry-review permission, see all enquiries
-    // Otherwise, employees only see enquiries assigned to them
-    if (isEmployee && !hasEnquiryReviewPermission) {
-      // Regular employees only see enquiries assigned to them
-      query.assignedTo = decoded.id;
+    // Role-based filtering: Admin sees all, Employee sees only their assigned enquiries
+    if (isEmployee) {
+      // Employees only see enquiries assigned to them
+      matchStage.assignedTo = new mongoose.Types.ObjectId(decoded.id);
+    } else if (isAdmin && employeeFilterId) {
+      // Admin can filter by specific employee
+      matchStage.assignedTo = new mongoose.Types.ObjectId(employeeFilterId);
     }
-    // Admin and employees with enquiry-review permission see all (no assignedTo filter)
-
-    // Employee filter (admin and employees with enquiry-review permission)
-    if (employeeFilterId && (user?.role === 'admin' || hasEnquiryReviewPermission)) {
-      query.assignedTo = employeeFilterId;
-    }
+    // If admin without filter, see all enquiries (no assignedTo filter)
 
     // Date filter
     if (dateFilter) {
@@ -105,55 +97,250 @@ export async function GET(request) {
       }
 
       if (Object.keys(dateQuery).length > 0) {
-        query.createdAt = dateQuery;
+        matchStage.createdAt = dateQuery;
       }
     }
 
-    let enquiries = await Enquiry.find(query)
-      .populate({
-        path: 'products.product',
-        select: 'name image customerPrice customerDiscount customerDiscountPrice category',
-        populate: {
-          path: 'category',
-          select: 'name'
-        }
-      })
-      .populate({
-        path: 'spares.spare',
-        select: 'name spareCode customerPrice dealerPrice gst product',
-        populate: {
-          path: 'product',
-          select: 'name'
-        }
-      })
-      .populate({
-        path: 'createdBy',
-        select: 'name email firstName lastName'
-      })
-      .populate({
-        path: 'updatedBy',
-        select: 'name email firstName lastName'
-      })
-      .populate({
-        path: 'assignedTo',
-        select: 'name email firstName lastName'
-      })
-      .sort({ createdAt: -1 })
-      .lean();
+    // Use aggregation for better performance
+    const enquiries = await Enquiry.aggregate([
+      // Match stage - filter enquiries
+      { $match: matchStage },
 
-    // Transform user references to include full name for employees
-    enquiries = enquiries.map(enquiry => {
-      if (enquiry.createdBy && enquiry.createdBy.firstName) {
-        enquiry.createdBy.name = `${enquiry.createdBy.firstName} ${enquiry.createdBy.lastName}`;
-      }
-      if (enquiry.updatedBy && enquiry.updatedBy.firstName) {
-        enquiry.updatedBy.name = `${enquiry.updatedBy.firstName} ${enquiry.updatedBy.lastName}`;
-      }
-      if (enquiry.assignedTo && enquiry.assignedTo.firstName) {
-        enquiry.assignedTo.name = `${enquiry.assignedTo.firstName} ${enquiry.assignedTo.lastName}`;
-      }
-      return enquiry;
-    });
+      // Lookup products
+      {
+        $lookup: {
+          from: 'products',
+          localField: 'products.product',
+          foreignField: '_id',
+          as: 'productDetails'
+        }
+      },
+
+      // Lookup spares
+      {
+        $lookup: {
+          from: 'spares',
+          localField: 'spares.spare',
+          foreignField: '_id',
+          as: 'spareDetails'
+        }
+      },
+
+      // Lookup createdBy user
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'createdBy',
+          foreignField: '_id',
+          as: 'createdByUser'
+        }
+      },
+
+      // Lookup updatedBy user
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'updatedBy',
+          foreignField: '_id',
+          as: 'updatedByUser'
+        }
+      },
+
+      // Lookup assignedTo user
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'assignedTo',
+          foreignField: '_id',
+          as: 'assignedToUser'
+        }
+      },
+
+      // Lookup product categories
+      {
+        $lookup: {
+          from: 'productcategories',
+          localField: 'productDetails.category',
+          foreignField: '_id',
+          as: 'categoryDetails'
+        }
+      },
+
+      // Add computed fields
+      {
+        $addFields: {
+          // Map products with details
+          products: {
+            $map: {
+              input: '$products',
+              as: 'prod',
+              in: {
+                $mergeObjects: [
+                  '$$prod',
+                  {
+                    product: {
+                      $let: {
+                        vars: {
+                          productDetail: {
+                            $arrayElemAt: [
+                              {
+                                $filter: {
+                                  input: '$productDetails',
+                                  cond: { $eq: ['$$this._id', '$$prod.product'] }
+                                }
+                              },
+                              0
+                            ]
+                          }
+                        },
+                        in: {
+                          _id: '$$productDetail._id',
+                          name: '$$productDetail.name',
+                          image: '$$productDetail.image',
+                          customerPrice: '$$productDetail.customerPrice',
+                          customerDiscount: '$$productDetail.customerDiscount',
+                          customerDiscountPrice: '$$productDetail.customerDiscountPrice',
+                          category: {
+                            $let: {
+                              vars: {
+                                cat: {
+                                  $arrayElemAt: [
+                                    {
+                                      $filter: {
+                                        input: '$categoryDetails',
+                                        cond: { $eq: ['$$this._id', '$$productDetail.category'] }
+                                      }
+                                    },
+                                    0
+                                  ]
+                                }
+                              },
+                              in: {
+                                _id: '$$cat._id',
+                                name: '$$cat.name'
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          // Map spares with details
+          spares: {
+            $map: {
+              input: '$spares',
+              as: 'sp',
+              in: {
+                $mergeObjects: [
+                  '$$sp',
+                  {
+                    spare: {
+                      $arrayElemAt: [
+                        {
+                          $filter: {
+                            input: '$spareDetails',
+                            cond: { $eq: ['$$this._id', '$$sp.spare'] }
+                          }
+                        },
+                        0
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          // Format createdBy
+          createdBy: {
+            $let: {
+              vars: { user: { $arrayElemAt: ['$createdByUser', 0] } },
+              in: {
+                _id: '$$user._id',
+                email: '$$user.email',
+                name: {
+                  $cond: {
+                    if: { $and: ['$$user.firstName', '$$user.lastName'] },
+                    then: { $concat: ['$$user.firstName', ' ', '$$user.lastName'] },
+                    else: '$$user.name'
+                  }
+                },
+                firstName: '$$user.firstName',
+                lastName: '$$user.lastName'
+              }
+            }
+          },
+          // Format updatedBy
+          updatedBy: {
+            $let: {
+              vars: { user: { $arrayElemAt: ['$updatedByUser', 0] } },
+              in: {
+                $cond: {
+                  if: '$$user',
+                  then: {
+                    _id: '$$user._id',
+                    email: '$$user.email',
+                    name: {
+                      $cond: {
+                        if: { $and: ['$$user.firstName', '$$user.lastName'] },
+                        then: { $concat: ['$$user.firstName', ' ', '$$user.lastName'] },
+                        else: '$$user.name'
+                      }
+                    },
+                    firstName: '$$user.firstName',
+                    lastName: '$$user.lastName'
+                  },
+                  else: null
+                }
+              }
+            }
+          },
+          // Format assignedTo
+          assignedTo: {
+            $let: {
+              vars: { user: { $arrayElemAt: ['$assignedToUser', 0] } },
+              in: {
+                $cond: {
+                  if: '$$user',
+                  then: {
+                    _id: '$$user._id',
+                    email: '$$user.email',
+                    name: {
+                      $cond: {
+                        if: { $and: ['$$user.firstName', '$$user.lastName'] },
+                        then: { $concat: ['$$user.firstName', ' ', '$$user.lastName'] },
+                        else: '$$user.name'
+                      }
+                    },
+                    firstName: '$$user.firstName',
+                    lastName: '$$user.lastName'
+                  },
+                  else: null
+                }
+              }
+            }
+          }
+        }
+      },
+
+      // Remove temporary fields
+      {
+        $project: {
+          productDetails: 0,
+          spareDetails: 0,
+          categoryDetails: 0,
+          createdByUser: 0,
+          updatedByUser: 0,
+          assignedToUser: 0
+        }
+      },
+
+      // Sort by creation date (newest first)
+      { $sort: { createdAt: -1 } }
+    ]);
 
     return NextResponse.json({
       success: true,
@@ -193,7 +380,9 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { name, email, phone, address, city, state, pincode, status, message, notes, products, spares, advancePayment } = body;
+    const { name, email, phone, alternativePhone, address, city, state, pincode, status, message, notes, products, spares, advancePayment } = body;
+
+    console.log("alternative phone", alternativePhone);
 
     // Validation
     if (!name || !phone) {
@@ -234,12 +423,14 @@ export async function POST(request) {
     if (existingCustomer) {
       // If customer exists, assign to the employee who already has this customer
       assignToId = existingCustomer.assignedEmployee._id;
-    } else if (isEmployee) {
-      // If new customer and employee is creating, assign to employee and register customer
+    } else {
+      // If new customer, create EnquiryCustomer entry
+      // For employees, assign to themselves; for admin, assign to admin
       assignToId = decoded.id;
+
       const newCustomer = new EnquiryCustomer({
         name: name.trim(),
-        email: email.trim().toLowerCase(),
+        email: email?.trim().toLowerCase() || '',
         phone: phone.trim(),
         address: address?.trim() || '',
         city: city?.trim() || '',
@@ -247,11 +438,24 @@ export async function POST(request) {
         pincode: pincode?.trim() || '',
         assignedEmployee: decoded.id,
         createdBy: decoded.id,
+        alternativePhone: alternativePhone?.trim() || '',
       });
-      await newCustomer.save();
-    } else if (isAdmin) {
-      // If new customer and admin is creating, assign to admin
-      assignToId = decoded.id;
+
+      try {
+        await newCustomer.save();
+        console.log('EnquiryCustomer created:', newCustomer._id);
+      } catch (saveError) {
+        console.error('Error saving EnquiryCustomer:', saveError);
+        // If it's a duplicate key error (phone already exists), try to find existing
+        if (saveError.code === 11000) {
+          const existingByPhone = await EnquiryCustomer.findOne({ phone: phone.trim() });
+          if (existingByPhone) {
+            assignToId = existingByPhone.assignedEmployee;
+          }
+        } else {
+          throw saveError; // Re-throw if it's not a duplicate key error
+        }
+      }
     }
 
     // Validate products if provided
@@ -337,6 +541,7 @@ export async function POST(request) {
       name: name.trim(),
       email: email.trim().toLowerCase(),
       phone: phone.trim(),
+      alternativePhone: alternativePhone?.trim() || '',
       address: address?.trim() || '',
       city: city?.trim() || '',
       state: state?.trim() || '',
