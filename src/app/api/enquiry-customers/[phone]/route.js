@@ -3,17 +3,16 @@ import { connectToDatabase } from '@/lib/mongoose';
 import EnquiryCustomer from '@/models/EnquiryCustomer';
 import Enquiry from '@/models/Enquiry';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 
 // GET - Fetch customer details by phone
 export async function GET(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -32,9 +31,9 @@ export async function GET(request, { params }) {
     const { phone } = params;
 
     // Find customer
-    const customer = await EnquiryCustomer.findOne({ 
+    const customer = await EnquiryCustomer.findOne({
       phone: phone,
-      isActive: true 
+      isActive: true
     }).populate('assignedEmployee', 'firstName lastName email phoneNumber')
       .populate('createdBy', 'name email')
       .lean();
@@ -47,9 +46,9 @@ export async function GET(request, { params }) {
     }
 
     // Get all enquiries for this customer
-    const enquiries = await Enquiry.find({ 
+    const enquiries = await Enquiry.find({
       phone: phone,
-      isActive: true 
+      isActive: true
     })
       .populate({
         path: 'products.product',
@@ -83,10 +82,10 @@ export async function GET(request, { params }) {
 export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -104,12 +103,12 @@ export async function PUT(request, { params }) {
 
     const { phone } = params;
     const body = await request.json();
-    const { name, email, address, city, state, pincode } = body;
+    const { name, email, alternativePhone, address, city, state, pincode } = body;
 
     // Find customer
-    const customer = await EnquiryCustomer.findOne({ 
+    const customer = await EnquiryCustomer.findOne({
       phone: phone,
-      isActive: true 
+      isActive: true
     });
 
     if (!customer) {
@@ -122,11 +121,12 @@ export async function PUT(request, { params }) {
     // Update customer fields
     if (name) customer.name = name.trim();
     if (email !== undefined) customer.email = email.trim().toLowerCase();
+    if (alternativePhone !== undefined) customer.alternativePhone = alternativePhone.trim();
     if (address !== undefined) customer.address = address.trim();
     if (city !== undefined) customer.city = city.trim();
     if (state !== undefined) customer.state = state.trim();
     if (pincode !== undefined) customer.pincode = pincode.trim();
-    
+
     customer.updatedBy = decoded.id;
     customer.updatedAt = new Date();
 

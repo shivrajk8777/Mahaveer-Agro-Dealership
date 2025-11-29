@@ -146,22 +146,12 @@ const DealerInfoSchema = new mongoose.Schema({
   // Tracking
   collectedBy: {
     type: mongoose.Schema.Types.ObjectId,
-    refPath: 'collectedByModel',
+    ref: 'User',
     required: true,
-  },
-  collectedByModel: {
-    type: String,
-    required: false,
-    enum: ['User', 'Employee'],
-    default: 'Employee',
   },
   updatedBy: {
     type: mongoose.Schema.Types.ObjectId,
-    refPath: 'updatedByModel',
-  },
-  updatedByModel: {
-    type: String,
-    enum: ['User', 'Employee'],
+    ref: 'User',
   },
   isActive: {
     type: Boolean,

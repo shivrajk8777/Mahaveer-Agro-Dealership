@@ -122,18 +122,18 @@ export default function Login() {
           >
             {loading ? 'Logging in...' : 'Login'}
           </button>
-          
-          <div className="text-center mb-4">
+
+          {/* <div className="text-center mb-4">
             <a 
               href="/forgot-password" 
               className="text-orange-600 hover:text-orange-700 text-sm font-medium transition-colors"
             >
               Forgot your password?
             </a>
-          </div>
-          
+          </div> */}
+
           <div className="text-center">
-            <a 
+            <a
               href="./dealership-registration"
               className="text-gray-600 hover:text-gray-700 text-sm transition-colors"
             >

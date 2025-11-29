@@ -38,7 +38,7 @@ const EnquiryCustomerSchema = new mongoose.Schema({
   },
   assignedEmployee: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'Employee',
+    ref: 'User', // Changed from 'Employee' to 'User'
     required: true,
     index: true,
   },
@@ -46,6 +46,10 @@ const EnquiryCustomerSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true,
+  },
+  alternativePhone: {
+    type: String,
+    trim: true,
   },
   updatedBy: {
     type: mongoose.Schema.Types.ObjectId,

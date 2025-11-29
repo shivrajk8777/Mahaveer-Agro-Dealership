@@ -66,7 +66,7 @@ const SpareSchema = new mongoose.Schema({
   },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
-    refPath: 'createdByModel',
+    ref: 'User', // Changed from refPath to direct ref
     required: true,
   },
   createdByModel: {
@@ -77,7 +77,7 @@ const SpareSchema = new mongoose.Schema({
   },
   updatedBy: {
     type: mongoose.Schema.Types.ObjectId,
-    refPath: 'updatedByModel',
+    ref: 'User', // Changed from refPath to direct ref
   },
   updatedByModel: {
     type: String,
@@ -93,7 +93,6 @@ const SpareSchema = new mongoose.Schema({
 
 // Add index for efficient searching
 SpareSchema.index({ name: 'text' });
-SpareSchema.index({ spareCode: 1 });
 SpareSchema.index({ product: 1 });
 SpareSchema.index({ createdBy: 1 });
 SpareSchema.index({ isActive: 1 });

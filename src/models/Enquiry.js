@@ -89,6 +89,11 @@ const EnquirySchema = new mongoose.Schema({
     required: [true, 'Phone number is required'],
     trim: true,
   },
+  alternativePhone: {
+    type: String,
+    required: false,
+    trim: true,
+  },
   address: {
     type: String,
     trim: true,

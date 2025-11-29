@@ -7,7 +7,7 @@ import Dealer from '@/models/Dealer';
 export async function GET(request) {
   try {
     await connectToDatabase();
-    
+
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
       return NextResponse.json(
@@ -15,7 +15,7 @@ export async function GET(request) {
         { status: 401 }
       );
     }
-    
+
     const decoded = await verifyJwt(token);
     if (!decoded) {
       return NextResponse.json(
@@ -23,7 +23,7 @@ export async function GET(request) {
         { status: 401 }
       );
     }
-    
+
     const user = await User.findById(decoded.id).select('-password');
     if (!user) {
       return NextResponse.json(
@@ -31,18 +31,24 @@ export async function GET(request) {
         { status: 404 }
       );
     }
-    
+
     // If user is a dealer or distributor, get dealer information
     let dealerInfo = null;
     if (['dealer', 'distributor'].includes(user.role)) {
       dealerInfo = await Dealer.findOne({ userId: user._id }).select('_id status roleApplied');
     }
-    
+
+    const displayName = user.firstName && user.lastName
+      ? `${user.firstName} ${user.lastName}`
+      : (user.name || '');
+
     return NextResponse.json({
       success: true,
       user: {
         id: user._id,
-        name: user.name,
+        name: displayName,
+        firstName: user.firstName,
+        lastName: user.lastName,
         email: user.email,
         role: user.role,
         dealerId: dealerInfo?._id || null,
@@ -50,7 +56,7 @@ export async function GET(request) {
         roleApplied: dealerInfo?.roleApplied || null
       }
     });
-    
+
   } catch (error) {
     console.error('GET /api/auth/me error:', error);
     return NextResponse.json(

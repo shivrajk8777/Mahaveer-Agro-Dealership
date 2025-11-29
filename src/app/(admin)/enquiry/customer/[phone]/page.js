@@ -17,12 +17,13 @@ export default function CustomerDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [showReassignModal, setShowReassignModal] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState("");
-  
+
   // Edit customer modal states
   const [showEditCustomerModal, setShowEditCustomerModal] = useState(false);
   const [editCustomerData, setEditCustomerData] = useState({
     name: "",
     email: "",
+    alternativePhone: "",
     address: "",
     city: "",
     state: "",
@@ -30,7 +31,7 @@ export default function CustomerDetailPage() {
   });
   const [editAvailableCities, setEditAvailableCities] = useState([]);
   const [isUpdatingCustomer, setIsUpdatingCustomer] = useState(false);
-  
+
   // Enquiry creation modal states
   const [showEnquiryModal, setShowEnquiryModal] = useState(false);
   const [products, setProducts] = useState([]);
@@ -72,7 +73,7 @@ export default function CustomerDetailPage() {
 
   // Helper functions for states and cities
   const states = Object.keys(statesAndCities);
-  
+
   const getCitiesByState = (stateName) => {
     return statesAndCities[stateName] || [];
   };
@@ -225,6 +226,7 @@ export default function CustomerDetailPage() {
     setEditCustomerData({
       name: customer?.name || "",
       email: customer?.email || "",
+      alternativePhone: customer?.alternativePhone || "",
       address: customer?.address || "",
       city: customer?.city || "",
       state: customer?.state || "",
@@ -243,7 +245,7 @@ export default function CustomerDetailPage() {
   const handleEditCustomerInputChange = (e) => {
     const { name, value } = e.target;
     setEditCustomerData(prev => ({ ...prev, [name]: value }));
-    
+
     if (name === 'state') {
       setEditAvailableCities(getCitiesByState(value));
       setEditCustomerData(prev => ({ ...prev, city: '' }));
@@ -328,7 +330,7 @@ export default function CustomerDetailPage() {
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    
+
     // Handle state change to update cities
     if (name === 'state') {
       setAvailableCities(getCitiesByState(value));
@@ -376,7 +378,7 @@ export default function CustomerDetailPage() {
   const handleProductQuantityChange = (index, quantity) => {
     const updatedProducts = [...selectedProducts];
     const quantityValue = parseInt(quantity) || 1;
-    
+
     if (quantityValue < 1) {
       Swal.fire("Error", "Quantity must be at least 1", "error");
       return;
@@ -389,7 +391,7 @@ export default function CustomerDetailPage() {
   const handleProductDiscountChange = (index, discount) => {
     const updatedProducts = [...selectedProducts];
     const discountValue = parseFloat(discount) || 0;
-    
+
     if (discountValue < 0 || discountValue > 100) {
       Swal.fire("Error", "Discount must be between 0 and 100%", "error");
       return;
@@ -400,7 +402,7 @@ export default function CustomerDetailPage() {
     const discountAmount = (basePrice * discountValue / 100);
     updatedProducts[index].discountAmount = discountAmount;
     updatedProducts[index].finalPrice = basePrice - discountAmount;
-    
+
     setSelectedProducts(updatedProducts);
   };
 
@@ -408,7 +410,7 @@ export default function CustomerDetailPage() {
     const updatedProducts = [...selectedProducts];
     const discountAmountValue = parseFloat(discountAmount) || 0;
     const basePrice = updatedProducts[index].basePrice;
-    
+
     if (discountAmountValue < 0 || discountAmountValue > basePrice) {
       Swal.fire("Error", "Discount amount cannot be negative or greater than base price", "error");
       return;
@@ -418,7 +420,7 @@ export default function CustomerDetailPage() {
     updatedProducts[index].discountPercent = parseFloat(discountPercent.toFixed(2));
     updatedProducts[index].discountAmount = discountAmountValue;
     updatedProducts[index].finalPrice = basePrice - discountAmountValue;
-    
+
     setSelectedProducts(updatedProducts);
   };
 
@@ -456,7 +458,7 @@ export default function CustomerDetailPage() {
   const handleSpareQuantityChange = (index, quantity) => {
     const updatedSpares = [...selectedSpares];
     const quantityValue = parseInt(quantity) || 1;
-    
+
     if (quantityValue < 1) {
       Swal.fire("Error", "Quantity must be at least 1", "error");
       return;
@@ -469,7 +471,7 @@ export default function CustomerDetailPage() {
   const handleSpareDiscountChange = (index, discount) => {
     const updatedSpares = [...selectedSpares];
     const discountValue = parseFloat(discount) || 0;
-    
+
     if (discountValue < 0 || discountValue > 100) {
       Swal.fire("Error", "Discount must be between 0 and 100%", "error");
       return;
@@ -480,7 +482,7 @@ export default function CustomerDetailPage() {
     const discountAmount = (basePrice * discountValue / 100);
     updatedSpares[index].discountAmount = discountAmount;
     updatedSpares[index].finalPrice = basePrice - discountAmount;
-    
+
     setSelectedSpares(updatedSpares);
   };
 
@@ -488,7 +490,7 @@ export default function CustomerDetailPage() {
     const updatedSpares = [...selectedSpares];
     const discountAmountValue = parseFloat(discountAmount) || 0;
     const basePrice = updatedSpares[index].basePrice;
-    
+
     if (discountAmountValue < 0 || discountAmountValue > basePrice) {
       Swal.fire("Error", "Discount amount cannot be negative or greater than base price", "error");
       return;
@@ -498,7 +500,7 @@ export default function CustomerDetailPage() {
     updatedSpares[index].discountPercent = parseFloat(discountPercent.toFixed(2));
     updatedSpares[index].discountAmount = discountAmountValue;
     updatedSpares[index].finalPrice = basePrice - discountAmountValue;
-    
+
     setSelectedSpares(updatedSpares);
   };
 
@@ -657,6 +659,15 @@ export default function CustomerDetailPage() {
               <p className="font-semibold text-gray-800">{customer.phone}</p>
             </div>
           </div>
+          {customer.alternativePhone && (
+            <div className="flex items-center gap-3">
+              <FaPhone className="text-orange-500" size={20} />
+              <div>
+                <p className="text-sm text-gray-500">Alternative Phone</p>
+                <p className="font-semibold text-gray-800">{customer.alternativePhone}</p>
+              </div>
+            </div>
+          )}
           <div className="flex items-center gap-3">
             <FaEnvelope className="text-orange-500" size={20} />
             <div>
@@ -669,7 +680,7 @@ export default function CustomerDetailPage() {
             <div>
               <p className="text-sm text-gray-500">Assigned Employee</p>
               <p className="font-semibold text-purple-600">
-                {customer.assignedEmployee 
+                {customer.assignedEmployee
                   ? `${customer.assignedEmployee.firstName} ${customer.assignedEmployee.lastName}`
                   : 'Not Assigned'}
               </p>
@@ -709,7 +720,7 @@ export default function CustomerDetailPage() {
         <h2 className="text-xl font-bold text-orange-700 mb-4">
           Enquiry History ({enquiries.length})
         </h2>
-        
+
         {enquiries.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-sm text-gray-700">
@@ -750,10 +761,10 @@ export default function CustomerDetailPage() {
                     </td>
                     <td className="px-6 py-4">
                       <span className="text-purple-600 font-medium">
-                        {enquiry.createdBy?.name || 
-                         (enquiry.createdBy?.firstName && enquiry.createdBy?.lastName 
-                           ? `${enquiry.createdBy.firstName} ${enquiry.createdBy.lastName}` 
-                           : 'N/A')}
+                        {enquiry.createdBy?.name ||
+                          (enquiry.createdBy?.firstName && enquiry.createdBy?.lastName
+                            ? `${enquiry.createdBy.firstName} ${enquiry.createdBy.lastName}`
+                            : 'N/A')}
                       </span>
                     </td>
                     <td className="px-6 py-4">{new Date(enquiry.createdAt).toLocaleDateString()}</td>
@@ -792,7 +803,7 @@ export default function CustomerDetailPage() {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl p-6 w-full max-w-md">
             <h2 className="text-xl font-bold text-orange-700 mb-4">Reassign Customer</h2>
-            
+
             <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Select New Employee
@@ -834,7 +845,7 @@ export default function CustomerDetailPage() {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl p-6 w-full max-w-2xl">
             <h2 className="text-xl font-bold text-orange-700 mb-4">Edit Customer Information</h2>
-            
+
             <form onSubmit={handleUpdateCustomer} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -859,6 +870,22 @@ export default function CustomerDetailPage() {
                     value={editCustomerData.email}
                     onChange={handleEditCustomerInputChange}
                     disabled={isUpdatingCustomer}
+                    placeholder="Optional"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Alternative Phone</label>
+                  <input
+                    type="text"
+                    name="alternativePhone"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    value={editCustomerData.alternativePhone}
+                    onChange={handleEditCustomerInputChange}
+                    disabled={isUpdatingCustomer}
+                    maxLength="10"
+                    pattern="[0-9]{10}"
+                    title="Please enter a valid 10-digit phone number"
                     placeholder="Optional"
                   />
                 </div>
@@ -966,7 +993,7 @@ export default function CustomerDetailPage() {
             <h2 className="text-xl font-bold text-orange-700 mb-4">
               Create New Enquiry for {customer?.name}
             </h2>
-            
+
             <form onSubmit={handleSubmitEnquiry} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-600 mb-1">Message</label>
@@ -984,7 +1011,7 @@ export default function CustomerDetailPage() {
               {/* Products Section */}
               <div className="border-t pt-4">
                 <h3 className="text-lg font-semibold text-gray-700 mb-3">Products</h3>
-                
+
                 <div className="mb-4">
                   <label className="block text-sm font-medium text-gray-600 mb-1">Add Product</label>
                   <select
@@ -1024,7 +1051,7 @@ export default function CustomerDetailPage() {
                             <FaTimes />
                           </button>
                         </div>
-                        
+
                         <div className="grid grid-cols-2 md:grid-cols-6 gap-3 text-sm">
                           <div>
                             <label className="text-gray-600">Quantity</label>
@@ -1088,7 +1115,7 @@ export default function CustomerDetailPage() {
               {/* Spares Section */}
               <div className="border-t pt-4">
                 <h3 className="text-lg font-semibold text-gray-700 mb-3">Spares</h3>
-                
+
                 <div className="mb-4 space-y-3">
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1">Select Product First</label>
@@ -1106,7 +1133,7 @@ export default function CustomerDetailPage() {
                       ))}
                     </select>
                   </div>
-                  
+
                   <div>
                     <label className="block text-sm font-medium text-gray-600 mb-1">Add Spare</label>
                     <select
@@ -1152,7 +1179,7 @@ export default function CustomerDetailPage() {
                             <FaTimes />
                           </button>
                         </div>
-                        
+
                         <div className="grid grid-cols-2 md:grid-cols-6 gap-3 text-sm">
                           <div>
                             <label className="text-gray-600">Quantity</label>
@@ -1223,7 +1250,7 @@ export default function CustomerDetailPage() {
                         ₹{calculateTotal().toFixed(2)}
                       </span>
                     </div>
-                    
+
                     <div className="border-t border-orange-300 pt-3 mt-3">
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Advance Payment Received
@@ -1241,7 +1268,7 @@ export default function CustomerDetailPage() {
                         placeholder="Enter advance amount"
                       />
                     </div>
-                    
+
                     {formData.advancePayment > 0 && (
                       <div className="flex justify-between items-center mt-3 pt-3 border-t border-orange-300">
                         <span className="text-sm font-semibold text-gray-700">Remaining Amount:</span>

@@ -219,10 +219,10 @@ export default function BrochurePage() {
             height={300}
             className="w-full"
           />
-        
+
         </div>
 
-  
+
 
         {/* Date and Customer Details */}
         <div className="p-6">
@@ -314,10 +314,10 @@ export default function BrochurePage() {
                     {item.quantity || 1} Nos.
                   </td>
                   <td className="p-3 text-right text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
-                    {item.finalPrice?.toLocaleString('en-IN')}/-
+                    {item.basePrice?.toLocaleString('en-IN')}/-
                   </td>
                   <td className="p-3 text-right text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
-                    {((item.finalPrice || 0) * (item.quantity || 1)).toLocaleString('en-IN')}/-
+                    {((item.basePrice || 0) * (item.quantity || 1)).toLocaleString('en-IN')}/-
                   </td>
                 </tr>
               ))}
@@ -345,10 +345,10 @@ export default function BrochurePage() {
                     {item.quantity || 1} Nos.
                   </td>
                   <td className="p-3 text-right text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
-                    {item.finalPrice?.toLocaleString('en-IN')}/-
+                    {item.basePrice?.toLocaleString('en-IN')}/-
                   </td>
                   <td className="p-3 text-right text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
-                    {((item.finalPrice || 0) * (item.quantity || 1)).toLocaleString('en-IN')}/-
+                    {((item.basePrice || 0) * (item.quantity || 1)).toLocaleString('en-IN')}/-
                   </td>
                 </tr>
               ))}

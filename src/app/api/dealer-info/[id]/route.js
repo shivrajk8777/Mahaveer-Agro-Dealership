@@ -2,17 +2,16 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import DealerInfo from '@/models/DealerInfo';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 
 // GET - Fetch single dealer information
 export async function GET(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     // Await params in Next.js 15
     const { id } = await params;
-    
+
     const dealerInfo = await DealerInfo.findById(id)
       .populate('collectedBy', 'name email firstName lastName')
       .populate('updatedBy', 'name email firstName lastName')
@@ -50,10 +49,10 @@ export async function GET(request, { params }) {
 export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     // Await params in Next.js 15
     const { id } = await params;
-    
+
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
       return NextResponse.json(
@@ -69,15 +68,14 @@ export async function PUT(request, { params }) {
         { status: 401 }
       );
     }
-    
-    // Determine if user is admin or employee
-    let userModel = 'User';
+
+    // Check if user exists
     const user = await User.findById(decoded.id);
     if (!user) {
-      const employee = await Employee.findById(decoded.id);
-      if (employee) {
-        userModel = 'Employee';
-      }
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 401 }
+      );
     }
 
     const dealerInfo = await DealerInfo.findById(id);
@@ -87,21 +85,7 @@ export async function PUT(request, { params }) {
         { status: 404 }
       );
     }
-    
-    // For backward compatibility: if old dealer info doesn't have collectedByModel, set it
-    if (!dealerInfo.collectedByModel && dealerInfo.collectedBy) {
-      const creator = await User.findById(dealerInfo.collectedBy);
-      if (creator) {
-        dealerInfo.collectedByModel = 'User';
-      } else {
-        const employeeCreator = await Employee.findById(dealerInfo.collectedBy);
-        if (employeeCreator) {
-          dealerInfo.collectedByModel = 'Employee';
-        } else {
-          dealerInfo.collectedByModel = 'User'; // Default fallback
-        }
-      }
-    }
+
 
     const data = await request.json();
 
@@ -113,10 +97,9 @@ export async function PUT(request, { params }) {
     });
 
     dealerInfo.updatedBy = decoded.id;
-    dealerInfo.updatedByModel = userModel;
 
     await dealerInfo.save();
-    
+
     await dealerInfo.populate('collectedBy', 'name email firstName lastName');
     await dealerInfo.populate('updatedBy', 'name email firstName lastName');
 
@@ -148,10 +131,10 @@ export async function PUT(request, { params }) {
 export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     // Await params in Next.js 15
     const { id } = await params;
-    
+
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
     if (!token) {
       return NextResponse.json(

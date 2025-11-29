@@ -2,17 +2,16 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Enquiry from '@/models/Enquiry';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 
 // GET - Fetch single enquiry by ID
 export async function GET(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -47,6 +46,10 @@ export async function GET(request, { params }) {
           select: 'name'
         }
       })
+      .populate({
+        path: 'createdBy',
+        select: 'name email firstName lastName'
+      })
       .lean();
 
     if (!enquiry) {
@@ -56,16 +59,9 @@ export async function GET(request, { params }) {
       );
     }
 
-    // Manually populate createdBy from both User and Employee collections
-    if (enquiry.createdBy) {
-      let creator = await User.findById(enquiry.createdBy).select('name email').lean();
-      if (!creator) {
-        creator = await Employee.findById(enquiry.createdBy).select('firstName lastName email').lean();
-        if (creator) {
-          creator.name = `${creator.firstName} ${creator.lastName}`;
-        }
-      }
-      enquiry.createdBy = creator;
+    // Transform creator name for employees
+    if (enquiry.createdBy && enquiry.createdBy.firstName) {
+      enquiry.createdBy.name = `${enquiry.createdBy.firstName} ${enquiry.createdBy.lastName}`;
     }
 
     return NextResponse.json({
@@ -86,10 +82,10 @@ export async function GET(request, { params }) {
 export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -107,7 +103,7 @@ export async function PUT(request, { params }) {
 
     const { id } = await params;
     const body = await request.json();
-    const { name, email, phone, address, city, state, pincode, status, message, notes, products, spares, advancePayment } = body;
+    const { name, email, phone, alternativePhone, address, city, state, pincode, status, message, notes, products, spares, advancePayment } = body;
 
     // Validation
     if (!name || !email || !phone || !message) {
@@ -186,6 +182,7 @@ export async function PUT(request, { params }) {
     enquiry.name = name.trim();
     enquiry.email = email.trim().toLowerCase();
     enquiry.phone = phone.trim();
+    enquiry.alternativePhone = alternativePhone?.trim() || '';
     enquiry.address = address?.trim() || '';
     enquiry.city = city?.trim() || '';
     enquiry.state = state?.trim() || '';
@@ -208,8 +205,8 @@ export async function PUT(request, { params }) {
           select: 'name'
         }
       },
-      { path: 'createdBy', select: 'name email' },
-      { path: 'updatedBy', select: 'name email' }
+      { path: 'createdBy', select: 'name email firstName lastName' },
+      { path: 'updatedBy', select: 'name email firstName lastName' }
     ]);
 
     return NextResponse.json({
@@ -231,10 +228,10 @@ export async function PUT(request, { params }) {
 export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },

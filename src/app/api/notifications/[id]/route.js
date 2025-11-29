@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Notification from '@/models/Notification';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 
 export async function DELETE(request, { params }) {
@@ -11,7 +10,7 @@ export async function DELETE(request, { params }) {
 
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
     }
@@ -21,13 +20,10 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ success: false, message: 'Invalid token' }, { status: 401 });
     }
 
-    // Check both User and Employee collections
-    let currentUser = await User.findById(decoded.id);
+    // Check User collection
+    const currentUser = await User.findById(decoded.id);
     if (!currentUser) {
-      currentUser = await Employee.findById(decoded.id);
-      if (!currentUser) {
-        return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });
-      }
+      return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });
     }
 
     const { id } = params;

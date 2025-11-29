@@ -2,17 +2,16 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import DealerInfo from '@/models/DealerInfo';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 
 // GET - Fetch all dealer information
 export async function GET(request) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -36,7 +35,7 @@ export async function GET(request) {
 
     // Build query
     const query = { isActive: true };
-    
+
     if (search) {
       query.$or = [
         { dealerShopName: { $regex: search, $options: 'i' } },
@@ -44,11 +43,11 @@ export async function GET(request) {
         { mobileNo: { $regex: search, $options: 'i' } },
       ];
     }
-    
+
     if (state) {
       query.state = state;
     }
-    
+
     if (city) {
       query.city = city;
     }
@@ -95,10 +94,10 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -114,14 +113,13 @@ export async function POST(request) {
       );
     }
 
-    // Determine if user is admin or employee
-    let userModel = 'User';
+    // Check if user exists
     const user = await User.findById(decoded.id);
     if (!user) {
-      const employee = await Employee.findById(decoded.id);
-      if (employee) {
-        userModel = 'Employee';
-      }
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 401 }
+      );
     }
 
     const data = await request.json();
@@ -150,11 +148,10 @@ export async function POST(request) {
     const dealerInfo = new DealerInfo({
       ...sanitizedData,
       collectedBy: decoded.id,
-      collectedByModel: userModel,
     });
 
     await dealerInfo.save();
-    
+
     await dealerInfo.populate('collectedBy', 'name email firstName lastName');
 
     // Format employee name if applicable

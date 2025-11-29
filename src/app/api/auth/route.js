@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { connectToDatabase } from '@/lib/mongoose';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { signJwt, verifyJwt } from '@/lib/jwt';
 
 // GET /api/auth -> Verify token from Authorization: Bearer <token>
@@ -21,50 +20,53 @@ export async function GET(request) {
 
   // Get user with permissions
   await connectToDatabase();
-  
-  // Check if it's an employee or admin user
-  if (payload.userType === 'employee') {
-    const employee = await Employee.findById(payload.id)
-      .populate('role', 'roleName menuPermissions')
-      .select('-password')
-      .lean();
-    
-    if (!employee) {
-      return NextResponse.json({ success: false, message: 'Employee not found' }, { status: 401 });
-    }
 
-    return NextResponse.json({ 
-      success: true, 
-      user: { 
-        id: payload.id, 
-        email: employee.email,
-        userName: employee.userName,
-        name: employee.firstName + ' ' + employee.lastName, 
-        role: employee.role?.roleName || 'employee',
+  // Query User collection and populate employeeRole if needed
+  const user = await User.findById(payload.id)
+    .populate('employeeRole', 'roleName menuPermissions')
+    .select('-password')
+    .lean();
+
+  if (!user) {
+    return NextResponse.json({ success: false, message: 'User not found' }, { status: 401 });
+  }
+
+  // Build response based on user role
+  if (user.role === 'employee') {
+    return NextResponse.json({
+      success: true,
+      user: {
+        id: payload.id,
+        email: user.email,
+        userName: user.userName,
+        name: user.firstName + ' ' + user.lastName,
+        role: user.employeeRole?.roleName || 'employee',
         userType: 'employee',
-        isActive: employee.isActive ?? true,
-        menuPermissions: employee.role?.menuPermissions || []
-      } 
+        isActive: user.isActive ?? true,
+        menuPermissions: user.employeeRole?.menuPermissions || []
+      }
     });
   } else {
-    const user = await User.findById(payload.id, { password: 0 }).lean();
-    if (!user) {
-      return NextResponse.json({ success: false, message: 'User not found' }, { status: 401 });
-    }
-
     const userRole = user.role || payload.role || 'admin';
-    return NextResponse.json({ 
-      success: true, 
-      user: { 
-        id: payload.id, 
-        email: payload.email, 
-        name: payload.name, 
+    // For admin/dealer/distributor, combine firstName and lastName if available, fallback to name
+    const displayName = user.firstName && user.lastName
+      ? `${user.firstName} ${user.lastName}`
+      : (user.name || payload.name || '');
+
+    return NextResponse.json({
+      success: true,
+      user: {
+        id: payload.id,
+        email: payload.email,
+        name: displayName,
+        firstName: user.firstName,
+        lastName: user.lastName,
         role: userRole,
         userType: userRole, // 'admin', 'dealer', 'distributor', etc.
         isActive: user.isActive ?? true,
         permissions: user.permissions || {},
         menuPermissions: [] // Users (admin/dealer/distributor) have access based on role filtering in header
-      } 
+      }
     });
   }
 }
@@ -80,58 +82,65 @@ export async function POST(request) {
 
     await connectToDatabase();
 
-    // First, try to find user (admin/dealer/distributor) by email
-    const user = await User.findOne({ email: email.toLowerCase() }).lean();
-    if (user) {
-      const valid = await bcrypt.compare(password, user.password);
-      if (!valid) {
-        return NextResponse.json({ success: false, message: 'Invalid credentials' }, { status: 401 });
-      }
-
-      const userRole = user.role || 'admin';
-      const token = await signJwt({ 
-        id: String(user._id), 
-        email: user.email, 
-        name: user.name || '', 
-        role: userRole,
-        userType: userRole // 'admin', 'dealer', 'distributor', etc.
-      }, '7d');
-
-      return NextResponse.json({ success: true, token, userType: userRole });
-    }
-
-    // If not found, try to find employee by email or username
-    const employee = await Employee.findOne({
+    // Find user by email or userName (for employees) in User collection
+    const user = await User.findOne({
       $or: [
         { email: email.toLowerCase() },
         { userName: email }
       ]
-    }).populate('role', 'roleName menuPermissions').lean();
+    }).populate('employeeRole', 'roleName menuPermissions').lean();
 
-    if (!employee) {
+    if (!user) {
       return NextResponse.json({ success: false, message: 'Invalid credentials' }, { status: 401 });
     }
 
-    if (!employee.isActive) {
+    if (!user.isActive) {
       return NextResponse.json({ success: false, message: 'Account is inactive' }, { status: 401 });
     }
 
-    const valid = await bcrypt.compare(password, employee.password);
+    const valid = await bcrypt.compare(password, user.password);
     if (!valid) {
       return NextResponse.json({ success: false, message: 'Invalid credentials' }, { status: 401 });
     }
 
-    const token = await signJwt({ 
-      id: String(employee._id), 
-      email: employee.email,
-      userName: employee.userName,
-      name: employee.firstName + ' ' + employee.lastName,
-      role: employee.role?.roleName || 'employee',
-      userType: 'employee',
-      menuPermissions: employee.role?.menuPermissions || []
-    }, '7d');
+    // Build token payload based on user role
+    let tokenPayload;
+    let userType;
 
-    return NextResponse.json({ success: true, token, userType: 'employee' });
+    if (user.role === 'employee') {
+      tokenPayload = {
+        id: String(user._id),
+        email: user.email,
+        userName: user.userName,
+        name: user.firstName + ' ' + user.lastName,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.employeeRole?.roleName || 'employee',
+        userType: 'employee',
+        menuPermissions: user.employeeRole?.menuPermissions || []
+      };
+      userType = 'employee';
+    } else {
+      const userRole = user.role || 'admin';
+      const displayName = user.firstName && user.lastName
+        ? `${user.firstName} ${user.lastName}`
+        : (user.name || '');
+
+      tokenPayload = {
+        id: String(user._id),
+        email: user.email,
+        name: displayName,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: userRole,
+        userType: userRole
+      };
+      userType = userRole;
+    }
+
+    const token = await signJwt(tokenPayload, '7d');
+
+    return NextResponse.json({ success: true, token, userType });
   } catch (err) {
     console.error('Login error:', err);
     return NextResponse.json({ success: false, message: 'Server error' }, { status: 500 });

@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Spare from '@/models/Spare';
 import User from '@/models/User';
-import Employee from '@/models/Employee';
 import { verifyJwt } from '@/lib/jwt';
 import cloudinary from '@/lib/cloudinary';
 
@@ -10,7 +9,7 @@ import cloudinary from '@/lib/cloudinary';
 export async function GET(request) {
   try {
     await connectToDatabase();
-    
+
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || '';
     const page = parseInt(searchParams.get('page')) || 1;
@@ -41,14 +40,20 @@ export async function GET(request) {
       })
       .sort({ createdAt: -1 })
       .lean();
-        
+
     // Format employee names (combine firstName + lastName)
     const sparesWithUsers = allSpares.map(spare => {
       if (spare.createdBy && spare.createdBy.firstName) {
         spare.createdBy.name = `${spare.createdBy.firstName} ${spare.createdBy.lastName}`;
       }
-      if (spare.updatedBy && spare.updatedBy.firstName) {
-        spare.updatedBy.name = `${spare.updatedBy.firstName} ${spare.updatedBy.lastName}`;
+      // Handle updatedBy - it might be null if spare was never updated
+      if (spare.updatedBy) {
+        if (spare.updatedBy.firstName && spare.updatedBy.lastName) {
+          spare.updatedBy.name = `${spare.updatedBy.firstName} ${spare.updatedBy.lastName}`;
+        }
+      } else {
+        // If no updatedBy, set it to null explicitly
+        spare.updatedBy = null;
       }
       return spare;
     });
@@ -71,10 +76,10 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -89,15 +94,14 @@ export async function POST(request) {
         { status: 401 }
       );
     }
-    
-    // Determine if user is admin or employee
-    let userModel = 'User';
+
+    // Check if user exists
     const user = await User.findById(decoded.id);
     if (!user) {
-      const employee = await Employee.findById(decoded.id);
-      if (employee) {
-        userModel = 'Employee';
-      }
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 404 }
+      );
     }
 
     const formData = await request.formData();
@@ -148,7 +152,7 @@ export async function POST(request) {
     if (image && image.size > 0) {
       const bytes = await image.arrayBuffer();
       const buffer = Buffer.from(bytes);
-      
+
       const uploadResponse = await new Promise((resolve, reject) => {
         cloudinary.uploader.upload_stream(
           {
@@ -183,18 +187,23 @@ export async function POST(request) {
       customerDiscountPrice: parseFloat(customerDiscountPrice),
       gst: parseFloat(gst),
       createdBy: decoded.id,
-      createdByModel: userModel,
     });
 
     await spare.save();
-    
-    await spare.populate('createdBy', 'name email');
+
+    await spare.populate('createdBy', 'name email firstName lastName');
     await spare.populate('product', 'name');
+
+    // Transform to plain object and fix names
+    const spareObj = spare.toObject();
+    if (spareObj.createdBy && spareObj.createdBy.firstName && spareObj.createdBy.lastName) {
+      spareObj.createdBy.name = `${spareObj.createdBy.firstName} ${spareObj.createdBy.lastName}`;
+    }
 
     return NextResponse.json({
       success: true,
       message: 'Spare created successfully',
-      data: spare,
+      data: spareObj,
     }, { status: 201 });
 
   } catch (error) {
