@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Notification from '@/models/Notification';
 import Enquiry from '@/models/Enquiry';
-import ScheduledNotification from '@/models/ScheduledNotification';
 import User from '@/models/User';
 import { verifyJwt } from '@/lib/jwt';
 
