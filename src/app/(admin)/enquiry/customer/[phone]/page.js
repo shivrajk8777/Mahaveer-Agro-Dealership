@@ -2,8 +2,13 @@
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Swal from "sweetalert2";
-import { FaArrowLeft, FaUser, FaEnvelope, FaPhone, FaMapMarkerAlt, FaUserTie, FaEdit, FaFileInvoice, FaEye, FaPlus, FaTimes } from "react-icons/fa";
+import { FaArrowLeft, FaUser, FaEnvelope, FaPhone, FaMapMarkerAlt, FaUserTie, FaEdit, FaPlus } from "react-icons/fa";
 import { statesAndCities } from '@/data/indiaStatesCities';
+
+// Import shared components
+import EnquiryTable from "../../enquiry-list/components/EnquiryTable";
+import EnquiryFormModal from "../../enquiry-list/components/EnquiryFormModal";
+import ScheduleModal from "../../enquiry-list/components/ScheduleModal";
 
 export default function CustomerDetailPage() {
   const router = useRouter();
@@ -15,6 +20,8 @@ export default function CustomerDetailPage() {
   const [employees, setEmployees] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Customer Reassign Modal State
   const [showReassignModal, setShowReassignModal] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState("");
 
@@ -32,19 +39,30 @@ export default function CustomerDetailPage() {
   const [editAvailableCities, setEditAvailableCities] = useState([]);
   const [isUpdatingCustomer, setIsUpdatingCustomer] = useState(false);
 
-  // Enquiry creation modal states
+  // Shared Component States
   const [showEnquiryModal, setShowEnquiryModal] = useState(false);
-  const [products, setProducts] = useState([]);
-  const [spares, setSpares] = useState([]);
-  const [selectedProducts, setSelectedProducts] = useState([]);
-  const [selectedSpares, setSelectedSpares] = useState([]);
-  const [selectedSpareProduct, setSelectedSpareProduct] = useState("");
-  const [availableCities, setAvailableCities] = useState([]);
+  const [viewMode, setViewMode] = useState(false);
+  const [editingEnquiry, setEditingEnquiry] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Schedule Modal State
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [scheduleData, setScheduleData] = useState({
+    enquiryId: "",
+    date: "",
+    time: "",
+    title: "",
+    message: "",
+    employeeId: "" // For admin to assign
+  });
+  const [isScheduling, setIsScheduling] = useState(false);
+
+  // Form Data for Enquiry Modal
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     phone: "",
+    alternativePhone: "",
     address: "",
     city: "",
     state: "",
@@ -52,6 +70,23 @@ export default function CustomerDetailPage() {
     status: "assigned",
     message: "",
     advancePayment: 0,
+  });
+
+  const [products, setProducts] = useState([]);
+  const [spares, setSpares] = useState([]);
+  const [selectedProducts, setSelectedProducts] = useState([]);
+  const [selectedSpares, setSelectedSpares] = useState([]);
+  const [selectedSpareProduct, setSelectedSpareProduct] = useState("");
+  const [availableCities, setAvailableCities] = useState([]);
+
+  // Phone validation state (needed for EnquiryFormModal prop, though we know phone is valid here)
+  const [phoneValidation, setPhoneValidation] = useState({
+    isValid: true,
+    isChecking: false,
+    message: "",
+    exists: false,
+    customerName: "",
+    assignedEmployee: null
   });
 
   const statusOptions = [
@@ -296,14 +331,16 @@ export default function CustomerDetailPage() {
     }
   };
 
-  // Enquiry Modal Handlers
-  const handleOpenEnquiryModal = () => {
-    setShowEnquiryModal(true);
-    // Pre-fill customer data
+  // --- Enquiry Modal Handlers (Adapted from page.js) ---
+
+  const handleOpenAddModal = () => {
+    setViewMode(false);
+    setEditingEnquiry(null);
     setFormData({
       name: customer?.name || "",
       email: customer?.email || "",
       phone: customer?.phone || phone,
+      alternativePhone: customer?.alternativePhone || "",
       address: customer?.address || "",
       city: customer?.city || "",
       state: customer?.state || "",
@@ -318,10 +355,76 @@ export default function CustomerDetailPage() {
     setSelectedProducts([]);
     setSelectedSpares([]);
     setSelectedSpareProduct("");
+    setPhoneValidation({ isValid: true, isChecking: false, message: "", exists: false });
+    setShowEnquiryModal(true);
   };
 
-  const handleCloseEnquiryModal = () => {
+  const handleView = (enquiry) => {
+    setViewMode(true);
+    setEditingEnquiry(enquiry);
+    populateFormData(enquiry);
+    setShowEnquiryModal(true);
+  };
+
+  const handleEdit = (enquiry) => {
+    setViewMode(false);
+    setEditingEnquiry(enquiry);
+    populateFormData(enquiry);
+    setShowEnquiryModal(true);
+  };
+
+  const populateFormData = (enquiry) => {
+    setFormData({
+      name: enquiry.name,
+      email: enquiry.email || "",
+      phone: enquiry.phone,
+      alternativePhone: enquiry.alternativePhone || "",
+      address: enquiry.address || "",
+      city: enquiry.city || "",
+      state: enquiry.state || "",
+      pincode: enquiry.pincode || "",
+      status: enquiry.status,
+      message: enquiry.message || "",
+      advancePayment: enquiry.advancePayment || 0,
+    });
+
+    if (enquiry.state) {
+      setAvailableCities(getCitiesByState(enquiry.state));
+    }
+
+    // Populate products
+    if (enquiry.products) {
+      setSelectedProducts(enquiry.products.map(p => ({
+        product: p.product,
+        quantity: p.quantity,
+        basePrice: p.basePrice,
+        discountPercent: p.discountPercent,
+        discountAmount: (p.basePrice * p.discountPercent / 100),
+        finalPrice: p.finalPrice
+      })));
+    } else {
+      setSelectedProducts([]);
+    }
+
+    // Populate spares
+    if (enquiry.spares) {
+      setSelectedSpares(enquiry.spares.map(s => ({
+        spare: s.spare,
+        quantity: s.quantity,
+        basePrice: s.basePrice,
+        discountPercent: s.discountPercent,
+        discountAmount: (s.basePrice * s.discountPercent / 100),
+        finalPrice: s.finalPrice
+      })));
+    } else {
+      setSelectedSpares([]);
+    }
+  };
+
+  const handleCloseModal = () => {
     setShowEnquiryModal(false);
+    setEditingEnquiry(null);
+    setViewMode(false);
     setSelectedProducts([]);
     setSelectedSpares([]);
     setSelectedSpareProduct("");
@@ -331,13 +434,13 @@ export default function CustomerDetailPage() {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
 
-    // Handle state change to update cities
     if (name === 'state') {
       setAvailableCities(getCitiesByState(value));
       setFormData(prev => ({ ...prev, city: '' }));
     }
   };
 
+  // Product/Spare Handlers (Same as page.js)
   const calculateTotal = () => {
     const productsTotal = selectedProducts.reduce((sum, p) => sum + (p.finalPrice * (p.quantity || 1)), 0);
     const sparesTotal = selectedSpares.reduce((sum, s) => sum + (s.finalPrice * (s.quantity || 1)), 0);
@@ -378,12 +481,10 @@ export default function CustomerDetailPage() {
   const handleProductQuantityChange = (index, quantity) => {
     const updatedProducts = [...selectedProducts];
     const quantityValue = parseInt(quantity) || 1;
-
     if (quantityValue < 1) {
       Swal.fire("Error", "Quantity must be at least 1", "error");
       return;
     }
-
     updatedProducts[index].quantity = quantityValue;
     setSelectedProducts(updatedProducts);
   };
@@ -391,18 +492,15 @@ export default function CustomerDetailPage() {
   const handleProductDiscountChange = (index, discount) => {
     const updatedProducts = [...selectedProducts];
     const discountValue = parseFloat(discount) || 0;
-
     if (discountValue < 0 || discountValue > 100) {
       Swal.fire("Error", "Discount must be between 0 and 100%", "error");
       return;
     }
-
     updatedProducts[index].discountPercent = discountValue;
     const basePrice = updatedProducts[index].basePrice;
     const discountAmount = (basePrice * discountValue / 100);
     updatedProducts[index].discountAmount = discountAmount;
     updatedProducts[index].finalPrice = basePrice - discountAmount;
-
     setSelectedProducts(updatedProducts);
   };
 
@@ -410,17 +508,14 @@ export default function CustomerDetailPage() {
     const updatedProducts = [...selectedProducts];
     const discountAmountValue = parseFloat(discountAmount) || 0;
     const basePrice = updatedProducts[index].basePrice;
-
     if (discountAmountValue < 0 || discountAmountValue > basePrice) {
       Swal.fire("Error", "Discount amount cannot be negative or greater than base price", "error");
       return;
     }
-
     const discountPercent = basePrice > 0 ? (discountAmountValue / basePrice) * 100 : 0;
     updatedProducts[index].discountPercent = parseFloat(discountPercent.toFixed(2));
     updatedProducts[index].discountAmount = discountAmountValue;
     updatedProducts[index].finalPrice = basePrice - discountAmountValue;
-
     setSelectedProducts(updatedProducts);
   };
 
@@ -458,12 +553,10 @@ export default function CustomerDetailPage() {
   const handleSpareQuantityChange = (index, quantity) => {
     const updatedSpares = [...selectedSpares];
     const quantityValue = parseInt(quantity) || 1;
-
     if (quantityValue < 1) {
       Swal.fire("Error", "Quantity must be at least 1", "error");
       return;
     }
-
     updatedSpares[index].quantity = quantityValue;
     setSelectedSpares(updatedSpares);
   };
@@ -471,18 +564,15 @@ export default function CustomerDetailPage() {
   const handleSpareDiscountChange = (index, discount) => {
     const updatedSpares = [...selectedSpares];
     const discountValue = parseFloat(discount) || 0;
-
     if (discountValue < 0 || discountValue > 100) {
       Swal.fire("Error", "Discount must be between 0 and 100%", "error");
       return;
     }
-
     updatedSpares[index].discountPercent = discountValue;
     const basePrice = updatedSpares[index].basePrice;
     const discountAmount = (basePrice * discountValue / 100);
     updatedSpares[index].discountAmount = discountAmount;
     updatedSpares[index].finalPrice = basePrice - discountAmount;
-
     setSelectedSpares(updatedSpares);
   };
 
@@ -490,21 +580,18 @@ export default function CustomerDetailPage() {
     const updatedSpares = [...selectedSpares];
     const discountAmountValue = parseFloat(discountAmount) || 0;
     const basePrice = updatedSpares[index].basePrice;
-
     if (discountAmountValue < 0 || discountAmountValue > basePrice) {
       Swal.fire("Error", "Discount amount cannot be negative or greater than base price", "error");
       return;
     }
-
     const discountPercent = basePrice > 0 ? (discountAmountValue / basePrice) * 100 : 0;
     updatedSpares[index].discountPercent = parseFloat(discountPercent.toFixed(2));
     updatedSpares[index].discountAmount = discountAmountValue;
     updatedSpares[index].finalPrice = basePrice - discountAmountValue;
-
     setSelectedSpares(updatedSpares);
   };
 
-  const handleSubmitEnquiry = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!formData.name.trim() || !formData.phone.trim()) {
@@ -538,39 +625,135 @@ export default function CustomerDetailPage() {
         finalPrice: s.finalPrice,
       }));
 
-      const response = await fetch('/api/enquiries', {
-        method: 'POST',
+      const payload = {
+        ...formData,
+        products: productsData,
+        spares: sparesData,
+      };
+
+      let url = '/api/enquiries';
+      let method = 'POST';
+
+      if (editingEnquiry) {
+        url = `/api/enquiries/${editingEnquiry._id}`;
+        method = 'PUT';
+      }
+
+      const response = await fetch(url, {
+        method: method,
         headers: {
           'Authorization': 'Bearer ' + token,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          ...formData,
-          products: productsData,
-          spares: sparesData,
-        }),
+        body: JSON.stringify(payload),
       });
 
       const result = await response.json();
 
       if (result.success) {
-        Swal.fire("Success", "Enquiry created successfully!", "success");
-        handleCloseEnquiryModal();
-        fetchCustomerDetails(); // Refresh enquiries list
+        Swal.fire("Success", `Enquiry ${editingEnquiry ? 'updated' : 'created'} successfully!`, "success");
+        handleCloseModal();
+        fetchCustomerDetails();
       } else {
-        Swal.fire("Error", result.message || "Failed to create enquiry!", "error");
+        Swal.fire("Error", result.message || `Failed to ${editingEnquiry ? 'update' : 'create'} enquiry!`, "error");
       }
     } catch (error) {
-      console.error('Error creating enquiry:', error);
+      console.error(`Error ${editingEnquiry ? 'updating' : 'creating'} enquiry:`, error);
       Swal.fire("Error", "Something went wrong. Please try again!", "error");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const getStatusBadge = (status) => {
-    const statusObj = statusOptions.find(s => s.value === status);
-    return statusObj ? statusObj : statusOptions[0];
+  // Schedule Modal Handlers
+  const handleSchedule = (enquiry) => {
+    setScheduleData({
+      enquiryId: enquiry._id,
+      date: "",
+      time: "",
+      title: "Follow-up",
+      message: "",
+      employeeId: ""
+    });
+    setShowScheduleModal(true);
+  };
+
+  const handleCloseScheduleModal = () => {
+    setShowScheduleModal(false);
+  };
+
+  const handleScheduleInputChange = (e) => {
+    const { name, value } = e.target;
+    setScheduleData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleScheduleNotification = async (e) => {
+    e.preventDefault();
+    setIsScheduling(true);
+
+    try {
+      const token = localStorage.getItem("adminToken");
+      if (!token) return;
+
+      const response = await fetch('/api/notifications/schedule', {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + token,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(scheduleData),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        Swal.fire("Success", "Notification scheduled successfully!", "success");
+        handleCloseScheduleModal();
+      } else {
+        Swal.fire("Error", result.message || "Failed to schedule notification!", "error");
+      }
+    } catch (error) {
+      console.error('Error scheduling notification:', error);
+      Swal.fire("Error", "Something went wrong. Please try again!", "error");
+    } finally {
+      setIsScheduling(false);
+    }
+  };
+
+  const handleForwardToReview = async (enquiry) => {
+    try {
+      const result = await Swal.fire({
+        title: 'Are you sure?',
+        text: "You want to forward this enquiry to review?",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Yes, forward it!'
+      });
+
+      if (result.isConfirmed) {
+        const token = localStorage.getItem("adminToken");
+        const response = await fetch(`/api/enquiries/${enquiry._id}/forward-review`, {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + token,
+          },
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          Swal.fire('Forwarded!', 'Enquiry has been forwarded to review.', 'success');
+          fetchCustomerDetails();
+        } else {
+          Swal.fire('Error!', data.message || 'Failed to forward enquiry.', 'error');
+        }
+      }
+    } catch (error) {
+      console.error('Error forwarding enquiry:', error);
+      Swal.fire('Error!', 'Something went wrong.', 'error');
+    }
   };
 
   if (isLoading) {
@@ -617,7 +800,7 @@ export default function CustomerDetailPage() {
         </div>
         <div className="flex gap-2">
           <button
-            onClick={handleOpenEnquiryModal}
+            onClick={handleOpenAddModal}
             className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition"
           >
             <FaPlus /> Create Enquiry
@@ -716,104 +899,85 @@ export default function CustomerDetailPage() {
       </div>
 
       {/* Enquiries List */}
-      <div className="bg-white rounded-xl shadow-xl border border-orange-200 p-6">
-        <h2 className="text-xl font-bold text-orange-700 mb-4">
-          Enquiry History ({enquiries.length})
-        </h2>
+      <h2 className="text-xl font-bold text-orange-700 mb-4">
+        Enquiry History ({enquiries.length})
+      </h2>
 
-        {enquiries.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-left text-sm text-gray-700">
-              <thead className="bg-gradient-to-r from-orange-400 to-orange-500 text-white uppercase text-xs">
-                <tr>
-                  {["Enquiry #", "Products", "Spares", "Status", "Total Amount", "Created By", "Date", "Actions"].map((head) => (
-                    <th key={head} className="px-6 py-4">{head}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {enquiries.map((enquiry, index) => (
-                  <tr
-                    key={enquiry._id}
-                    className={(index % 2 === 0 ? "bg-orange-50" : "bg-white") + " border-b hover:bg-orange-100 transition"}
-                  >
-                    <td className="px-6 py-4 font-bold text-orange-600">{enquiry.enquiryNumber || 'N/A'}</td>
-                    <td className="px-6 py-4">
-                      {enquiry.products && enquiry.products.length > 0
-                        ? enquiry.products.map((p) => (p.product?.name || 'Product')).join(', ')
-                        : 'No products'}
-                    </td>
-                    <td className="px-6 py-4">
-                      {enquiry.spares && enquiry.spares.length > 0
-                        ? enquiry.spares.map((s) => (s.spare?.name || 'Spare')).join(', ')
-                        : 'No spares'}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={"inline-block px-3 py-1 rounded-full text-xs font-semibold " + getStatusBadge(enquiry.status).color}>
-                        {getStatusBadge(enquiry.status).label}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 font-semibold text-green-600">
-                      ₹{(
-                        (enquiry.products?.reduce((sum, p) => sum + ((p.finalPrice || 0) * (p.quantity || 1)), 0) || 0) +
-                        (enquiry.spares?.reduce((sum, s) => sum + ((s.finalPrice || 0) * (s.quantity || 1)), 0) || 0)
-                      ).toLocaleString()}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-purple-600 font-medium">
-                        {enquiry.createdBy?.name ||
-                          (enquiry.createdBy?.firstName && enquiry.createdBy?.lastName
-                            ? `${enquiry.createdBy.firstName} ${enquiry.createdBy.lastName}`
-                            : 'N/A')}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">{new Date(enquiry.createdAt).toLocaleDateString()}</td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <button
-                          className="text-blue-500 hover:text-blue-700 transition transform hover:scale-110"
-                          onClick={() => router.push(`/enquiry/enquiry-list?view=${enquiry._id}`)}
-                          title="View enquiry"
-                        >
-                          <FaEye size={18} />
-                        </button>
-                        <button
-                          className="text-purple-500 hover:text-purple-700 transition transform hover:scale-110"
-                          onClick={() => router.push(`/enquiry/brochure/${enquiry._id}`)}
-                          title="Generate Brochure"
-                        >
-                          <FaFileInvoice size={18} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="text-center py-8 text-gray-500">
-            No enquiries found for this customer.
-          </div>
-        )}
-      </div>
+      <EnquiryTable
+        paginatedEnquiries={enquiries}
+        filteredEnquiries={enquiries}
+        itemsPerPage="all" // Show all for customer view or implement pagination if needed
+        currentPage={1}
+        totalPages={1}
+        statusOptions={statusOptions}
+        onPageChange={() => { }}
+        onItemsPerPageChange={() => { }}
+        onView={handleView}
+        onSchedule={handleSchedule}
+        onForwardToReview={handleForwardToReview}
+        onEdit={handleEdit}
+        hideCustomerColumns={true}
+        hideViewCustomerButton={true}
+      />
 
-      {/* Reassign Modal */}
+      {/* Modals */}
+      <EnquiryFormModal
+        showModal={showEnquiryModal}
+        viewMode={viewMode}
+        editingEnquiry={editingEnquiry}
+        formData={formData}
+        handleInputChange={handleInputChange}
+        handleSubmit={handleSubmit}
+        handleCloseModal={handleCloseModal}
+        isSubmitting={isSubmitting}
+        states={states}
+        availableCities={availableCities}
+        statusOptions={statusOptions}
+        products={products}
+        selectedProducts={selectedProducts}
+        handleAddProduct={handleAddProduct}
+        handleRemoveProduct={handleRemoveProduct}
+        handleProductQuantityChange={handleProductQuantityChange}
+        handleProductDiscountChange={handleProductDiscountChange}
+        handleProductDiscountAmountChange={handleProductDiscountAmountChange}
+        spares={spares}
+        selectedSpares={selectedSpares}
+        selectedSpareProduct={selectedSpareProduct}
+        setSelectedSpareProduct={setSelectedSpareProduct}
+        handleAddSpare={handleAddSpare}
+        handleRemoveSpare={handleRemoveSpare}
+        handleSpareQuantityChange={handleSpareQuantityChange}
+        handleSpareDiscountChange={handleSpareDiscountChange}
+        handleSpareDiscountAmountChange={handleSpareDiscountAmountChange}
+        phoneValidation={phoneValidation}
+        calculateTotal={calculateTotal}
+        hideCustomerDetails={!viewMode && !editingEnquiry} // Hide only when adding new
+      />
+
+      <ScheduleModal
+        showModal={showScheduleModal}
+        scheduleData={scheduleData}
+        handleScheduleInputChange={handleScheduleInputChange}
+        handleScheduleNotification={handleScheduleNotification}
+        handleCloseModal={handleCloseScheduleModal}
+        isScheduling={isScheduling}
+        employees={employees}
+        currentUser={currentUser}
+      />
+
+      {/* Reassign Customer Modal (Kept local as it's specific to customer reassign) */}
       {showReassignModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md">
+          <div className="bg-white rounded-xl p-6 w-full max-w-md">
             <h2 className="text-xl font-bold text-orange-700 mb-4">Reassign Customer</h2>
-
             <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Select New Employee
-              </label>
+              <label className="block text-sm font-medium text-gray-600 mb-1">Select New Employee</label>
               <select
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                 value={selectedEmployee}
                 onChange={(e) => setSelectedEmployee(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
               >
-                <option value="">Select Employee</option>
+                <option value="">-- Select Employee --</option>
                 {employees.map((emp) => (
                   <option key={emp._id} value={emp._id}>
                     {emp.firstName} {emp.lastName}
@@ -821,490 +985,125 @@ export default function CustomerDetailPage() {
                 ))}
               </select>
             </div>
-
             <div className="flex gap-3">
               <button
-                onClick={handleReassignCustomer}
-                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition"
-              >
-                Reassign
-              </button>
-              <button
                 onClick={() => setShowReassignModal(false)}
-                className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-lg transition"
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
               >
                 Cancel
+              </button>
+              <button
+                onClick={handleReassignCustomer}
+                className="flex-1 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition"
+              >
+                Reassign
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Edit Customer Modal */}
+      {/* Edit Customer Modal (Kept local) */}
       {showEditCustomerModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-2xl">
-            <h2 className="text-xl font-bold text-orange-700 mb-4">Edit Customer Information</h2>
-
-            <form onSubmit={handleUpdateCustomer} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-white rounded-xl p-6 w-full max-w-2xl">
+            <h2 className="text-xl font-bold text-orange-700 mb-4">Edit Customer Details</h2>
+            <form onSubmit={handleUpdateCustomer}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-600 mb-1">Name *</label>
                   <input
                     type="text"
                     name="name"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
                     value={editCustomerData.name}
                     onChange={handleEditCustomerInputChange}
-                    disabled={isUpdatingCustomer}
                     required
                   />
                 </div>
-
                 <div>
                   <label className="block text-sm font-medium text-gray-600 mb-1">Email</label>
                   <input
                     type="text"
                     name="email"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
                     value={editCustomerData.email}
                     onChange={handleEditCustomerInputChange}
-                    disabled={isUpdatingCustomer}
-                    placeholder="Optional"
                   />
                 </div>
-
                 <div>
                   <label className="block text-sm font-medium text-gray-600 mb-1">Alternative Phone</label>
                   <input
                     type="text"
                     name="alternativePhone"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
                     value={editCustomerData.alternativePhone}
                     onChange={handleEditCustomerInputChange}
-                    disabled={isUpdatingCustomer}
-                    maxLength="10"
-                    pattern="[0-9]{10}"
-                    title="Please enter a valid 10-digit phone number"
-                    placeholder="Optional"
                   />
                 </div>
-
                 <div>
                   <label className="block text-sm font-medium text-gray-600 mb-1">State</label>
                   <select
                     name="state"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
                     value={editCustomerData.state}
                     onChange={handleEditCustomerInputChange}
-                    disabled={isUpdatingCustomer}
                   >
                     <option value="">-- Select State --</option>
                     {states.map((state) => (
-                      <option key={state} value={state}>
-                        {state}
-                      </option>
+                      <option key={state} value={state}>{state}</option>
                     ))}
                   </select>
                 </div>
-
                 <div>
                   <label className="block text-sm font-medium text-gray-600 mb-1">City</label>
                   <select
                     name="city"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
                     value={editCustomerData.city}
                     onChange={handleEditCustomerInputChange}
-                    disabled={isUpdatingCustomer || !editCustomerData.state}
                   >
                     <option value="">-- Select City --</option>
                     {editAvailableCities.map((city) => (
-                      <option key={city} value={city}>
-                        {city}
-                      </option>
+                      <option key={city} value={city}>{city}</option>
                     ))}
                   </select>
-                  {!editCustomerData.state && (
-                    <p className="text-xs text-gray-500 mt-1">Please select a state first</p>
-                  )}
                 </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-600 mb-1">Address</label>
-                  <input
-                    type="text"
-                    name="address"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    value={editCustomerData.address}
-                    onChange={handleEditCustomerInputChange}
-                    disabled={isUpdatingCustomer}
-                  />
-                </div>
-
                 <div>
                   <label className="block text-sm font-medium text-gray-600 mb-1">Pincode</label>
                   <input
                     type="text"
                     name="pincode"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
                     value={editCustomerData.pincode}
                     onChange={handleEditCustomerInputChange}
-                    disabled={isUpdatingCustomer}
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-600 mb-1">Address</label>
+                  <input
+                    type="text"
+                    name="address"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                    value={editCustomerData.address}
+                    onChange={handleEditCustomerInputChange}
                   />
                 </div>
               </div>
-
-              <div className="flex gap-3 pt-4">
+              <div className="flex gap-3">
                 <button
                   type="button"
                   onClick={handleCloseEditCustomerModal}
                   className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
-                  disabled={isUpdatingCustomer}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isUpdatingCustomer}
-                  className={"flex-1 px-6 py-2 rounded-lg text-white transition flex items-center justify-center gap-2 " + (isUpdatingCustomer ? 'bg-gray-400 cursor-not-allowed' : 'bg-orange-600 hover:bg-orange-700')}
+                  className="flex-1 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition"
                 >
-                  {isUpdatingCustomer ? (
-                    <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                      Updating...
-                    </>
-                  ) : (
-                    <>
-                      <FaEdit />
-                      Update Customer
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Enquiry Creation Modal */}
-      {showEnquiryModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-4xl my-8 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-xl font-bold text-orange-700 mb-4">
-              Create New Enquiry for {customer?.name}
-            </h2>
-
-            <form onSubmit={handleSubmitEnquiry} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">Message</label>
-                <textarea
-                  name="message"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                  value={formData.message}
-                  onChange={handleInputChange}
-                  rows="3"
-                  disabled={isSubmitting}
-                  placeholder="Optional message or notes"
-                />
-              </div>
-
-              {/* Products Section */}
-              <div className="border-t pt-4">
-                <h3 className="text-lg font-semibold text-gray-700 mb-3">Products</h3>
-
-                <div className="mb-4">
-                  <label className="block text-sm font-medium text-gray-600 mb-1">Add Product</label>
-                  <select
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        handleAddProduct(e.target.value);
-                        e.target.value = "";
-                      }
-                    }}
-                    disabled={isSubmitting}
-                  >
-                    <option value="">-- Select Product --</option>
-                    {products.map((product) => (
-                      <option key={product._id} value={product._id}>
-                        {product.name} - ₹{product.customerDiscountPrice || product.customerPrice}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {selectedProducts.length > 0 ? (
-                  <div className="space-y-3">
-                    {selectedProducts.map((item, index) => (
-                      <div key={index} className="bg-gray-50 p-4 rounded-lg border border-gray-200">
-                        <div className="flex justify-between items-start mb-2">
-                          <div className="flex-1">
-                            <h4 className="font-semibold text-gray-800">{item.product?.name || 'Product'}</h4>
-                            <p className="text-sm text-gray-600">Category: {item.product?.category?.name || 'N/A'}</p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveProduct(index)}
-                            className="text-red-500 hover:text-red-700"
-                            disabled={isSubmitting}
-                          >
-                            <FaTimes />
-                          </button>
-                        </div>
-
-                        <div className="grid grid-cols-2 md:grid-cols-6 gap-3 text-sm">
-                          <div>
-                            <label className="text-gray-600">Quantity</label>
-                            <input
-                              type="number"
-                              min="1"
-                              step="1"
-                              className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
-                              value={item.quantity || 1}
-                              onChange={(e) => handleProductQuantityChange(index, e.target.value)}
-                              disabled={isSubmitting}
-                            />
-                          </div>
-                          <div>
-                            <label className="text-gray-600">Base Price</label>
-                            <p className="font-semibold text-green-600">₹{item.basePrice.toLocaleString()}</p>
-                          </div>
-                          <div>
-                            <label className="text-gray-600">Discount %</label>
-                            <input
-                              type="number"
-                              min="0"
-                              max="100"
-                              step="0.01"
-                              className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
-                              value={item.discountPercent}
-                              onChange={(e) => handleProductDiscountChange(index, e.target.value)}
-                              disabled={isSubmitting}
-                            />
-                          </div>
-                          <div>
-                            <label className="text-gray-600">Discount Amount</label>
-                            <input
-                              type="number"
-                              min="0"
-                              max={item.basePrice}
-                              step="0.01"
-                              className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
-                              value={item.discountAmount || 0}
-                              onChange={(e) => handleProductDiscountAmountChange(index, e.target.value)}
-                              disabled={isSubmitting}
-                            />
-                          </div>
-                          <div>
-                            <label className="text-gray-600">Unit Price</label>
-                            <p className="font-semibold text-blue-600">₹{item.finalPrice.toFixed(2)}</p>
-                          </div>
-                          <div>
-                            <label className="text-gray-600">Total</label>
-                            <p className="font-semibold text-purple-600">₹{(item.finalPrice * (item.quantity || 1)).toFixed(2)}</p>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-gray-500 text-center py-4">No products added</p>
-                )}
-              </div>
-
-              {/* Spares Section */}
-              <div className="border-t pt-4">
-                <h3 className="text-lg font-semibold text-gray-700 mb-3">Spares</h3>
-
-                <div className="mb-4 space-y-3">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1">Select Product First</label>
-                    <select
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                      value={selectedSpareProduct}
-                      onChange={(e) => setSelectedSpareProduct(e.target.value)}
-                      disabled={isSubmitting}
-                    >
-                      <option value="">-- Select Product --</option>
-                      {products.map((product) => (
-                        <option key={product._id} value={product._id}>
-                          {product.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-600 mb-1">Add Spare</label>
-                    <select
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                      onChange={(e) => {
-                        if (e.target.value) {
-                          handleAddSpare(e.target.value);
-                          e.target.value = "";
-                        }
-                      }}
-                      disabled={isSubmitting || !selectedSpareProduct}
-                    >
-                      <option value="">-- Select Spare --</option>
-                      {spares
-                        .filter(spare => !selectedSpareProduct || spare.product?._id === selectedSpareProduct)
-                        .map((spare) => (
-                          <option key={spare._id} value={spare._id}>
-                            {spare.name} - ₹{spare.customerDiscountPrice || spare.customerPrice}
-                          </option>
-                        ))}
-                    </select>
-                    {!selectedSpareProduct && (
-                      <p className="text-xs text-gray-500 mt-1">Please select a product first</p>
-                    )}
-                  </div>
-                </div>
-
-                {selectedSpares.length > 0 ? (
-                  <div className="space-y-3">
-                    {selectedSpares.map((item, index) => (
-                      <div key={index} className="bg-blue-50 p-4 rounded-lg border border-blue-200">
-                        <div className="flex justify-between items-start mb-2">
-                          <div className="flex-1">
-                            <h4 className="font-semibold text-gray-800">{item.spare?.name || 'Spare'}</h4>
-                            <p className="text-sm text-gray-600">Code: {item.spare?.spareCode || 'N/A'} | Product: {item.spare?.product?.name || 'N/A'}</p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveSpare(index)}
-                            className="text-red-500 hover:text-red-700"
-                            disabled={isSubmitting}
-                          >
-                            <FaTimes />
-                          </button>
-                        </div>
-
-                        <div className="grid grid-cols-2 md:grid-cols-6 gap-3 text-sm">
-                          <div>
-                            <label className="text-gray-600">Quantity</label>
-                            <input
-                              type="number"
-                              min="1"
-                              step="1"
-                              className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
-                              value={item.quantity || 1}
-                              onChange={(e) => handleSpareQuantityChange(index, e.target.value)}
-                              disabled={isSubmitting}
-                            />
-                          </div>
-                          <div>
-                            <label className="text-gray-600">Base Price</label>
-                            <p className="font-semibold text-green-600">₹{item.basePrice.toLocaleString()}</p>
-                          </div>
-                          <div>
-                            <label className="text-gray-600">Discount %</label>
-                            <input
-                              type="number"
-                              min="0"
-                              max="100"
-                              step="0.01"
-                              className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
-                              value={item.discountPercent}
-                              onChange={(e) => handleSpareDiscountChange(index, e.target.value)}
-                              disabled={isSubmitting}
-                            />
-                          </div>
-                          <div>
-                            <label className="text-gray-600">Discount Amount</label>
-                            <input
-                              type="number"
-                              min="0"
-                              max={item.basePrice}
-                              step="0.01"
-                              className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
-                              value={item.discountAmount || 0}
-                              onChange={(e) => handleSpareDiscountAmountChange(index, e.target.value)}
-                              disabled={isSubmitting}
-                            />
-                          </div>
-                          <div>
-                            <label className="text-gray-600">Unit Price</label>
-                            <p className="font-semibold text-blue-600">₹{item.finalPrice.toFixed(2)}</p>
-                          </div>
-                          <div>
-                            <label className="text-gray-600">Total</label>
-                            <p className="font-semibold text-purple-600">₹{(item.finalPrice * (item.quantity || 1)).toFixed(2)}</p>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-gray-500 text-center py-4">No spares added</p>
-                )}
-              </div>
-
-              {/* Total Amount Section */}
-              {(selectedProducts.length > 0 || selectedSpares.length > 0) && (
-                <div className="border-t pt-4">
-                  <div className="bg-orange-50 p-4 rounded-lg border border-orange-200">
-                    <div className="flex justify-between items-center mb-3">
-                      <span className="text-lg font-semibold text-gray-800">Total Amount:</span>
-                      <span className="text-2xl font-bold text-orange-600">
-                        ₹{calculateTotal().toFixed(2)}
-                      </span>
-                    </div>
-
-                    <div className="border-t border-orange-300 pt-3 mt-3">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Advance Payment Received
-                      </label>
-                      <input
-                        type="number"
-                        name="advancePayment"
-                        min="0"
-                        max={calculateTotal()}
-                        step="0.01"
-                        className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                        value={formData.advancePayment}
-                        onChange={handleInputChange}
-                        disabled={isSubmitting}
-                        placeholder="Enter advance amount"
-                      />
-                    </div>
-
-                    {formData.advancePayment > 0 && (
-                      <div className="flex justify-between items-center mt-3 pt-3 border-t border-orange-300">
-                        <span className="text-sm font-semibold text-gray-700">Remaining Amount:</span>
-                        <span className="text-lg font-bold text-green-600">
-                          ₹{(calculateTotal() - (parseFloat(formData.advancePayment) || 0)).toFixed(2)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              <div className="flex gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={handleCloseEnquiryModal}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className={"flex-1 px-6 py-2 rounded-lg text-white transition flex items-center justify-center gap-2 " + (isSubmitting ? 'bg-gray-400 cursor-not-allowed' : 'bg-orange-600 hover:bg-orange-700')}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                      Creating...
-                    </>
-                  ) : (
-                    <>
-                      <FaPlus />
-                      Create Enquiry
-                    </>
-                  )}
+                  {isUpdatingCustomer ? 'Updating...' : 'Update Customer'}
                 </button>
               </div>
             </form>
