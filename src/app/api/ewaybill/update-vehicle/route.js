@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { verifyJwt } from '@/lib/jwt';
-import { connectDB } from '@/lib/mongoose';
+import { connectToDatabase } from '@/lib/mongoose';
 import Order from '@/models/Order';
 import { authenticateEwayBill, updateVehicleNumber } from '@/lib/ewaybill';
 
@@ -33,20 +33,20 @@ export async function POST(request) {
       );
     }
 
-    await connectDB();
+    await connectToDatabase();
 
     const body = await request.json();
-    const { 
+    const {
       orderId,
-      ewbNo, 
-      vehicleNo, 
-      fromPlace, 
-      fromState, 
-      reasonCode, 
+      ewbNo,
+      vehicleNo,
+      fromPlace,
+      fromState,
+      reasonCode,
       reasonRem,
       transDocNo,
       transDocDate,
-      transMode 
+      transMode
     } = body;
 
     if (!ewbNo || !vehicleNo) {
@@ -67,13 +67,13 @@ export async function POST(request) {
 
     // Authenticate with E-way bill API
     const authResult = await authenticateEwayBill();
-    
+
     if (!authResult.success) {
       return NextResponse.json(
-        { 
-          success: false, 
-          message: 'E-way bill authentication failed', 
-          error: authResult.error 
+        {
+          success: false,
+          message: 'E-way bill authentication failed',
+          error: authResult.error
         },
         { status: 500 }
       );
@@ -95,10 +95,10 @@ export async function POST(request) {
 
     if (!updateResult.success) {
       return NextResponse.json(
-        { 
-          success: false, 
-          message: 'Vehicle update failed', 
-          error: updateResult.error 
+        {
+          success: false,
+          message: 'Vehicle update failed',
+          error: updateResult.error
         },
         { status: 500 }
       );
