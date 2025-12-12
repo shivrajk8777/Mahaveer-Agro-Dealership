@@ -47,8 +47,8 @@ export default function EnquiryFilters({
                     ))}
                 </select>
 
-                {/* Employee Filter - Admin Only */}
-                {currentUser?.role === 'admin' && (
+                {/* Employee Filter - Admin or Employee with View All Permission */}
+                {(currentUser?.role === 'admin' || currentUser?.menuPermissions?.includes('EnquiryManagement.ViewAllEnquiries')) && (
                     <select
                         value={employeeFilter}
                         onChange={(e) => setEmployeeFilter(e.target.value)}

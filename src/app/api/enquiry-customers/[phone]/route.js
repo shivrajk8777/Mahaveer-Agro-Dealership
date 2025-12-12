@@ -28,22 +28,15 @@ export async function GET(request, { params }) {
       );
     }
 
-    const { phone } = params;
+    const { phone } = await params;
 
     // Find customer
-    const customer = await EnquiryCustomer.findOne({
+    let customer = await EnquiryCustomer.findOne({
       phone: phone,
       isActive: true
     }).populate('assignedEmployee', 'firstName lastName email phoneNumber')
       .populate('createdBy', 'name email')
       .lean();
-
-    if (!customer) {
-      return NextResponse.json(
-        { success: false, message: 'Customer not found' },
-        { status: 404 }
-      );
-    }
 
     // Get all enquiries for this customer
     const enquiries = await Enquiry.find({
@@ -62,6 +55,31 @@ export async function GET(request, { params }) {
       .populate('assignedTo', 'name email firstName lastName')
       .sort({ createdAt: -1 })
       .lean();
+
+    if (!customer) {
+      // Fallback: If customer record not found but enquiries exist, create virtual customer from latest enquiry
+      if (enquiries.length > 0) {
+        const latestEnquiry = enquiries[0];
+        customer = {
+          _id: 'virtual_' + Date.now(), // Temporary ID
+          name: latestEnquiry.name,
+          email: latestEnquiry.email,
+          phone: latestEnquiry.phone,
+          alternativePhone: latestEnquiry.alternativePhone,
+          address: latestEnquiry.address,
+          city: latestEnquiry.city,
+          state: latestEnquiry.state,
+          pincode: latestEnquiry.pincode,
+          assignedEmployee: latestEnquiry.assignedTo, // Use enquiry assignee as fallback
+          isVirtual: true // Flag to indicate this is not a real record
+        };
+      } else {
+        return NextResponse.json(
+          { success: false, message: 'Customer not found' },
+          { status: 404 }
+        );
+      }
+    }
 
     return NextResponse.json({
       success: true,
@@ -101,21 +119,25 @@ export async function PUT(request, { params }) {
       );
     }
 
-    const { phone } = params;
+    const { phone } = await params;
     const body = await request.json();
     const { name, email, alternativePhone, address, city, state, pincode } = body;
 
     // Find customer
-    const customer = await EnquiryCustomer.findOne({
+    let customer = await EnquiryCustomer.findOne({
       phone: phone,
       isActive: true
     });
 
     if (!customer) {
-      return NextResponse.json(
-        { success: false, message: 'Customer not found' },
-        { status: 404 }
-      );
+      // If customer doesn't exist (virtual customer case), create a new one
+      console.log('Creating missing EnquiryCustomer for phone:', phone);
+      customer = new EnquiryCustomer({
+        phone: phone,
+        assignedEmployee: decoded.id, // Assign to current user as default
+        createdBy: decoded.id,
+        isActive: true
+      });
     }
 
     // Update customer fields

@@ -6,7 +6,7 @@ import { FaCheck, FaChevronDown, FaChevronRight } from "react-icons/fa";
 
 export default function MenuPermissionPage() {
   const router = useRouter();
-  
+
   const [roles, setRoles] = useState([]);
   const [selectedRole, setSelectedRole] = useState("");
   const [selectedMenus, setSelectedMenus] = useState([]);
@@ -18,9 +18,9 @@ export default function MenuPermissionPage() {
   const availableMenus = [
     { label: "Dashboard", value: "Dashboard", children: [] },
     { label: "Dealership", value: "Dealership", children: [] },
-    { 
-      label: "Order", 
-      value: "Order", 
+    {
+      label: "Order",
+      value: "Order",
       children: [
         { label: "Dealership Order Request", value: "Order.DealershipOrderRequest" },
         { label: "View Order Requests", value: "Order.ViewOrderRequests" },
@@ -29,33 +29,33 @@ export default function MenuPermissionPage() {
         { label: "Dispatched Orders", value: "Order.DispatchedOrders" },
       ]
     },
-    { 
-      label: "Stock", 
-      value: "Stock", 
+    {
+      label: "Stock",
+      value: "Stock",
       children: [
         { label: "Manage Parts Stock", value: "Stock.ManagePartsStock" },
       ]
     },
-    { 
-      label: "Accounts", 
-      value: "Accounts", 
+    {
+      label: "Accounts",
+      value: "Accounts",
       children: [
         { label: "All Transactions", value: "Accounts.AllTransactions" },
         { label: "Add Transaction", value: "Accounts.AddTransaction" },
         { label: "Reports", value: "Accounts.Reports" },
       ]
     },
-    { 
-      label: "Customer", 
-      value: "Customer", 
+    {
+      label: "Customer",
+      value: "Customer",
       children: [
         { label: "Customer Registration", value: "Customer.CustomerRegistration" },
         { label: "All Customer", value: "Customer.AllCustomer" },
       ]
     },
-    { 
-      label: "Product", 
-      value: "Product", 
+    {
+      label: "Product",
+      value: "Product",
       children: [
         { label: "Product Category", value: "Product.ProductCategory" },
         { label: "Products", value: "Product.AllProduct" },
@@ -64,9 +64,9 @@ export default function MenuPermissionPage() {
         { label: "Created Products", value: "Product.CreatedProducts" },
       ]
     },
-    { 
-      label: "Spare", 
-      value: "Spare", 
+    {
+      label: "Spare",
+      value: "Spare",
       children: [
         { label: "Spare Categories", value: "Spare.SpareCategories" },
         { label: "Spares", value: "Spare.Spares" },
@@ -75,34 +75,35 @@ export default function MenuPermissionPage() {
         { label: "All Spare Parts Serial Number", value: "Spare.AllSparePartsSerialNumber" },
       ]
     },
-    { 
-      label: "Employee Management", 
-      value: "EmployeeManagement", 
+    {
+      label: "Employee Management",
+      value: "EmployeeManagement",
       children: [
         { label: "Employee Role", value: "EmployeeManagement.EmployeeRole" },
         { label: "Employee List", value: "EmployeeManagement.EmployeeList" },
         { label: "Menu Permission", value: "EmployeeManagement.MenuPermission" },
       ]
     },
-    { 
-      label: "Enquiry Management", 
-      value: "EnquiryManagement", 
+    {
+      label: "Enquiry Management",
+      value: "EnquiryManagement",
       children: [
         { label: "Enquiry List", value: "EnquiryManagement.EnquiryList" },
+        { label: "View All Enquiries", value: "EnquiryManagement.ViewAllEnquiries" },
         { label: "Enquiry Review", value: "EnquiryManagement.EnquiryReview" },
       ]
     },
-    { 
-      label: "Dealer Management", 
-      value: "DealerManagement", 
+    {
+      label: "Dealer Management",
+      value: "DealerManagement",
       children: [
         { label: "Dealer List", value: "DealerManagement.DealerList" },
         { label: "Add Dealer Info", value: "DealerManagement.AddDealerInfo" },
       ]
     },
-    { 
-      label: "Product Range", 
-      value: "ProductRange", 
+    {
+      label: "Product Range",
+      value: "ProductRange",
       children: [
         { label: "My Product Range", value: "ProductRange.MyProductRange" },
         { label: "New Product Request", value: "ProductRange.NewProductRequest" },
@@ -147,7 +148,7 @@ export default function MenuPermissionPage() {
 
   const handleRoleChange = async (roleId) => {
     setSelectedRole(roleId);
-    
+
     if (!roleId) {
       setSelectedMenus([]);
       return;
@@ -194,7 +195,7 @@ export default function MenuPermissionPage() {
       // Parent menu with children
       const allChildValues = menu.children.map(c => c.value);
       const allSelected = allChildValues.every(v => selectedMenus.includes(v));
-      
+
       if (allSelected) {
         // Deselect all children and parent
         setSelectedMenus(prev => prev.filter(m => m !== menu.value && !allChildValues.includes(m)));
@@ -251,7 +252,7 @@ export default function MenuPermissionPage() {
       }
 
       console.log('Saving permissions:', selectedMenus);
-      
+
       const response = await fetch('/api/menu-permissions', {
         method: 'POST',
         headers: {
@@ -298,7 +299,7 @@ export default function MenuPermissionPage() {
     <div className="p-6">
       <div className="mb-6">
         <h1 className="text-3xl font-bold text-gray-800 mb-4">Menu Permission</h1>
-        
+
         <div className="bg-white rounded-xl shadow-lg p-6">
           <div className="mb-6">
             <label className="block text-sm font-medium text-gray-700 mb-2">Select Role</label>

@@ -52,15 +52,20 @@ export async function GET(request) {
     // Build match stage for aggregation
     const matchStage = { isActive: true };
 
-    // Role-based filtering: Admin sees all, Employee sees only their assigned enquiries
+    // Role-based filtering: Admin sees all, Employee sees only their assigned enquiries (unless they have ViewAllEnquiries permission)
     if (isEmployee) {
-      // Employees only see enquiries assigned to them
-      matchStage.assignedTo = new mongoose.Types.ObjectId(decoded.id);
+      // Check for ViewAllEnquiries permission
+      const hasViewAllPermission = user.employeeRole?.menuPermissions?.includes('EnquiryManagement.ViewAllEnquiries');
+
+      if (!hasViewAllPermission) {
+        // Employees without "View All" permission only see their assigned enquiries
+        matchStage.assignedTo = new mongoose.Types.ObjectId(decoded.id);
+      }
+      // If they have the permission, we don't add the assignedTo filter, so they see all
     } else if (isAdmin && employeeFilterId) {
       // Admin can filter by specific employee
       matchStage.assignedTo = new mongoose.Types.ObjectId(employeeFilterId);
     }
-    // If admin without filter, see all enquiries (no assignedTo filter)
 
     // Date filter
     if (dateFilter) {
