@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { verifyJwt } from '@/lib/jwt';
-import { connectDB } from '@/lib/mongoose';
+import { connectToDatabase } from '@/lib/mongoose';
 import Order from '@/models/Order';
 import Dealer from '@/models/Dealer';
 import Product from '@/models/Product';
@@ -35,7 +35,7 @@ export async function POST(request) {
       );
     }
 
-    await connectDB();
+    await connectToDatabase();
 
     const body = await request.json();
     const { orderId, dispatchDetails } = body;
@@ -103,13 +103,13 @@ export async function POST(request) {
 
     // Authenticate with E-way bill API
     const authResult = await authenticateEwayBill();
-    
+
     if (!authResult.success) {
       return NextResponse.json(
-        { 
-          success: false, 
-          message: 'E-way bill authentication failed', 
-          error: authResult.error 
+        {
+          success: false,
+          message: 'E-way bill authentication failed',
+          error: authResult.error
         },
         { status: 500 }
       );
@@ -128,10 +128,10 @@ export async function POST(request) {
 
     if (!ewayBillResult.success) {
       return NextResponse.json(
-        { 
-          success: false, 
-          message: 'E-way bill generation failed', 
-          error: ewayBillResult.error 
+        {
+          success: false,
+          message: 'E-way bill generation failed',
+          error: ewayBillResult.error
         },
         { status: 500 }
       );
