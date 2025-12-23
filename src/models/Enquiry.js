@@ -140,6 +140,10 @@ const EnquirySchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
   },
+  remarks: {
+    type: String,
+    trim: true,
+  },
   updatedBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',

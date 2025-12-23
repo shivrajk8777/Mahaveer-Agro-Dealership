@@ -16,7 +16,8 @@ export default function EnquiryTable({
     onEdit,
     hideCustomerColumns = false,
     limitedActions = false,
-    hideViewCustomerButton = false
+    hideViewCustomerButton = false,
+    totalItems = 0
 }) {
     const router = useRouter();
 
@@ -37,6 +38,7 @@ export default function EnquiryTable({
                             <th className="px-6 py-4">Spares</th>
                             {!hideCustomerColumns && <th className="px-6 py-4">Phone</th>}
                             <th className="px-6 py-4">Status</th>
+                            <th className="px-6 py-4">Remarks</th>
                             <th className="px-6 py-4">Items Count</th>
                             <th className="px-6 py-4">Total Amount</th>
                             <th className="px-6 py-4">Employee</th>
@@ -68,6 +70,9 @@ export default function EnquiryTable({
                                         <span className={"inline-block px-3 py-1 rounded-full text-xs font-semibold " + getStatusBadge(enquiry.status).color}>
                                             {getStatusBadge(enquiry.status).label}
                                         </span>
+                                    </td>
+                                    <td className="px-6 py-4 text-xs max-w-xs truncate" title={enquiry.remarks || ''}>
+                                        {enquiry.remarks || '-'}
                                     </td>
                                     <td className="px-6 py-4">{(enquiry.products?.length || 0) + (enquiry.spares?.length || 0)} items</td>
                                     <td className="px-6 py-4 font-semibold text-green-600">
@@ -158,7 +163,7 @@ export default function EnquiryTable({
             </div>
 
             {/* Pagination Controls */}
-            {filteredEnquiries.length > 0 && (
+            {totalItems > 0 && (
                 <div className="mt-4 flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-4 rounded-lg shadow">
                     <div className="flex items-center gap-3">
                         <span className="text-sm text-gray-600">Items per page:</span>
@@ -170,10 +175,9 @@ export default function EnquiryTable({
                             <option value="10">10</option>
                             <option value="50">50</option>
                             <option value="100">100</option>
-                            <option value="all">All</option>
                         </select>
                         <span className="text-sm text-gray-600">
-                            Showing {itemsPerPage === 'all' ? filteredEnquiries.length : Math.min((currentPage - 1) * itemsPerPage + 1, filteredEnquiries.length)} - {itemsPerPage === 'all' ? filteredEnquiries.length : Math.min(currentPage * itemsPerPage, filteredEnquiries.length)} of {filteredEnquiries.length} enquiries
+                            Showing {Math.min((currentPage - 1) * itemsPerPage + 1, totalItems)} - {Math.min(currentPage * itemsPerPage, totalItems)} of {totalItems} entries
                         </span>
                     </div>
 

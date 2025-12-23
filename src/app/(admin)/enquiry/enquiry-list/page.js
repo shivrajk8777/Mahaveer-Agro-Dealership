@@ -39,6 +39,8 @@ export default function EnquiryListPage() {
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [viewMode, setViewMode] = useState(false);
@@ -172,7 +174,7 @@ export default function EnquiryListPage() {
     }
   };
 
-  const fetchEnquiries = async (filters = null) => {
+  const fetchEnquiries = async (filters = null, page = currentPage, limit = itemsPerPage, search = searchTerm) => {
     try {
       setIsLoading(true);
       const token = localStorage.getItem("adminToken");
@@ -194,6 +196,10 @@ export default function EnquiryListPage() {
       if (dateFilterValue === 'custom' && startDateValue) params.append('startDate', startDateValue);
       if (dateFilterValue === 'custom' && endDateValue) params.append('endDate', endDateValue);
 
+      params.append('page', page);
+      params.append('limit', limit);
+      if (search) params.append('search', search);
+
       const response = await fetch(`/api/enquiries?${params.toString()}`, {
         headers: {
           'Authorization': 'Bearer ' + token,
@@ -203,7 +209,11 @@ export default function EnquiryListPage() {
       const result = await response.json();
       if (result.success) {
         setEnquiries(result.enquiries || []);
-        setCurrentPage(1); // Reset to first page when new data is fetched
+        if (result.pagination) {
+          setTotalItems(result.pagination.total);
+          setTotalPages(result.pagination.totalPages);
+          setCurrentPage(result.pagination.page);
+        }
       } else {
         Swal.fire("Error", result.message || "Failed to fetch enquiries!", "error");
       }
@@ -229,7 +239,7 @@ export default function EnquiryListPage() {
       dateFilter: dateFilter,
       startDate: customStartDate,
       endDate: customEndDate
-    });
+    }, 1, itemsPerPage, searchTerm);
   };
 
   const handleRemoveFilters = () => {
@@ -258,39 +268,21 @@ export default function EnquiryListPage() {
     });
   };
 
-  const filteredEnquiries = enquiries.filter((enquiry) => {
-    // Enhanced search: customer name, enquiry number, phone
-    const matchesSearch =
-      enquiry.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      enquiry.enquiryNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      enquiry.phone?.includes(searchTerm);
-
-    // Apply status filter
-    const matchesStatus = !appliedStatusFilter || enquiry.status === appliedStatusFilter;
-
-    return matchesSearch && matchesStatus;
-  });
-
-  // Pagination logic
-  const totalPages = itemsPerPage === 'all'
-    ? 1
-    : Math.ceil(filteredEnquiries.length / itemsPerPage);
-
-  const paginatedEnquiries = itemsPerPage === 'all'
-    ? filteredEnquiries
-    : filteredEnquiries.slice(
-      (currentPage - 1) * itemsPerPage,
-      currentPage * itemsPerPage
-    );
+  // Pagination logic handled server-side now
+  // filteredEnquiries is deprecated, using enquiries directly
+  // paginatedEnquiries is deprecated, using enquiries directly
 
   const handlePageChange = (page) => {
     setCurrentPage(page);
+    fetchEnquiries(null, page, itemsPerPage, searchTerm);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleItemsPerPageChange = (value) => {
-    setItemsPerPage(value === 'all' ? 'all' : parseInt(value));
+    const limit = parseInt(value);
+    setItemsPerPage(limit);
     setCurrentPage(1);
+    fetchEnquiries(null, 1, limit, searchTerm);
   };
 
   const handleOpenAddModal = () => {
@@ -831,7 +823,7 @@ export default function EnquiryListPage() {
   };
 
   const exportToExcel = () => {
-    const exportData = filteredEnquiries.map(e => ({
+    const exportData = enquiries.map(e => ({
       'Enquiry #': e.enquiryNumber || 'N/A',
       'Name': e.name || 'N/A',
       'Email': e.email || 'N/A',
@@ -858,7 +850,7 @@ export default function EnquiryListPage() {
 
     autoTable(doc, {
       head: [["Enquiry #", "Name", "Phone", "Status", "Products", "Spares", "Items", "Total", "Employee", "Date"]],
-      body: filteredEnquiries.map((e) => [
+      body: enquiries.map((e) => [
         e.enquiryNumber || 'N/A',
         e.name || 'N/A',
         e.phone || 'N/A',
@@ -926,11 +918,12 @@ export default function EnquiryListPage() {
       </div>
 
       <EnquiryTable
-        paginatedEnquiries={paginatedEnquiries}
-        filteredEnquiries={filteredEnquiries}
+        paginatedEnquiries={enquiries}
+        filteredEnquiries={enquiries}
         itemsPerPage={itemsPerPage}
         currentPage={currentPage}
         totalPages={totalPages}
+        totalItems={totalItems}
         statusOptions={statusOptions}
         onPageChange={handlePageChange}
         onItemsPerPageChange={handleItemsPerPageChange}

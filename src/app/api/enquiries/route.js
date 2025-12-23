@@ -49,21 +49,31 @@ export async function GET(request) {
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
 
+    // Pagination params
+    const page = parseInt(searchParams.get('page') || '1');
+    const limitParams = searchParams.get('limit');
+    // If limit is 'all' (legacy) or not provided, defaulting to 10 for safety in new implementation, 
+    // but ideally frontend sends specific number. 
+    // If frontend sends 'all', we might handle it or just cap it. The plan said cap at 100.
+    let limit = 10;
+    if (limitParams && limitParams !== 'all') {
+      limit = parseInt(limitParams);
+    } else if (limitParams === 'all') {
+      limit = 100; // Cap 'all' at 100
+    }
+
+    const skip = (page - 1) * limit;
+
     // Build match stage for aggregation
     const matchStage = { isActive: true };
 
-    // Role-based filtering: Admin sees all, Employee sees only their assigned enquiries (unless they have ViewAllEnquiries permission)
+    // Role-based filtering
     if (isEmployee) {
-      // Check for ViewAllEnquiries permission
       const hasViewAllPermission = user.employeeRole?.menuPermissions?.includes('EnquiryManagement.ViewAllEnquiries');
-
       if (!hasViewAllPermission) {
-        // Employees without "View All" permission only see their assigned enquiries
         matchStage.assignedTo = new mongoose.Types.ObjectId(decoded.id);
       }
-      // If they have the permission, we don't add the assignedTo filter, so they see all
     } else if (isAdmin && employeeFilterId) {
-      // Admin can filter by specific employee
       matchStage.assignedTo = new mongoose.Types.ObjectId(employeeFilterId);
     }
 
@@ -78,19 +88,16 @@ export async function GET(request) {
           const endOfDay = new Date(now.setHours(23, 59, 59, 999));
           dateQuery = { $gte: startOfDay, $lte: endOfDay };
           break;
-
         case 'week':
           const startOfWeek = new Date(now);
           startOfWeek.setDate(now.getDate() - now.getDay());
           startOfWeek.setHours(0, 0, 0, 0);
           dateQuery = { $gte: startOfWeek };
           break;
-
         case 'year':
           const startOfYear = new Date(now.getFullYear(), 0, 1);
           dateQuery = { $gte: startOfYear };
           break;
-
         case 'custom':
           if (startDate && endDate) {
             dateQuery = {
@@ -100,256 +107,232 @@ export async function GET(request) {
           }
           break;
       }
-
       if (Object.keys(dateQuery).length > 0) {
         matchStage.createdAt = dateQuery;
       }
     }
 
+    // Search filter
+    const search = searchParams.get('search');
+    if (search) {
+      const searchRegex = new RegExp(search, 'i');
+      matchStage.$or = [
+        { name: searchRegex },
+        { enquiryNumber: searchRegex },
+        { phone: searchRegex },
+        { email: searchRegex }
+      ];
+    }
+
     // Use aggregation for better performance
-    const enquiries = await Enquiry.aggregate([
-      // Match stage - filter enquiries
+    const result = await Enquiry.aggregate([
+      // Match stage
       { $match: matchStage },
-
-      // Lookup products
+      // Sort
+      { $sort: { createdAt: -1 } },
+      // Facet for pagination
       {
-        $lookup: {
-          from: 'products',
-          localField: 'products.product',
-          foreignField: '_id',
-          as: 'productDetails'
-        }
-      },
-
-      // Lookup spares
-      {
-        $lookup: {
-          from: 'spares',
-          localField: 'spares.spare',
-          foreignField: '_id',
-          as: 'spareDetails'
-        }
-      },
-
-      // Lookup createdBy user
-      {
-        $lookup: {
-          from: 'users',
-          localField: 'createdBy',
-          foreignField: '_id',
-          as: 'createdByUser'
-        }
-      },
-
-      // Lookup updatedBy user
-      {
-        $lookup: {
-          from: 'users',
-          localField: 'updatedBy',
-          foreignField: '_id',
-          as: 'updatedByUser'
-        }
-      },
-
-      // Lookup assignedTo user
-      {
-        $lookup: {
-          from: 'users',
-          localField: 'assignedTo',
-          foreignField: '_id',
-          as: 'assignedToUser'
-        }
-      },
-
-      // Lookup product categories
-      {
-        $lookup: {
-          from: 'productcategories',
-          localField: 'productDetails.category',
-          foreignField: '_id',
-          as: 'categoryDetails'
-        }
-      },
-
-      // Add computed fields
-      {
-        $addFields: {
-          // Map products with details
-          products: {
-            $map: {
-              input: '$products',
-              as: 'prod',
-              in: {
-                $mergeObjects: [
-                  '$$prod',
-                  {
-                    product: {
-                      $let: {
-                        vars: {
-                          productDetail: {
-                            $arrayElemAt: [
-                              {
-                                $filter: {
-                                  input: '$productDetails',
-                                  cond: { $eq: ['$$this._id', '$$prod.product'] }
-                                }
-                              },
-                              0
-                            ]
-                          }
-                        },
-                        in: {
-                          _id: '$$productDetail._id',
-                          name: '$$productDetail.name',
-                          image: '$$productDetail.image',
-                          customerPrice: '$$productDetail.customerPrice',
-                          customerDiscount: '$$productDetail.customerDiscount',
-                          customerDiscountPrice: '$$productDetail.customerDiscountPrice',
-                          category: {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [
+            { $skip: skip },
+            { $limit: limit },
+            // Lookups
+            {
+              $lookup: {
+                from: 'products',
+                localField: 'products.product',
+                foreignField: '_id',
+                as: 'productDetails'
+              }
+            },
+            {
+              $lookup: {
+                from: 'spares',
+                localField: 'spares.spare',
+                foreignField: '_id',
+                as: 'spareDetails'
+              }
+            },
+            {
+              $lookup: {
+                from: 'users',
+                localField: 'createdBy',
+                foreignField: '_id',
+                as: 'createdByUser'
+              }
+            },
+            {
+              $lookup: {
+                from: 'users',
+                localField: 'updatedBy',
+                foreignField: '_id',
+                as: 'updatedByUser'
+              }
+            },
+            {
+              $lookup: {
+                from: 'users',
+                localField: 'assignedTo',
+                foreignField: '_id',
+                as: 'assignedToUser'
+              }
+            },
+            // Lookups for nested
+            {
+              $lookup: {
+                from: 'productcategories',
+                localField: 'productDetails.category',
+                foreignField: '_id',
+                as: 'categoryDetails'
+              }
+            },
+            // Add Fields (Mapping)
+            {
+              $addFields: {
+                products: {
+                  $map: {
+                    input: '$products',
+                    as: 'prod',
+                    in: {
+                      $mergeObjects: [
+                        '$$prod',
+                        {
+                          product: {
                             $let: {
                               vars: {
-                                cat: {
-                                  $arrayElemAt: [
-                                    {
-                                      $filter: {
-                                        input: '$categoryDetails',
-                                        cond: { $eq: ['$$this._id', '$$productDetail.category'] }
-                                      }
-                                    },
-                                    0
-                                  ]
-                                }
+                                productDetail: { $arrayElemAt: [{ $filter: { input: '$productDetails', cond: { $eq: ['$$this._id', '$$prod.product'] } } }, 0] }
                               },
                               in: {
-                                _id: '$$cat._id',
-                                name: '$$cat.name'
+                                _id: '$$productDetail._id',
+                                name: '$$productDetail.name',
+                                image: '$$productDetail.image',
+                                customerPrice: '$$productDetail.customerPrice',
+                                customerDiscount: '$$productDetail.customerDiscount',
+                                customerDiscountPrice: '$$productDetail.customerDiscountPrice',
+                                category: {
+                                  $let: {
+                                    vars: {
+                                      cat: { $arrayElemAt: [{ $filter: { input: '$categoryDetails', cond: { $eq: ['$$this._id', '$$productDetail.category'] } } }, 0] }
+                                    },
+                                    in: { _id: '$$cat._id', name: '$$cat.name' }
+                                  }
+                                }
                               }
                             }
                           }
                         }
-                      }
-                    }
-                  }
-                ]
-              }
-            }
-          },
-          // Map spares with details
-          spares: {
-            $map: {
-              input: '$spares',
-              as: 'sp',
-              in: {
-                $mergeObjects: [
-                  '$$sp',
-                  {
-                    spare: {
-                      $arrayElemAt: [
-                        {
-                          $filter: {
-                            input: '$spareDetails',
-                            cond: { $eq: ['$$this._id', '$$sp.spare'] }
-                          }
-                        },
-                        0
                       ]
                     }
                   }
-                ]
-              }
-            }
-          },
-          // Format createdBy
-          createdBy: {
-            $let: {
-              vars: { user: { $arrayElemAt: ['$createdByUser', 0] } },
-              in: {
-                _id: '$$user._id',
-                email: '$$user.email',
-                name: {
-                  $cond: {
-                    if: { $and: ['$$user.firstName', '$$user.lastName'] },
-                    then: { $concat: ['$$user.firstName', ' ', '$$user.lastName'] },
-                    else: '$$user.name'
+                },
+                spares: {
+                  $map: {
+                    input: '$spares',
+                    as: 'sp',
+                    in: {
+                      $mergeObjects: [
+                        '$$sp',
+                        {
+                          spare: {
+                            $let: {
+                              vars: {
+                                spareDetail: { $arrayElemAt: [{ $filter: { input: '$spareDetails', cond: { $eq: ['$$this._id', '$$sp.spare'] } } }, 0] }
+                              },
+                              in: {
+                                _id: '$$spareDetail._id',
+                                name: '$$spareDetail.name',
+                                spareCode: '$$spareDetail.spareCode',
+                                customerPrice: '$$spareDetail.customerPrice',
+                                dealerPrice: '$$spareDetail.dealerPrice',
+                                gst: '$$spareDetail.gst',
+                                product: '$$spareDetail.product'
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
                   }
                 },
-                firstName: '$$user.firstName',
-                lastName: '$$user.lastName'
-              }
-            }
-          },
-          // Format updatedBy
-          updatedBy: {
-            $let: {
-              vars: { user: { $arrayElemAt: ['$updatedByUser', 0] } },
-              in: {
-                $cond: {
-                  if: '$$user',
-                  then: {
-                    _id: '$$user._id',
-                    email: '$$user.email',
-                    name: {
+                createdBy: {
+                  $let: {
+                    vars: { user: { $arrayElemAt: ['$createdByUser', 0] } },
+                    in: {
+                      _id: '$$user._id',
+                      email: '$$user.email',
+                      name: { $cond: { if: { $and: ['$$user.firstName', '$$user.lastName'] }, then: { $concat: ['$$user.firstName', ' ', '$$user.lastName'] }, else: '$$user.name' } },
+                      firstName: '$$user.firstName',
+                      lastName: '$$user.lastName'
+                    }
+                  }
+                },
+                updatedBy: {
+                  $let: {
+                    vars: { user: { $arrayElemAt: ['$updatedByUser', 0] } },
+                    in: {
                       $cond: {
-                        if: { $and: ['$$user.firstName', '$$user.lastName'] },
-                        then: { $concat: ['$$user.firstName', ' ', '$$user.lastName'] },
-                        else: '$$user.name'
+                        if: '$$user',
+                        then: {
+                          _id: '$$user._id',
+                          email: '$$user.email',
+                          name: { $cond: { if: { $and: ['$$user.firstName', '$$user.lastName'] }, then: { $concat: ['$$user.firstName', ' ', '$$user.lastName'] }, else: '$$user.name' } },
+                          firstName: '$$user.firstName',
+                          lastName: '$$user.lastName'
+                        },
+                        else: null
                       }
-                    },
-                    firstName: '$$user.firstName',
-                    lastName: '$$user.lastName'
-                  },
-                  else: null
+                    }
+                  }
+                },
+                assignedTo: {
+                  $let: {
+                    vars: { user: { $arrayElemAt: ['$assignedToUser', 0] } },
+                    in: {
+                      $cond: {
+                        if: '$$user',
+                        then: {
+                          _id: '$$user._id',
+                          email: '$$user.email',
+                          name: { $cond: { if: { $and: ['$$user.firstName', '$$user.lastName'] }, then: { $concat: ['$$user.firstName', ' ', '$$user.lastName'] }, else: '$$user.name' } },
+                          firstName: '$$user.firstName',
+                          lastName: '$$user.lastName'
+                        },
+                        else: null
+                      }
+                    }
+                  }
                 }
               }
-            }
-          },
-          // Format assignedTo
-          assignedTo: {
-            $let: {
-              vars: { user: { $arrayElemAt: ['$assignedToUser', 0] } },
-              in: {
-                $cond: {
-                  if: '$$user',
-                  then: {
-                    _id: '$$user._id',
-                    email: '$$user.email',
-                    name: {
-                      $cond: {
-                        if: { $and: ['$$user.firstName', '$$user.lastName'] },
-                        then: { $concat: ['$$user.firstName', ' ', '$$user.lastName'] },
-                        else: '$$user.name'
-                      }
-                    },
-                    firstName: '$$user.firstName',
-                    lastName: '$$user.lastName'
-                  },
-                  else: null
-                }
+            },
+            // Project remove
+            {
+              $project: {
+                productDetails: 0,
+                spareDetails: 0,
+                categoryDetails: 0,
+                createdByUser: 0,
+                updatedByUser: 0,
+                assignedToUser: 0
               }
             }
-          }
+          ]
         }
-      },
-
-      // Remove temporary fields
-      {
-        $project: {
-          productDetails: 0,
-          spareDetails: 0,
-          categoryDetails: 0,
-          createdByUser: 0,
-          updatedByUser: 0,
-          assignedToUser: 0
-        }
-      },
-
-      // Sort by creation date (newest first)
-      { $sort: { createdAt: -1 } }
+      }
     ]);
+
+    const enquiries = result[0].data;
+    const total = result[0].metadata[0] ? result[0].metadata[0].total : 0;
 
     return NextResponse.json({
       success: true,
       enquiries: enquiries,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit)
+      }
     }, { status: 200 });
 
   } catch (error) {
