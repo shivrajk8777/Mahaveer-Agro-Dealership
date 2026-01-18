@@ -530,6 +530,35 @@ export default function EnquiryListPage() {
     setSelectedProducts(updatedProducts);
   };
 
+  const handleProductPriceChange = (index, newPrice) => {
+    const updatedProducts = [...selectedProducts];
+    const priceValue = parseFloat(newPrice) || 0;
+    const basePrice = updatedProducts[index].basePrice;
+
+    if (priceValue < 0) {
+      Swal.fire("Error", "Price cannot be negative", "error");
+      return;
+    }
+
+    updatedProducts[index].finalPrice = priceValue;
+
+    // Adjust discount/markup logic
+    if (basePrice > 0) {
+      if (priceValue < basePrice) {
+        // It's a discount
+        const discountAmount = basePrice - priceValue;
+        updatedProducts[index].discountAmount = discountAmount;
+        updatedProducts[index].discountPercent = parseFloat(((discountAmount / basePrice) * 100).toFixed(2));
+      } else {
+        // It's a markup or same price
+        updatedProducts[index].discountAmount = 0;
+        updatedProducts[index].discountPercent = 0;
+      }
+    }
+
+    setSelectedProducts(updatedProducts);
+  };
+
   // Spare handling functions
   const handleAddSpare = (spareId) => {
     const spare = spares.find(s => s._id === spareId);
@@ -609,6 +638,35 @@ export default function EnquiryListPage() {
     updatedSpares[index].discountPercent = parseFloat(discountPercent.toFixed(2));
     updatedSpares[index].discountAmount = discountAmountValue;
     updatedSpares[index].finalPrice = basePrice - discountAmountValue;
+
+    setSelectedSpares(updatedSpares);
+  };
+
+  const handleSparePriceChange = (index, newPrice) => {
+    const updatedSpares = [...selectedSpares];
+    const priceValue = parseFloat(newPrice) || 0;
+    const basePrice = updatedSpares[index].basePrice;
+
+    if (priceValue < 0) {
+      Swal.fire("Error", "Price cannot be negative", "error");
+      return;
+    }
+
+    updatedSpares[index].finalPrice = priceValue;
+
+    // Adjust discount/markup logic
+    if (basePrice > 0) {
+      if (priceValue < basePrice) {
+        // It's a discount
+        const discountAmount = basePrice - priceValue;
+        updatedSpares[index].discountAmount = discountAmount;
+        updatedSpares[index].discountPercent = parseFloat(((discountAmount / basePrice) * 100).toFixed(2));
+      } else {
+        // It's a markup or same price
+        updatedSpares[index].discountAmount = 0;
+        updatedSpares[index].discountPercent = 0;
+      }
+    }
 
     setSelectedSpares(updatedSpares);
   };
@@ -953,6 +1011,7 @@ export default function EnquiryListPage() {
         handleProductQuantityChange={handleProductQuantityChange}
         handleProductDiscountChange={handleProductDiscountChange}
         handleProductDiscountAmountChange={handleProductDiscountAmountChange}
+        handleProductPriceChange={handleProductPriceChange}
         spares={spares}
         selectedSpares={selectedSpares}
         selectedSpareProduct={selectedSpareProduct}
@@ -962,6 +1021,7 @@ export default function EnquiryListPage() {
         handleSpareQuantityChange={handleSpareQuantityChange}
         handleSpareDiscountChange={handleSpareDiscountChange}
         handleSpareDiscountAmountChange={handleSpareDiscountAmountChange}
+        handleSparePriceChange={handleSparePriceChange}
         phoneValidation={phoneValidation}
         calculateTotal={calculateTotal}
       />

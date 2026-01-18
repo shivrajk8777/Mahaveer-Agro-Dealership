@@ -109,6 +109,14 @@ export default function MenuPermissionPage() {
         { label: "New Product Request", value: "ProductRange.NewProductRequest" },
       ]
     },
+    {
+      label: "Manufacturing",
+      value: "Manufacturing",
+      children: [
+        { label: "Order List", value: "Manufacturing.OrderList" },
+        { label: "Create Order", value: "Manufacturing.CreateOrder" },
+      ]
+    },
     { label: "Profile", value: "Profile", children: [] },
     { label: "Search Details", value: "SearchDetails", children: [] },
   ];

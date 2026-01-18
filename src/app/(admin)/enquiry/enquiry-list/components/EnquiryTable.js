@@ -35,10 +35,9 @@ export default function EnquiryTable({
                             <th className="px-6 py-4">Enquiry #</th>
                             {!hideCustomerColumns && <th className="px-6 py-4">Customer Name</th>}
                             <th className="px-6 py-4">Products</th>
-                            <th className="px-6 py-4">Spares</th>
+                            <th className="px-6 py-4">Message</th>
                             {!hideCustomerColumns && <th className="px-6 py-4">Phone</th>}
                             <th className="px-6 py-4">Status</th>
-                            <th className="px-6 py-4">Remarks</th>
                             <th className="px-6 py-4">Items Count</th>
                             <th className="px-6 py-4">Total Amount</th>
                             <th className="px-6 py-4">Employee</th>
@@ -58,21 +57,16 @@ export default function EnquiryTable({
                                     <td className="px-6 py-4">
                                         {enquiry.products && enquiry.products.length > 0
                                             ? enquiry.products.map((p) => (p.product?.name || 'Product')).join(', ')
-                                            : 'No products'}
+                                            : (enquiry.remarks || 'No products')}
                                     </td>
-                                    <td className="px-6 py-4">
-                                        {enquiry.spares && enquiry.spares.length > 0
-                                            ? enquiry.spares.map((s) => (s.spare?.name || 'Spare')).join(', ')
-                                            : 'No spares'}
+                                    <td className="px-6 py-4 max-w-xs truncate" title={enquiry.message || ''}>
+                                        {enquiry.message || '-'}
                                     </td>
                                     {!hideCustomerColumns && <td className="px-6 py-4">{enquiry.phone}</td>}
                                     <td className="px-6 py-4">
                                         <span className={"inline-block px-3 py-1 rounded-full text-xs font-semibold " + getStatusBadge(enquiry.status).color}>
                                             {getStatusBadge(enquiry.status).label}
                                         </span>
-                                    </td>
-                                    <td className="px-6 py-4 text-xs max-w-xs truncate" title={enquiry.remarks || ''}>
-                                        {enquiry.remarks || '-'}
                                     </td>
                                     <td className="px-6 py-4">{(enquiry.products?.length || 0) + (enquiry.spares?.length || 0)} items</td>
                                     <td className="px-6 py-4 font-semibold text-green-600">

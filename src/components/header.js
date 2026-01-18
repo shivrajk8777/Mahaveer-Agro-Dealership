@@ -292,6 +292,19 @@ export default function Header() {
     //     { label: "New Product Request ", value: "ProductRange.NewProductRequest", href: "/product-range/new-product-request" },
     //   ],
     // },
+    {
+      label: "Manufacturing",
+      value: "Manufacturing",
+      icon: (
+        <svg className="w-5 h-5 stroke-current" fill="none" strokeWidth="1.8" viewBox="0 0 24 24">
+          <path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+        </svg>
+      ),
+      dropdown: true,
+      children: [
+        { label: "Order List", value: "Manufacturing.OrderList", href: "/manufacturing/order-list" },
+      ],
+    },
     // {
     //   label: "Profile",
     //   value: "Profile",
@@ -419,6 +432,7 @@ export default function Header() {
         if (item.label === "Product") return permissions.product;
         if (item.label === "Spare") return permissions.spare;
         if (item.label === "Manage User") return permissions.manageUser;
+        if (item.label === "Manufacturing") return permissions.manufacturing;
         if (item.label === "Search Details") return permissions.search;
         return false;
       }).map((item) => {
@@ -431,8 +445,9 @@ export default function Header() {
               case 'DealershipOrderRequest': return false; // Only for dealers/distributors
               case 'ViewOrderRequests': return false; // Only for dealers/distributors
               case 'AcceptOrderRequests': return permissions.acceptOrderRequests;
-              case 'ManufacturingOrders': return permissions.manufacturingOrders;
+              // case 'ManufacturingOrders': return permissions.manufacturingOrders; // This handled existing 'Order' menu. 
               case 'DispatchOrder': return permissions.dispatchedOrders;
+              case 'order-list': return permissions.manufacturingOrderList;
               case 'ManagePartsStock': return permissions.managePartsStock;
               case 'add-transaction': return permissions.addTransaction;
               case 'add-product': return permissions.addProduct;

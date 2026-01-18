@@ -19,6 +19,7 @@ export default function EnquiryFormModal({
     handleProductQuantityChange,
     handleProductDiscountChange,
     handleProductDiscountAmountChange,
+    handleProductPriceChange,
     spares,
     selectedSpares,
     selectedSpareProduct,
@@ -28,6 +29,7 @@ export default function EnquiryFormModal({
     handleSpareQuantityChange,
     handleSpareDiscountChange,
     handleSpareDiscountAmountChange,
+    handleSparePriceChange,
     phoneValidation,
     calculateTotal,
     hideCustomerDetails = false
@@ -356,7 +358,20 @@ export default function EnquiryFormModal({
                                             </div>
                                             <div>
                                                 <label className="text-gray-600">Unit Price</label>
-                                                <p className="font-semibold text-blue-600">₹{item.finalPrice.toFixed(2)}</p>
+                                                {viewMode ? (
+                                                    <p className="font-semibold text-blue-600">₹{item.finalPrice.toFixed(2)}</p>
+                                                ) : (
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        step="0.01"
+                                                        className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
+                                                        value={item.finalPrice}
+                                                        onChange={(e) => handleProductPriceChange(index, e.target.value)}
+                                                        disabled={isSubmitting}
+                                                        placeholder="Price"
+                                                    />
+                                                )}
                                             </div>
                                             <div>
                                                 <label className="text-gray-600">Total</label>
@@ -509,7 +524,20 @@ export default function EnquiryFormModal({
                                             </div>
                                             <div>
                                                 <label className="text-gray-600">Unit Price</label>
-                                                <p className="font-semibold text-blue-600">₹{item.finalPrice.toFixed(2)}</p>
+                                                {viewMode ? (
+                                                    <p className="font-semibold text-blue-600">₹{item.finalPrice.toFixed(2)}</p>
+                                                ) : (
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        step="0.01"
+                                                        className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
+                                                        value={item.finalPrice}
+                                                        onChange={(e) => handleSparePriceChange(index, e.target.value)}
+                                                        disabled={isSubmitting}
+                                                        placeholder="Price"
+                                                    />
+                                                )}
                                             </div>
                                             <div>
                                                 <label className="text-gray-600">Total</label>

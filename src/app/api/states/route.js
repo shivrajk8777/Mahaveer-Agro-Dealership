@@ -41,7 +41,10 @@ export async function GET(request) {
     }
 }
 
-// POST - Create new state
+const fs = require('fs');
+const path = require('path');
+
+// POST - Create new state or Bulk Import
 export async function POST(request) {
     try {
         await connectToDatabase();
@@ -64,7 +67,89 @@ export async function POST(request) {
             );
         }
 
-        const { name, cities } = await request.json();
+        const body = await request.json();
+
+        // CHECK FOR BULK IMPORT ACTION
+        if (body.action === 'import_json') {
+            try {
+                const filePath = path.join(process.cwd(), 'public', 'allcities.json');
+                const fileData = fs.readFileSync(filePath, 'utf8');
+                const jsonData = JSON.parse(fileData);
+
+                const stats = {
+                    statesAdded: 0,
+                    statesUpdated: 0,
+                    citiesAdded: 0
+                };
+
+                const processState = async (stateName, citiesList) => {
+                    let state = await State.findOne({
+                        name: { $regex: new RegExp('^' + stateName.trim() + '$', 'i') }
+                    });
+
+                    let isNew = false;
+                    if (!state) {
+                        state = new State({
+                            name: stateName.trim(),
+                            cities: [],
+                            createdBy: decoded.id,
+                            isActive: true
+                        });
+                        isNew = true;
+                        stats.statesAdded++;
+                    } else {
+                        stats.statesUpdated++;
+                    }
+
+                    const existingCityNames = new Set(state.cities.map(c => c.name.toLowerCase()));
+
+                    let newCitiesCount = 0;
+                    if (Array.isArray(citiesList)) {
+                        citiesList.forEach(cityStr => {
+                            if (!existingCityNames.has(cityStr.trim().toLowerCase())) {
+                                state.cities.push({
+                                    name: cityStr.trim(),
+                                    isActive: true
+                                });
+                                existingCityNames.add(cityStr.trim().toLowerCase());
+                                newCitiesCount++;
+                            }
+                        });
+                    }
+                    stats.citiesAdded += newCitiesCount;
+
+                    await state.save();
+                };
+
+                // 1. Process top-level States
+                for (const [key, value] of Object.entries(jsonData)) {
+                    if (key === "Union Territories") {
+                        // Process UTs
+                        for (const [utName, utCities] of Object.entries(value)) {
+                            await processState(utName, utCities);
+                        }
+                    } else {
+                        await processState(key, value);
+                    }
+                }
+
+                return NextResponse.json({
+                    success: true,
+                    message: 'Bulk import completed',
+                    stats
+                });
+
+            } catch (err) {
+                console.error("Import error:", err);
+                return NextResponse.json(
+                    { success: false, message: 'Import failed: ' + err.message },
+                    { status: 500 }
+                );
+            }
+        }
+
+        // --- ORIGINAL SINGLE CREATION LOGIC BELOW ---
+        const { name, cities } = body;
 
         // Validation
         if (!name || !name.trim()) {

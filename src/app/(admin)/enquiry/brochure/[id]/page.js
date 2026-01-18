@@ -77,8 +77,8 @@ export default function BrochurePage() {
   };
 
   const calculateSubtotal = () => {
-    const productsSubtotal = enquiry?.products?.reduce((sum, p) => sum + ((p.basePrice || 0) * (p.quantity || 1)), 0) || 0;
-    const sparesSubtotal = enquiry?.spares?.reduce((sum, s) => sum + ((s.basePrice || 0) * (s.quantity || 1)), 0) || 0;
+    const productsSubtotal = enquiry?.products?.reduce((sum, p) => sum + ((p.finalPrice || 0) * (p.quantity || 1)), 0) || 0;
+    const sparesSubtotal = enquiry?.spares?.reduce((sum, s) => sum + ((s.finalPrice || 0) * (s.quantity || 1)), 0) || 0;
     return productsSubtotal + sparesSubtotal;
   };
 
@@ -314,10 +314,10 @@ export default function BrochurePage() {
                     {item.quantity || 1} Nos.
                   </td>
                   <td className="p-3 text-right text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
-                    {item.basePrice?.toLocaleString('en-IN')}/-
+                    {item.finalPrice?.toLocaleString('en-IN')}/-
                   </td>
                   <td className="p-3 text-right text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
-                    {((item.basePrice || 0) * (item.quantity || 1)).toLocaleString('en-IN')}/-
+                    {((item.finalPrice || 0) * (item.quantity || 1)).toLocaleString('en-IN')}/-
                   </td>
                 </tr>
               ))}
@@ -345,10 +345,10 @@ export default function BrochurePage() {
                     {item.quantity || 1} Nos.
                   </td>
                   <td className="p-3 text-right text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
-                    {item.basePrice?.toLocaleString('en-IN')}/-
+                    {item.finalPrice?.toLocaleString('en-IN')}/-
                   </td>
                   <td className="p-3 text-right text-sm align-middle" style={{ border: '1px solid #9ca3af' }}>
-                    {((item.basePrice || 0) * (item.quantity || 1)).toLocaleString('en-IN')}/-
+                    {((item.finalPrice || 0) * (item.quantity || 1)).toLocaleString('en-IN')}/-
                   </td>
                 </tr>
               ))}
@@ -401,12 +401,7 @@ export default function BrochurePage() {
                 <span className="font-semibold">SUBTOTAL:</span>
                 <span className="font-semibold">{calculateSubtotal().toLocaleString('en-IN')}/-</span>
               </div>
-              {calculateTotalDiscount() > 0 && (
-                <div className="flex justify-between">
-                  <span className="font-semibold">DISCOUNT:</span>
-                  <span className="font-semibold">{calculateTotalDiscount().toLocaleString('en-IN')}/-</span>
-                </div>
-              )}
+              {/* Discount row removed as we are showing net prices */}
               <div className="flex justify-between border-t pt-2">
                 <span className="font-semibold">TOTAL:</span>
                 <span className="font-semibold">{calculateTotal().toLocaleString('en-IN')}/-</span>
