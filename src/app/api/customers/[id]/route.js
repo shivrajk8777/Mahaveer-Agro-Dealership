@@ -8,7 +8,7 @@ import { verifyJwt } from '@/lib/jwt';
 export async function GET(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     // Get the authorization header
     const authHeader = request.headers.get('authorization');
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -17,7 +17,7 @@ export async function GET(request, { params }) {
 
     const token = authHeader.substring(7);
     const decoded = await verifyJwt(token);
-    
+
     if (!decoded || !decoded.id) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
@@ -28,13 +28,13 @@ export async function GET(request, { params }) {
       return NextResponse.json({ error: 'Dealer not found' }, { status: 404 });
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     // Find customer and ensure it belongs to this dealer
-    const customer = await Customer.findOne({ 
-      _id: id, 
+    const customer = await Customer.findOne({
+      _id: id,
       dealerId: dealer._id,
-      isActive: true 
+      isActive: true
     });
 
     if (!customer) {
@@ -53,7 +53,7 @@ export async function GET(request, { params }) {
 export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     // Get the authorization header
     const authHeader = request.headers.get('authorization');
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -62,7 +62,7 @@ export async function PUT(request, { params }) {
 
     const token = authHeader.substring(7);
     const decoded = await verifyJwt(token);
-    
+
     if (!decoded || !decoded.id) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
@@ -73,14 +73,14 @@ export async function PUT(request, { params }) {
       return NextResponse.json({ error: 'Dealer not found' }, { status: 404 });
     }
 
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
 
     // Find customer and ensure it belongs to this dealer
-    const customer = await Customer.findOne({ 
-      _id: id, 
+    const customer = await Customer.findOne({
+      _id: id,
       dealerId: dealer._id,
-      isActive: true 
+      isActive: true
     });
 
     if (!customer) {
@@ -89,15 +89,15 @@ export async function PUT(request, { params }) {
 
     // Check if mobile number is being changed and if it already exists
     if (body.mobile && body.mobile !== customer.mobile) {
-      const existingCustomer = await Customer.findOne({ 
-        dealerId: dealer._id, 
+      const existingCustomer = await Customer.findOne({
+        dealerId: dealer._id,
         mobile: body.mobile,
         _id: { $ne: id } // Exclude current customer
       });
 
       if (existingCustomer) {
-        return NextResponse.json({ 
-          error: 'Customer with this mobile number already exists' 
+        return NextResponse.json({
+          error: 'Customer with this mobile number already exists'
         }, { status: 400 });
       }
     }
@@ -109,9 +109,9 @@ export async function PUT(request, { params }) {
       { new: true, runValidators: true }
     );
 
-    return NextResponse.json({ 
+    return NextResponse.json({
       message: 'Customer updated successfully',
-      customer: updatedCustomer 
+      customer: updatedCustomer
     });
 
   } catch (error) {
@@ -124,7 +124,7 @@ export async function PUT(request, { params }) {
 export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     // Get the authorization header
     const authHeader = request.headers.get('authorization');
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -133,7 +133,7 @@ export async function DELETE(request, { params }) {
 
     const token = authHeader.substring(7);
     const decoded = await verifyJwt(token);
-    
+
     if (!decoded || !decoded.id) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
@@ -144,13 +144,13 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ error: 'Dealer not found' }, { status: 404 });
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     // Find customer and ensure it belongs to this dealer
-    const customer = await Customer.findOne({ 
-      _id: id, 
+    const customer = await Customer.findOne({
+      _id: id,
       dealerId: dealer._id,
-      isActive: true 
+      isActive: true
     });
 
     if (!customer) {

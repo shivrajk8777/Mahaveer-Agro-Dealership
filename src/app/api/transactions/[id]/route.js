@@ -13,7 +13,7 @@ export async function GET(request, { params }) {
 
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json({ success: false, message: 'Authorization token required' }, { status: 401 });
     }
@@ -23,7 +23,7 @@ export async function GET(request, { params }) {
       return NextResponse.json({ success: false, message: 'Invalid token' }, { status: 401 });
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     const transaction = await Transaction.findById(id)
       .populate('createdBy', 'name email')
@@ -52,7 +52,7 @@ export async function PUT(request, { params }) {
 
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json({ success: false, message: 'Authorization token required' }, { status: 401 });
     }
@@ -62,7 +62,7 @@ export async function PUT(request, { params }) {
       return NextResponse.json({ success: false, message: 'Invalid token' }, { status: 401 });
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     // Handle both FormData and JSON
     const contentType = request.headers.get('content-type') || '';
@@ -71,7 +71,7 @@ export async function PUT(request, { params }) {
 
     if (contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
-      
+
       updateData = {
         type: formData.get('type'),
         category: formData.get('category'),
@@ -89,7 +89,7 @@ export async function PUT(request, { params }) {
       // Handle new attachments
       const files = formData.getAll('attachments');
       attachmentFiles = files.filter(file => file && file.size > 0);
-      
+
       // Get existing attachments to keep
       const keepAttachments = formData.get('keepAttachments');
       if (keepAttachments) {
@@ -111,7 +111,7 @@ export async function PUT(request, { params }) {
         try {
           const bytes = await file.arrayBuffer();
           const buffer = Buffer.from(bytes);
-          
+
           const uploadResponse = await new Promise((resolve, reject) => {
             cloudinary.uploader.upload_stream(
               {
@@ -163,8 +163,8 @@ export async function PUT(request, { params }) {
 
   } catch (err) {
     console.error('Update transaction error:', err);
-    return NextResponse.json({ 
-      success: false, 
+    return NextResponse.json({
+      success: false,
       message: 'Server error',
       details: process.env.NODE_ENV === 'development' ? err.message : undefined
     }, { status: 500 });
@@ -178,7 +178,7 @@ export async function DELETE(request, { params }) {
 
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json({ success: false, message: 'Authorization token required' }, { status: 401 });
     }
@@ -188,7 +188,7 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ success: false, message: 'Invalid token' }, { status: 401 });
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     const transaction = await Transaction.findById(id);
     if (!transaction) {

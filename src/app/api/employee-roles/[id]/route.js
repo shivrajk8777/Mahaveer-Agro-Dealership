@@ -7,10 +7,10 @@ import { verifyJwt } from '@/lib/jwt';
 export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -26,7 +26,7 @@ export async function PUT(request, { params }) {
       );
     }
 
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
     const { roleName, roleDescription, websiteUser } = body;
 
@@ -48,7 +48,7 @@ export async function PUT(request, { params }) {
     }
 
     // Check if another role with same name exists
-    const existingRole = await EmployeeRole.findOne({ 
+    const existingRole = await EmployeeRole.findOne({
       roleName: { $regex: new RegExp('^' + roleName + '$', 'i') },
       _id: { $ne: id }
     });
@@ -89,10 +89,10 @@ export async function PUT(request, { params }) {
 export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -108,7 +108,7 @@ export async function DELETE(request, { params }) {
       );
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     // Check if role exists
     const role = await EmployeeRole.findById(id);

@@ -9,10 +9,10 @@ export const dynamic = 'force-dynamic';
 export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -28,7 +28,7 @@ export async function PUT(request, { params }) {
       );
     }
 
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
     const { name, description } = body;
 
@@ -49,10 +49,10 @@ export async function PUT(request, { params }) {
     }
 
     // Check if another category with same name exists
-    const existingCategory = await SpareCategory.findOne({ 
+    const existingCategory = await SpareCategory.findOne({
       name: name.trim(),
       _id: { $ne: id },
-      isActive: true 
+      isActive: true
     });
 
     if (existingCategory) {
@@ -80,7 +80,7 @@ export async function PUT(request, { params }) {
 
   } catch (error) {
     console.error('PUT /api/spare-categories/[id] error:', error);
-    
+
     if (error.code === 11000) {
       return NextResponse.json(
         { success: false, message: 'Category with this name already exists' },
@@ -99,10 +99,10 @@ export async function PUT(request, { params }) {
 export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -118,7 +118,7 @@ export async function DELETE(request, { params }) {
       );
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     // Check if category exists
     const category = await SpareCategory.findById(id);

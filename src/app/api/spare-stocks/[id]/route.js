@@ -7,10 +7,10 @@ import { verifyJwt } from '@/lib/jwt';
 export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -26,7 +26,7 @@ export async function PUT(request, { params }) {
       );
     }
 
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
     const { spare, hasSerialNumber, quantity, serialNumbers, origin, date } = body;
 
@@ -54,7 +54,7 @@ export async function PUT(request, { params }) {
 
     // Find and update stock
     const stock = await SpareStock.findById(id);
-    
+
     if (!stock) {
       return NextResponse.json(
         { success: false, message: 'Stock not found' },
@@ -78,7 +78,7 @@ export async function PUT(request, { params }) {
     }
 
     await stock.save();
-    
+
     await stock.populate('spare', 'name category image');
     await stock.populate('createdBy', 'name email');
     await stock.populate('updatedBy', 'name email');
@@ -102,10 +102,10 @@ export async function PUT(request, { params }) {
 export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -121,7 +121,7 @@ export async function DELETE(request, { params }) {
       );
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     // Soft delete - set isActive to false
     const stock = await SpareStock.findByIdAndUpdate(

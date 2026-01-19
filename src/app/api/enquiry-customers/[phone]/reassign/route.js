@@ -37,7 +37,7 @@ export async function POST(request, { params }) {
       );
     }
 
-    const { phone } = params;
+    const { phone } = await params;
     const body = await request.json();
     const { newEmployeeId } = body;
 

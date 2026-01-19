@@ -27,7 +27,7 @@ export async function PUT(request, { params }) {
       );
     }
 
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
     const { userName, firstName, lastName, email, password, phoneNumber, role } = body;
 
@@ -140,7 +140,7 @@ export async function DELETE(request, { params }) {
       );
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     // Check if employee exists
     const employee = await User.findOne({ _id: id, role: 'employee' });

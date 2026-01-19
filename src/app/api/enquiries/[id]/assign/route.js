@@ -32,7 +32,7 @@ export async function POST(request, { params }) {
       return NextResponse.json({ success: false, message: 'Only admin can assign enquiries' }, { status: 403 });
     }
 
-    const { id } = params;
+    const { id } = await params;
     const { employeeId } = await request.json();
 
     if (!employeeId) {

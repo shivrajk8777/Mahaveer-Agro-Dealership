@@ -11,12 +11,12 @@ export async function PATCH(request, { params }) {
   try {
     await connectToDatabase();
 
-    const { id } = params;
+    const { id } = await params;
 
     // Verify authorization
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json({ success: false, message: 'Authorization token required' }, { status: 401 });
     }
@@ -61,12 +61,12 @@ export async function PATCH(request, { params }) {
         { approvedPricing: pricing },
         { new: true }
       ).populate('dealerId', 'name email company roleApplied')
-       .populate('productId', 'name image dealershipPrice dealershipDiscount customerPrice customerDiscount')
-       .populate('reviewedBy', 'name email')
-       .lean();
+        .populate('productId', 'name image dealershipPrice dealershipDiscount customerPrice customerDiscount')
+        .populate('reviewedBy', 'name email')
+        .lean();
 
-      return NextResponse.json({ 
-        success: true, 
+      return NextResponse.json({
+        success: true,
         message: 'Pricing updated successfully',
         application: updatedApplication
       });
@@ -101,12 +101,12 @@ export async function PATCH(request, { params }) {
       updateData,
       { new: true }
     ).populate('dealerId', 'name email company roleApplied')
-     .populate('productId', 'name image dealershipPrice dealershipDiscount customerPrice customerDiscount')
-     .populate('reviewedBy', 'name email')
-     .lean();
+      .populate('productId', 'name image dealershipPrice dealershipDiscount customerPrice customerDiscount')
+      .populate('reviewedBy', 'name email')
+      .lean();
 
-    return NextResponse.json({ 
-      success: true, 
+    return NextResponse.json({
+      success: true,
       message: `Application ${action}d successfully`,
       application: updatedApplication
     });
@@ -122,12 +122,12 @@ export async function GET(request, { params }) {
   try {
     await connectToDatabase();
 
-    const { id } = params;
+    const { id } = await params;
 
     // Verify authorization
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json({ success: false, message: 'Authorization token required' }, { status: 401 });
     }
@@ -151,7 +151,7 @@ export async function GET(request, { params }) {
     // Check if user has permission to view this application
     const { default: User } = await import('@/models/User');
     const requestingUser = await User.findById(payload.id).lean();
-    
+
     if (requestingUser.role === 'admin') {
       // Admin can view any application
       return NextResponse.json({ success: true, application });

@@ -26,7 +26,7 @@ export async function PUT(request, { params }) {
       return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     // Find and update notification
     const notification = await Notification.findOne({

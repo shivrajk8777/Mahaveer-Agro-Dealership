@@ -7,10 +7,10 @@ import { verifyJwt } from '@/lib/jwt';
 export async function PUT(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -26,7 +26,7 @@ export async function PUT(request, { params }) {
       );
     }
 
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
     const { name, description } = body;
 
@@ -48,7 +48,7 @@ export async function PUT(request, { params }) {
     }
 
     // Check if another category with same name exists
-    const existingCategory = await ProductCategory.findOne({ 
+    const existingCategory = await ProductCategory.findOne({
       name: { $regex: new RegExp('^' + name.trim() + '$', 'i') },
       _id: { $ne: id }
     });
@@ -88,10 +88,10 @@ export async function PUT(request, { params }) {
 export async function DELETE(request, { params }) {
   try {
     await connectToDatabase();
-    
+
     const auth = request.headers.get('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-    
+
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Access token required' },
@@ -107,7 +107,7 @@ export async function DELETE(request, { params }) {
       );
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     // Check if category exists
     const category = await ProductCategory.findById(id);

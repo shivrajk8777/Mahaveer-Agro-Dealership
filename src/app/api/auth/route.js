@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { connectToDatabase } from '@/lib/mongoose';
 import User from '@/models/User';
+import EmployeeRole from '@/models/EmployeeRole';
 import { signJwt, verifyJwt } from '@/lib/jwt';
 
 // GET /api/auth -> Verify token from Authorization: Bearer <token>

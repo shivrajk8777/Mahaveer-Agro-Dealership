@@ -26,7 +26,7 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ success: false, message: 'User not found' }, { status: 404 });
     }
 
-    const { id } = params;
+    const { id } = await params;
 
     // Find and delete notification (only if it belongs to the current user)
     const notification = await Notification.findOneAndDelete({
