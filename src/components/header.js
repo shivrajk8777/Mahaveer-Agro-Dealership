@@ -302,6 +302,8 @@ export default function Header() {
       ),
       dropdown: true,
       children: [
+        { label: "Settings", value: "Manufacturing.Settings", href: "/manufacturing/settings" },
+        { label: "Create Order", value: "Manufacturing.CreateOrder", href: "/manufacturing/create-order" },
         { label: "Order List", value: "Manufacturing.OrderList", href: "/manufacturing/order-list" },
       ],
     },

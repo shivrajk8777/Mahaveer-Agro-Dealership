@@ -18,39 +18,40 @@ export default function AddDealerPage() {
     state: '',
     city: '',
     pinCode: '',
-    
+
     // Business Profile
+    gstNumber: '',
     franchiseType: '',
     typeOfBusiness: '',
     dealership: '',
     businessRange: '',
     noOfEmployees: '',
-    
+
     // Market Coverage
     marketCoverageArea: '',
     workingWithCompanyYears: '',
     customerBaseApprox: '',
-    
+
     // Infrastructure
     showroom: '',
     workshopServiceFacility: '',
     sparePartsAvailability: '',
     godownWarehouseSpace: '',
-    
+
     // Competitor Products
     competitorProducts: [],
     competitorNameAndAddress: '',
-    
+
     // Interest in Products
     interestedProducts: '',
     interestedProductsList: [],
-    
+
     // Dealer Perception
     dealerPerception: '',
-    
+
     // Remarks
     remarks: '',
-    
+
     // Signature
     executiveName: '',
   });
@@ -123,10 +124,10 @@ export default function AddDealerPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     // Validation
-    if (!formData.dealerShopName || !formData.ownerManagerName || !formData.mobileNo || 
-        !formData.address || !formData.state || !formData.city || !formData.pinCode) {
+    if (!formData.dealerShopName || !formData.ownerManagerName || !formData.mobileNo ||
+      !formData.address || !formData.state || !formData.city || !formData.pinCode) {
       alert('Please fill all required fields');
       return;
     }
@@ -151,7 +152,7 @@ export default function AddDealerPage() {
       });
 
       const data = await response.json();
-      
+
       if (data.success) {
         alert('Dealer information added successfully!');
         router.push('/dealers/dealer-list');
@@ -307,6 +308,17 @@ export default function AddDealerPage() {
         <div>
           <h2 className="text-xl font-bold text-orange-600 mb-4 border-b pb-2">2. Business Profile</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-1">GST Number</label>
+              <input
+                type="text"
+                name="gstNumber"
+                value={formData.gstNumber}
+                onChange={handleChange}
+                placeholder="Enter GST Number (e.g., 22AAAAA0000A1Z5)"
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
+              />
+            </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Franchise Type</label>
               <select
@@ -464,7 +476,7 @@ export default function AddDealerPage() {
         {/* 5. Competitor Products Detail */}
         <div>
           <h2 className="text-xl font-bold text-orange-600 mb-4 border-b pb-2">5. Competitor Products Detail</h2>
-          
+
           {/* Add Competitor Product Form */}
           <div className="bg-gray-50 p-4 rounded-lg mb-4">
             <h3 className="font-semibold mb-3">Add Competitor Product</h3>
@@ -473,35 +485,35 @@ export default function AddDealerPage() {
                 type="text"
                 placeholder="Product Name"
                 value={competitorProduct.productName}
-                onChange={(e) => setCompetitorProduct({...competitorProduct, productName: e.target.value})}
+                onChange={(e) => setCompetitorProduct({ ...competitorProduct, productName: e.target.value })}
                 className="border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
               <input
                 type="text"
                 placeholder="Company Name"
                 value={competitorProduct.companyName}
-                onChange={(e) => setCompetitorProduct({...competitorProduct, companyName: e.target.value})}
+                onChange={(e) => setCompetitorProduct({ ...competitorProduct, companyName: e.target.value })}
                 className="border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
               <input
                 type="number"
                 placeholder="Purchasing Price"
                 value={competitorProduct.purchasingPrice}
-                onChange={(e) => setCompetitorProduct({...competitorProduct, purchasingPrice: e.target.value})}
+                onChange={(e) => setCompetitorProduct({ ...competitorProduct, purchasingPrice: e.target.value })}
                 className="border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
               <input
                 type="text"
                 placeholder="Use"
                 value={competitorProduct.use}
-                onChange={(e) => setCompetitorProduct({...competitorProduct, use: e.target.value})}
+                onChange={(e) => setCompetitorProduct({ ...competitorProduct, use: e.target.value })}
                 className="border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
               <input
                 type="text"
                 placeholder="Weight"
                 value={competitorProduct.weight}
-                onChange={(e) => setCompetitorProduct({...competitorProduct, weight: e.target.value})}
+                onChange={(e) => setCompetitorProduct({ ...competitorProduct, weight: e.target.value })}
                 className="border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Enquiry from '@/models/Enquiry';
 import User from '@/models/User';
+import Product from '@/models/Product';
 import { verifyJwt } from '@/lib/jwt';
 
 // GET - Fetch single enquiry by ID
@@ -139,8 +140,13 @@ export async function PUT(request, { params }) {
             { status: 400 }
           );
         }
+
+        // Fetch product name
+        const productDetails = await Product.findById(prod.product).select('name');
+
         enquiryProducts.push({
           product: prod.product,
+          productName: productDetails ? productDetails.name : '',
           quantity: quantity,
           basePrice: parseFloat(prod.basePrice),
           discountPercent: parseFloat(prod.discountPercent) || 0,

@@ -20,19 +20,47 @@ export async function POST(request) {
             return NextResponse.json({ success: false, message: "Invalid or expired token" }, { status: 401 });
         }
 
-        const { agentName, date, orderType, machineName, reqDetails, quantity, dispatchDate, status } = reqBody;
+        const {
+            // Basic Details (order-level)
+            agentName,
+            salesPersonName,
+            contactNumber,
+            customerDetail,
+            date,
+            // Machines array
+            machines,
+            // Status & Dispatch
+            dispatchDate,
+            status,
+        } = reqBody;
 
-        if (!agentName || !date || !orderType || !machineName || !quantity) {
-            return NextResponse.json({ success: false, message: "Missing required fields" }, { status: 400 });
+        // Validate essential fields
+        if (!agentName || !date) {
+            return NextResponse.json({ success: false, message: "Agent name and date are required" }, { status: 400 });
+        }
+
+        // Validate machines array
+        if (!machines || !Array.isArray(machines) || machines.length === 0) {
+            return NextResponse.json({ success: false, message: "At least one machine is required" }, { status: 400 });
+        }
+
+        // Validate each machine has required fields
+        for (const machine of machines) {
+            if (!machine.machineName || !machine.quantity) {
+                return NextResponse.json({ success: false, message: "Each machine must have a name and quantity" }, { status: 400 });
+            }
         }
 
         const newOrder = new ManufacturingOrder({
+            // Basic Details
             agentName,
+            salesPersonName,
+            contactNumber,
+            customerDetail,
             date,
-            orderType,
-            machineName,
-            reqDetails,
-            quantity,
+            // Machines array
+            machines,
+            // Status & Dispatch
             dispatchDate: status === "Dispatched" ? dispatchDate : undefined,
             status: "Pending",
             createdBy: decodedToken.id,
@@ -61,12 +89,6 @@ export async function GET(request) {
             return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
         }
 
-        // Optional: Verify token if you want to restrict access
-        // const decodedToken = await verifyJwt(token);
-        // if (!decodedToken) { ... }
-
-        // Optional: Verify token if you want to restrict access
-
         const url = new URL(request.url);
         const search = url.searchParams.get("search") || "";
         const page = parseInt(url.searchParams.get("page")) || 1;
@@ -78,6 +100,9 @@ export async function GET(request) {
             query = {
                 $or: [
                     { agentName: { $regex: search, $options: "i" } },
+                    { salesPersonName: { $regex: search, $options: "i" } },
+                    { "machines.machineName": { $regex: search, $options: "i" } },
+                    // Legacy fields for old orders
                     { machineName: { $regex: search, $options: "i" } },
                 ],
             };
@@ -122,20 +147,14 @@ export async function PUT(request) {
         }
 
         const reqBody = await request.json();
-        const { id, agentName, date, orderType, machineName, reqDetails, quantity, dispatchDate, status } = reqBody;
+        const { id, status, dispatchDate } = reqBody;
 
         if (!id) {
             return NextResponse.json({ success: false, message: "Order ID is required" }, { status: 400 });
         }
 
         const updateData = {
-            agentName,
-            date,
-            orderType,
-            machineName,
-            reqDetails,
-            quantity,
-            status
+            status,
         };
 
         if (status === "Dispatched") {

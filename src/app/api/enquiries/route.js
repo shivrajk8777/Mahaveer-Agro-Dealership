@@ -4,6 +4,7 @@ import { connectToDatabase } from '@/lib/mongoose';
 import Enquiry from '@/models/Enquiry';
 import User from '@/models/User';
 import EnquiryCustomer from '@/models/EnquiryCustomer';
+import Product from '@/models/Product';
 import { verifyJwt } from '@/lib/jwt';
 
 // GET - Fetch all enquiries
@@ -112,6 +113,7 @@ export async function GET(request) {
       }
     }
 
+
     // Search filter
     const search = searchParams.get('search');
     if (search) {
@@ -120,7 +122,9 @@ export async function GET(request) {
         { name: searchRegex },
         { enquiryNumber: searchRegex },
         { phone: searchRegex },
-        { email: searchRegex }
+        { email: searchRegex },
+        { remarks: searchRegex },
+        { 'products.productName': searchRegex }
       ];
     }
 
@@ -463,8 +467,13 @@ export async function POST(request) {
             { status: 400 }
           );
         }
+
+        // Fetch product name
+        const productDetails = await Product.findById(prod.product).select('name');
+
         enquiryProducts.push({
           product: prod.product,
+          productName: productDetails ? productDetails.name : '',
           quantity: quantity,
           basePrice: parseFloat(prod.basePrice),
           discountPercent: parseFloat(prod.discountPercent) || 0,

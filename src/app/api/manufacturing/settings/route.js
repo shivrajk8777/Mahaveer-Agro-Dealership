@@ -1,0 +1,193 @@
+import { NextResponse } from "next/server";
+import { connectToDatabase } from "@/lib/mongoose";
+import ManufacturingSettings from "@/models/ManufacturingSettings";
+import { verifyJwt } from "@/lib/jwt";
+
+// GET - Fetch all settings or specific type
+export async function GET(request) {
+    try {
+        await connectToDatabase();
+        const auth = request.headers.get("authorization") || "";
+        const token = auth.startsWith("Bearer ") ? auth.slice(7) : null;
+
+        if (!token) {
+            return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+        }
+
+        const decodedToken = await verifyJwt(token);
+        if (!decodedToken || !decodedToken.id) {
+            return NextResponse.json({ success: false, message: "Invalid or expired token" }, { status: 401 });
+        }
+
+        // Initialize defaults if not already done
+        await ManufacturingSettings.initializeDefaults();
+
+        const url = new URL(request.url);
+        const type = url.searchParams.get("type");
+
+        let query = { isActive: true };
+        if (type) {
+            query.settingType = type;
+        }
+
+        const settings = await ManufacturingSettings.find(query).sort({ settingType: 1 });
+
+        return NextResponse.json({
+            success: true,
+            settings,
+        });
+    } catch (error) {
+        console.error("Error fetching settings:", error);
+        return NextResponse.json({ success: false, message: "Server error", error: error.message }, { status: 500 });
+    }
+
+}
+
+// POST - Create or update settings
+export async function POST(request) {
+    try {
+        await connectToDatabase();
+        const auth = request.headers.get("authorization") || "";
+        const token = auth.startsWith("Bearer ") ? auth.slice(7) : null;
+
+        if (!token) {
+            return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+        }
+
+        const decodedToken = await verifyJwt(token);
+        if (!decodedToken || !decodedToken.id) {
+            return NextResponse.json({ success: false, message: "Invalid or expired token" }, { status: 401 });
+        }
+
+        const reqBody = await request.json();
+        const { settingType, options } = reqBody;
+
+        if (!settingType || !options) {
+            return NextResponse.json({ success: false, message: "Setting type and options are required" }, { status: 400 });
+        }
+
+        const updatedSettings = await ManufacturingSettings.findOneAndUpdate(
+            { settingType },
+            {
+                settingType,
+                options,
+                updatedBy: decodedToken.id,
+            },
+            { upsert: true, new: true }
+        );
+
+        return NextResponse.json({
+            success: true,
+            message: "Settings updated successfully",
+            settings: updatedSettings,
+        });
+    } catch (error) {
+        console.error("Error updating settings:", error);
+        return NextResponse.json({ success: false, message: "Server error", error: error.message }, { status: 500 });
+    }
+}
+
+// PUT - Add or remove individual option
+export async function PUT(request) {
+    try {
+        await connectToDatabase();
+        const auth = request.headers.get("authorization") || "";
+        const token = auth.startsWith("Bearer ") ? auth.slice(7) : null;
+
+        if (!token) {
+            return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+        }
+
+        const decodedToken = await verifyJwt(token);
+        if (!decodedToken || !decodedToken.id) {
+            return NextResponse.json({ success: false, message: "Invalid or expired token" }, { status: 401 });
+        }
+
+        const reqBody = await request.json();
+        const { settingType, action, option } = reqBody;
+
+        if (!settingType || !action || !option) {
+            return NextResponse.json({ success: false, message: "Setting type, action, and option are required" }, { status: 400 });
+        }
+
+        let updatedSettings;
+        if (action === "add") {
+            updatedSettings = await ManufacturingSettings.findOneAndUpdate(
+                { settingType },
+                {
+                    $addToSet: { options: option },
+                    updatedBy: decodedToken.id,
+                },
+                { new: true, upsert: true }
+            );
+        } else if (action === "remove") {
+            updatedSettings = await ManufacturingSettings.findOneAndUpdate(
+                { settingType },
+                {
+                    $pull: { options: option },
+                    updatedBy: decodedToken.id,
+                },
+                { new: true }
+            );
+        } else {
+            return NextResponse.json({ success: false, message: "Invalid action. Use 'add' or 'remove'" }, { status: 400 });
+        }
+
+        if (!updatedSettings) {
+            return NextResponse.json({ success: false, message: "Settings not found" }, { status: 404 });
+        }
+
+        return NextResponse.json({
+            success: true,
+            message: `Option ${action === "add" ? "added" : "removed"} successfully`,
+            settings: updatedSettings,
+        });
+    } catch (error) {
+        console.error("Error modifying settings:", error);
+        return NextResponse.json({ success: false, message: "Server error", error: error.message }, { status: 500 });
+    }
+}
+
+// DELETE - Deactivate settings (soft delete)
+export async function DELETE(request) {
+    try {
+        await connectToDatabase();
+        const auth = request.headers.get("authorization") || "";
+        const token = auth.startsWith("Bearer ") ? auth.slice(7) : null;
+
+        if (!token) {
+            return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+        }
+
+        const decodedToken = await verifyJwt(token);
+        if (!decodedToken || !decodedToken.id) {
+            return NextResponse.json({ success: false, message: "Invalid or expired token" }, { status: 401 });
+        }
+
+        const url = new URL(request.url);
+        const settingType = url.searchParams.get("type");
+
+        if (!settingType) {
+            return NextResponse.json({ success: false, message: "Setting type is required" }, { status: 400 });
+        }
+
+        const updatedSettings = await ManufacturingSettings.findOneAndUpdate(
+            { settingType },
+            { isActive: false, updatedBy: decodedToken.id },
+            { new: true }
+        );
+
+        if (!updatedSettings) {
+            return NextResponse.json({ success: false, message: "Settings not found" }, { status: 404 });
+        }
+
+        return NextResponse.json({
+            success: true,
+            message: "Settings deactivated successfully",
+            settings: updatedSettings,
+        });
+    } catch (error) {
+        console.error("Error deleting settings:", error);
+        return NextResponse.json({ success: false, message: "Server error", error: error.message }, { status: 500 });
+    }
+}
