@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import Swal from "sweetalert2";
 import { useRouter } from "next/navigation";
-import { FaPlus, FaEye, FaTimes } from "react-icons/fa";
+import { FaPlus, FaEye, FaTimes, FaCheck, FaEdit } from "react-icons/fa";
 
 export default function ManufacturingOrderListPage() {
     const router = useRouter();
@@ -14,10 +14,44 @@ export default function ManufacturingOrderListPage() {
     const [showStatusModal, setShowStatusModal] = useState(false);
     const [newStatus, setNewStatus] = useState("");
     const [dispatchDate, setDispatchDate] = useState("");
+    const [userPermissions, setUserPermissions] = useState([]);
+    const [userRole, setUserRole] = useState("");
 
     useEffect(() => {
+        fetchUserPermissions();
         fetchOrders();
     }, []);
+
+    const fetchUserPermissions = async () => {
+        try {
+            const token = localStorage.getItem("adminToken");
+            if (!token) return;
+            const res = await fetch("/api/auth", {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            const data = await res.json();
+            if (data.success) {
+                // For employees, permissions are in menuPermissions
+                // For admin/others, logic might differ but usually admin has all access.
+                // We'll normalize to a list of permission strings.
+
+                let permissions = [];
+                if (data.user.role === 'employee') {
+                    permissions = data.user.menuPermissions || [];
+                } else if (data.user.role === 'admin') {
+                    // Admin effectively has all permissions
+                    permissions = ["Manufacturing.CreateOrder", "Manufacturing.OrderList", "Manufacturing.Settings"];
+                } else {
+                    // Other roles logic if needed, utilizing what's returned
+                    permissions = data.user.menuPermissions || []; // if available
+                }
+                setUserPermissions(permissions);
+                setUserRole(data.user.role);
+            }
+        } catch (error) {
+            console.error("Error fetching permissions:", error);
+        }
+    };
 
     const fetchOrders = async () => {
         try {
@@ -48,6 +82,50 @@ export default function ManufacturingOrderListPage() {
         setNewStatus(order.status);
         setDispatchDate(order.dispatchDate ? order.dispatchDate.split("T")[0] : "");
         setShowStatusModal(true);
+    };
+
+    const handleAcceptOrder = async (order) => {
+        try {
+            const result = await Swal.fire({
+                title: 'Accept Order?',
+                text: "Status will be changed to 'Accepted'.",
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Yes, accept it!'
+            });
+
+            if (result.isConfirmed) {
+                const token = localStorage.getItem("adminToken");
+                const response = await fetch("/api/manufacturing/orders", {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`,
+                    },
+                    body: JSON.stringify({
+                        id: order._id,
+                        action: 'accept'
+                    }),
+                });
+
+                const data = await response.json();
+                if (response.ok && data.success) {
+                    Swal.fire("Accepted!", "Order has been accepted.", "success");
+                    fetchOrders();
+                } else {
+                    Swal.fire("Error", data.message || "Failed to accept order", "error");
+                }
+            }
+        } catch (error) {
+            console.error("Error accepting order:", error);
+            Swal.fire("Error", "Something went wrong", "error");
+        }
+    };
+
+    const handleEditOrder = (order) => {
+        router.push(`/manufacturing/edit-order/${order._id}`);
     };
 
     const submitStatusUpdate = async () => {
@@ -94,6 +172,8 @@ export default function ManufacturingOrderListPage() {
         switch (status) {
             case "Pending":
                 return "bg-yellow-100 text-yellow-800";
+            case "Accepted":
+                return "bg-indigo-100 text-indigo-800";
             case "Processing":
                 return "bg-blue-100 text-blue-800";
             case "Completed":
@@ -119,6 +199,10 @@ export default function ManufacturingOrderListPage() {
         return order.quantity || 0;
     };
 
+    // Permission Check Helpers
+    const canCreate = userRole === 'admin' || userPermissions.includes("Manufacturing.CreateOrder");
+    // const canList = userRole === 'admin' || userPermissions.includes("Manufacturing.OrderList"); // Implied if on page
+
     return (
         <div className="p-6 bg-gray-50 min-h-screen">
             <div className="max-w-7xl mx-auto">
@@ -129,12 +213,14 @@ export default function ManufacturingOrderListPage() {
                             <h1 className="text-3xl font-bold text-gray-800">Manufacturing Orders</h1>
                             <p className="text-gray-600 mt-2">View and manage all manufacturing orders</p>
                         </div>
-                        <button
-                            onClick={() => router.push("/manufacturing/create-order")}
-                            className="px-6 py-3 bg-purple-600 text-white rounded-lg shadow-lg hover:bg-purple-700 transition flex items-center gap-2 font-semibold"
-                        >
-                            <FaPlus /> Create New Order
-                        </button>
+                        {canCreate && (
+                            <button
+                                onClick={() => router.push("/manufacturing/create-order")}
+                                className="px-6 py-3 bg-purple-600 text-white rounded-lg shadow-lg hover:bg-purple-700 transition flex items-center gap-2 font-semibold"
+                            >
+                                <FaPlus /> Create New Order
+                            </button>
+                        )}
                     </div>
 
                     {/* Search Bar */}
@@ -205,14 +291,40 @@ export default function ManufacturingOrderListPage() {
                                                         onClick={() => handleViewDetails(order)}
                                                         className="px-3 py-1.5 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition font-semibold flex items-center gap-1"
                                                     >
-                                                        <FaEye /> View Details
+                                                        <FaEye /> View
                                                     </button>
-                                                    <button
-                                                        onClick={() => handleUpdateStatus(order)}
-                                                        className="px-3 py-1.5 bg-purple-600 text-white text-xs rounded-lg hover:bg-purple-700 transition font-semibold"
-                                                    >
-                                                        Update Status
-                                                    </button>
+
+                                                    {!order.isOrderAccepted ? (
+                                                        <>
+                                                            {/* Accept Button: Strict rule - If user has Create permission, they DO NOT see Accept button. */}
+                                                            {!canCreate && (
+                                                                <button
+                                                                    onClick={() => handleAcceptOrder(order)}
+                                                                    className="px-3 py-1.5 bg-green-600 text-white text-xs rounded-lg hover:bg-green-700 transition font-semibold flex items-center gap-1"
+                                                                >
+                                                                    <FaCheck /> Accept
+                                                                </button>
+                                                            )}
+
+                                                            {/* Edit Button: Show if has CreateOrder permission */}
+                                                            {(canCreate) && (
+                                                                <button
+                                                                    onClick={() => handleEditOrder(order)}
+                                                                    className="px-3 py-1.5 bg-orange-500 text-white text-xs rounded-lg hover:bg-orange-600 transition font-semibold flex items-center gap-1"
+                                                                >
+                                                                    <FaEdit /> Edit
+                                                                </button>
+                                                            )}
+                                                        </>
+                                                    ) : (
+                                                        // Update Status Button: Show if order is Accepted and logic says "both can update status"
+                                                        <button
+                                                            onClick={() => handleUpdateStatus(order)}
+                                                            className="px-3 py-1.5 bg-purple-600 text-white text-xs rounded-lg hover:bg-purple-700 transition font-semibold"
+                                                        >
+                                                            Update Status
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>
@@ -449,7 +561,9 @@ export default function ManufacturingOrderListPage() {
                                 onChange={(e) => setNewStatus(e.target.value)}
                                 className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
                             >
+                                {/* Only show relevant statuses. If Accepted, maybe don't show Pending? */}
                                 <option value="Pending">Pending</option>
+                                <option value="Accepted">Accepted</option>
                                 <option value="Processing">Processing</option>
                                 <option value="Completed">Completed</option>
                                 <option value="Dispatched">Dispatched</option>

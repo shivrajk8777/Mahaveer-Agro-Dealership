@@ -285,16 +285,7 @@ export default function CreateManufacturingOrderPage() {
 
                     {/* SECTION 2: MACHINES */}
                     <div className="space-y-4">
-                        <div className="flex justify-between items-center">
-                            <h3 className="text-lg font-bold text-blue-700">2. Machines ({formData.machines.length})</h3>
-                            <button
-                                type="button"
-                                onClick={addMachine}
-                                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition shadow"
-                            >
-                                <FaPlus /> Add Machine
-                            </button>
-                        </div>
+                        <h3 className="text-lg font-bold text-blue-700">2. Machines ({formData.machines.length})</h3>
 
                         {formData.machines.map((machine, machineIndex) => (
                             <div key={machineIndex} className="bg-white p-6 rounded-lg border-2 border-blue-200 shadow-md relative">
@@ -592,6 +583,15 @@ export default function CreateManufacturingOrderPage() {
                                 </div>
                             </div>
                         ))}
+
+                        {/* Add Machine Button */}
+                        <button
+                            type="button"
+                            onClick={addMachine}
+                            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition shadow-md hover:shadow-lg mt-4"
+                        >
+                            <FaPlus /> Add Machine
+                        </button>
                     </div>
 
                     {/* Submit Button */}

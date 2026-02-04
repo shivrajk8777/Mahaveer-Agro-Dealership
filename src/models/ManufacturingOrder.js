@@ -187,7 +187,7 @@ const ManufacturingOrderSchema = new mongoose.Schema(
         // ========== STATUS & DISPATCH ==========
         status: {
             type: String,
-            enum: ["Pending", "Processing", "Completed", "Dispatched"],
+            enum: ["Pending", "Accepted", "Processing", "Completed", "Dispatched"],
             default: "Pending",
         },
         dispatchDate: {
@@ -198,6 +198,10 @@ const ManufacturingOrderSchema = new mongoose.Schema(
         createdBy: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
+        },
+        isOrderAccepted: {
+            type: Boolean,
+            default: false,
         },
     },
     { timestamps: true }

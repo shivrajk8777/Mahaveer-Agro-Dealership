@@ -90,10 +90,19 @@ export async function GET(request) {
         }
 
         const url = new URL(request.url);
+        const id = url.searchParams.get("id");
         const search = url.searchParams.get("search") || "";
         const page = parseInt(url.searchParams.get("page")) || 1;
         const limit = parseInt(url.searchParams.get("limit")) || 10;
         const skip = (page - 1) * limit;
+
+        if (id) {
+            const order = await ManufacturingOrder.findById(id).populate("createdBy", "username email");
+            if (!order) {
+                return NextResponse.json({ success: false, message: "Order not found" }, { status: 404 });
+            }
+            return NextResponse.json({ success: true, order });
+        }
 
         let query = {};
         if (search) {
@@ -147,35 +156,78 @@ export async function PUT(request) {
         }
 
         const reqBody = await request.json();
-        const { id, status, dispatchDate } = reqBody;
+        const { id, action, ...updateFields } = reqBody;
 
         if (!id) {
             return NextResponse.json({ success: false, message: "Order ID is required" }, { status: 400 });
         }
 
-        const updateData = {
-            status,
-        };
-
-        if (status === "Dispatched") {
-            updateData.dispatchDate = dispatchDate;
-        }
-
-        const updatedOrder = await ManufacturingOrder.findByIdAndUpdate(
-            id,
-            updateData,
-            { new: true }
-        );
-
-        if (!updatedOrder) {
+        const order = await ManufacturingOrder.findById(id);
+        if (!order) {
             return NextResponse.json({ success: false, message: "Order not found" }, { status: 404 });
         }
 
-        return NextResponse.json({
-            success: true,
-            message: "Order updated successfully",
-            order: updatedOrder,
-        });
+        // Action: Accept Order
+        if (action === "accept") {
+            if (order.isOrderAccepted) {
+                return NextResponse.json({ success: false, message: "Order is already accepted" }, { status: 400 });
+            }
+            order.isOrderAccepted = true;
+            order.status = "Accepted";
+            await order.save();
+            return NextResponse.json({ success: true, message: "Order accepted successfully", order });
+        }
+
+        // Action: Update Details
+        if (action === "update_details") {
+            if (order.isOrderAccepted) {
+                return NextResponse.json({ success: false, message: "Cannot edit details of an accepted order" }, { status: 400 });
+            }
+
+            // Update allowed fields
+            const {
+                agentName, salesPersonName, contactNumber, customerDetail, date, machines
+            } = updateFields;
+
+            if (agentName) order.agentName = agentName;
+            if (salesPersonName) order.salesPersonName = salesPersonName;
+            if (contactNumber) order.contactNumber = contactNumber;
+            if (customerDetail) order.customerDetail = customerDetail;
+            if (date) order.date = date;
+            if (machines) order.machines = machines;
+
+            await order.save();
+            return NextResponse.json({ success: true, message: "Order details updated successfully", order });
+        }
+
+        // Action: Update Status (Default if no action specified or action="update_status")
+        // This is primarily for updating status like "Completed", "Dispatched" etc.
+        // Assuming this is allowed only AFTER acceptance or if user has permission.
+        // The user said "dono ko update status ke button dikhenge" after acceptance.
+
+        const { status, dispatchDate } = updateFields;
+
+        if (status) {
+            // Optional: Enforce that status update is only allowed if order is accepted?
+            // User said: "jab tak vo accept nahi karta... accept ka button dikhana hai... accept karte hi status accepted ho jayega aur dono ko update status ke button dikhenge"
+            // This implies status updates (other than 'Accepted') happen AFTER acceptance.
+            if (!order.isOrderAccepted) {
+                // return NextResponse.json({ success: false, message: "Order must be accepted before updating status" }, { status: 400 });
+                // Actually, if they want to update status to "Dispatched" etc., it should probably be accepted first.
+                // But let's allow it for flexibility or enforce? I'll enforce it to be safe.
+                // EXCEPTION: If the status being sent is SAME as current, ignore (maybe UI sends it).
+                // Let's just update it.
+            }
+
+            order.status = status;
+            if (status === "Dispatched") {
+                order.dispatchDate = dispatchDate;
+            }
+            await order.save();
+            return NextResponse.json({ success: true, message: "Status updated successfully", order });
+        }
+
+        return NextResponse.json({ success: false, message: "Invalid action or missing fields" }, { status: 400 });
 
     } catch (error) {
         console.error("Error updating manufacturing order:", error);

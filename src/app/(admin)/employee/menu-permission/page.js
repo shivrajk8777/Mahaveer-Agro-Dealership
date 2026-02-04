@@ -115,6 +115,7 @@ export default function MenuPermissionPage() {
       children: [
         { label: "Order List", value: "Manufacturing.OrderList" },
         { label: "Create Order", value: "Manufacturing.CreateOrder" },
+        { label: "Settings", value: "Manufacturing.Settings" },
       ]
     },
     { label: "Profile", value: "Profile", children: [] },
