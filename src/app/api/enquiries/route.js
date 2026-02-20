@@ -5,6 +5,7 @@ import Enquiry from '@/models/Enquiry';
 import User from '@/models/User';
 import EnquiryCustomer from '@/models/EnquiryCustomer';
 import Product from '@/models/Product';
+import Spare from '@/models/Spare'; // Required so Mongoose registers the schema for populate()
 import { verifyJwt } from '@/lib/jwt';
 
 // GET - Fetch all enquiries
