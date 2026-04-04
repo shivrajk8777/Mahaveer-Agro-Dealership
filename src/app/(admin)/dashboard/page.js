@@ -17,11 +17,8 @@ const Dashboard = () => {
   });
   const [adminStats, setAdminStats] = useState({
     totalUsers: 0,
-    totalDealers: 0,
     totalProducts: 0,
-    totalOrders: 0,
-    pendingDealers: 0,
-    totalRevenue: 0
+    totalEnquiries: 0,
   });
   const [employeeStats, setEmployeeStats] = useState({
     assignedEnquiries: 0,
@@ -107,36 +104,22 @@ const Dashboard = () => {
         const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
         if (!token) return;
 
-        // Fetch all statistics in parallel
-        const [usersRes, dealersRes, productsRes, ordersRes] = await Promise.all([
+        // Fetch required statistics in parallel
+        const [usersRes, productsRes, enquiriesRes] = await Promise.all([
           fetch('/api/users', { headers: { Authorization: `Bearer ${token}` } }),
-          fetch('/api/dealers', { headers: { Authorization: `Bearer ${token}` } }),
           fetch('/api/products', { headers: { Authorization: `Bearer ${token}` } }),
-          fetch('/api/orders', { headers: { Authorization: `Bearer ${token}` } })
+          fetch('/api/enquiries?limit=1', { headers: { Authorization: `Bearer ${token}` } })
         ]);
 
         let totalUsers = 0;
-        let totalDealers = 0;
         let totalProducts = 0;
-        let totalOrders = 0;
-        let pendingDealers = 0;
-        let totalRevenue = 0;
+        let totalEnquiries = 0;
 
         // Process users data
         if (usersRes.ok) {
           const usersData = await usersRes.json();
           if (usersData.success) {
             totalUsers = usersData.total || 0;
-          }
-        }
-
-        // Process dealers data
-        if (dealersRes.ok) {
-          const dealersData = await dealersRes.json();
-          if (dealersData.success) {
-            totalDealers = dealersData.total || 0;
-            // Count pending dealers
-            pendingDealers = dealersData.dealers?.filter(d => d.status === 'pending').length || 0;
           }
         }
 
@@ -148,25 +131,18 @@ const Dashboard = () => {
           }
         }
 
-        // Process orders data
-        if (ordersRes.ok) {
-          const ordersData = await ordersRes.json();
-          if (ordersData.success) {
-            totalOrders = ordersData.pagination?.totalRecords || 0;
-            // Calculate total revenue from orders
-            if (ordersData.orders) {
-              totalRevenue = ordersData.orders.reduce((sum, order) => sum + (order.totalAmount || 0), 0);
-            }
+        // Process enquiries data
+        if (enquiriesRes.ok) {
+          const enquiriesData = await enquiriesRes.json();
+          if (enquiriesData.success && enquiriesData.pagination) {
+            totalEnquiries = enquiriesData.pagination.total || 0;
           }
         }
 
         setAdminStats({
           totalUsers,
-          totalDealers,
           totalProducts,
-          totalOrders,
-          pendingDealers,
-          totalRevenue
+          totalEnquiries
         });
       } catch (error) {
         console.error('Error fetching admin stats:', error);
@@ -598,16 +574,16 @@ const Dashboard = () => {
             </div>
           </div>
 
-          {/* Total Dealers */}
+          {/* Total Enquiries */}
           <div className="bg-white rounded-xl p-6 shadow-md">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600 font-medium">Total Dealers</p>
-                <p className="text-2xl font-bold text-green-600">{adminStats.totalDealers}</p>
+                <p className="text-sm text-gray-600 font-medium">Total Enquiries</p>
+                <p className="text-2xl font-bold text-orange-600">{adminStats.totalEnquiries}</p>
               </div>
-              <div className="p-3 bg-green-100 rounded-full">
-                <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              <div className="p-3 bg-orange-100 rounded-full">
+                <svg className="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                 </svg>
               </div>
             </div>
@@ -623,51 +599,6 @@ const Dashboard = () => {
               <div className="p-3 bg-purple-100 rounded-full">
                 <svg className="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                </svg>
-              </div>
-            </div>
-          </div>
-
-          {/* Total Orders */}
-          <div className="bg-white rounded-xl p-6 shadow-md">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600 font-medium">Total Orders</p>
-                <p className="text-2xl font-bold text-orange-600">{adminStats.totalOrders}</p>
-              </div>
-              <div className="p-3 bg-orange-100 rounded-full">
-                <svg className="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-                </svg>
-              </div>
-            </div>
-          </div>
-
-          {/* Pending Dealers */}
-          <div className="bg-white rounded-xl p-6 shadow-md">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600 font-medium">Pending Dealers</p>
-                <p className="text-2xl font-bold text-yellow-600">{adminStats.pendingDealers}</p>
-              </div>
-              <div className="p-3 bg-yellow-100 rounded-full">
-                <svg className="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-            </div>
-          </div>
-
-          {/* Total Revenue */}
-          <div className="bg-white rounded-xl p-6 shadow-md">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600 font-medium">Total Revenue</p>
-                <p className="text-2xl font-bold text-indigo-600">₹{adminStats.totalRevenue.toLocaleString()}</p>
-              </div>
-              <div className="p-3 bg-indigo-100 rounded-full">
-                <svg className="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
                 </svg>
               </div>
             </div>

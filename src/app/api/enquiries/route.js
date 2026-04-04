@@ -412,6 +412,36 @@ export async function POST(request) {
       }
     }
 
+    // 1. Mandatory Product Validation
+    if (!products || !Array.isArray(products) || products.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'Please add at least one product to the enquiry' },
+        { status: 400 }
+      );
+    }
+
+    // 2. Duplicate Open Enquiry Check
+    // Get product IDs being added
+    const productIdsToEnquire = products.map(p => p.product);
+
+    // Find any existing active enquiry for this customer that is NOT closed and contains any of these products
+    const existingOpenEnquiry = await Enquiry.findOne({
+      phone: phone.trim(),
+      status: { $ne: 'closed' },
+      'products.product': { $in: productIdsToEnquire },
+      isActive: true
+    }).select('enquiryNumber products');
+
+    if (existingOpenEnquiry) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Enquiry No ${existingOpenEnquiry.enquiryNumber} for this product is not closed yet`
+        },
+        { status: 400 }
+      );
+    }
+
     // Determine who should be assigned to this enquiry
     let assignToId = null;
 

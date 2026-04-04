@@ -642,6 +642,11 @@ export default function CustomerDetailPage() {
       return;
     }
 
+    if (selectedProducts.length === 0) {
+      Swal.fire("Error", "Please add at least one product to the enquiry!", "error");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
