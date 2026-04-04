@@ -3,6 +3,9 @@ import { connectToDatabase } from '@/lib/mongoose';
 import Enquiry from '@/models/Enquiry';
 import User from '@/models/User';
 import Product from '@/models/Product';
+import Spare from '@/models/Spare';
+import ProductCategory from '@/models/ProductCategory';
+import EmployeeRole from '@/models/EmployeeRole';
 import { verifyJwt } from '@/lib/jwt';
 
 // GET - Fetch single enquiry by ID

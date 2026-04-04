@@ -38,6 +38,7 @@ export default function CustomerDetailPage() {
   });
   const [editAvailableCities, setEditAvailableCities] = useState([]);
   const [isUpdatingCustomer, setIsUpdatingCustomer] = useState(false);
+  const [dbStates, setDbStates] = useState([]);
 
   // Shared Component States
   const [showEnquiryModal, setShowEnquiryModal] = useState(false);
@@ -104,7 +105,20 @@ export default function CustomerDetailPage() {
     fetchEmployees();
     fetchProducts();
     fetchSpares();
+    fetchDbStates();
   }, [phone]);
+
+  const fetchDbStates = async () => {
+    try {
+      const response = await fetch('/api/states');
+      const data = await response.json();
+      if (data.success) {
+        setDbStates(data.states || []);
+      }
+    } catch (error) {
+      console.error('Error fetching database states:', error);
+    }
+  };
 
   // Helper functions for states and cities
   const states = Object.keys(statesAndCities);
@@ -268,7 +282,12 @@ export default function CustomerDetailPage() {
       pincode: customer?.pincode || "",
     });
     if (customer?.state) {
-      setEditAvailableCities(getCitiesByState(customer.state));
+      const dbState = dbStates.find(s => s.name === customer.state);
+      if (dbState) {
+        setEditAvailableCities(dbState.cities.map(c => c.name).sort());
+      } else {
+        setEditAvailableCities(getCitiesByState(customer.state));
+      }
     }
     setShowEditCustomerModal(true);
   };
@@ -282,7 +301,14 @@ export default function CustomerDetailPage() {
     setEditCustomerData(prev => ({ ...prev, [name]: value }));
 
     if (name === 'state') {
-      setEditAvailableCities(getCitiesByState(value));
+      const dbState = dbStates.find(s => s.name === value);
+      let cities = [];
+      if (dbState) {
+        cities = dbState.cities.map(c => c.name).sort();
+      } else {
+        cities = getCitiesByState(value);
+      }
+      setEditAvailableCities(cities);
       setEditCustomerData(prev => ({ ...prev, city: '' }));
     }
   };
@@ -350,7 +376,12 @@ export default function CustomerDetailPage() {
       advancePayment: 0,
     });
     if (customer?.state) {
-      setAvailableCities(getCitiesByState(customer.state));
+      const dbState = dbStates.find(s => s.name === customer.state);
+      if (dbState) {
+        setAvailableCities(dbState.cities.map(c => c.name).sort());
+      } else {
+        setAvailableCities(getCitiesByState(customer.state));
+      }
     }
     setSelectedProducts([]);
     setSelectedSpares([]);
@@ -389,7 +420,12 @@ export default function CustomerDetailPage() {
     });
 
     if (enquiry.state) {
-      setAvailableCities(getCitiesByState(enquiry.state));
+      const dbState = dbStates.find(s => s.name === enquiry.state);
+      if (dbState) {
+        setAvailableCities(dbState.cities.map(c => c.name).sort());
+      } else {
+        setAvailableCities(getCitiesByState(enquiry.state));
+      }
     }
 
     // Populate products
@@ -435,7 +471,14 @@ export default function CustomerDetailPage() {
     setFormData(prev => ({ ...prev, [name]: value }));
 
     if (name === 'state') {
-      setAvailableCities(getCitiesByState(value));
+      const dbState = dbStates.find(s => s.name === value);
+      let cities = [];
+      if (dbState) {
+        cities = dbState.cities.map(c => c.name).sort();
+      } else {
+        cities = getCitiesByState(value);
+      }
+      setAvailableCities(cities);
       setFormData(prev => ({ ...prev, city: '' }));
     }
   };
@@ -930,7 +973,7 @@ export default function CustomerDetailPage() {
         handleSubmit={handleSubmit}
         handleCloseModal={handleCloseModal}
         isSubmitting={isSubmitting}
-        states={states}
+        states={dbStates.length > 0 ? dbStates.map(s => s.name).sort() : states}
         availableCities={availableCities}
         statusOptions={statusOptions}
         products={products}

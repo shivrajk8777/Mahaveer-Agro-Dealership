@@ -76,6 +76,7 @@ export default function EnquiryListPage() {
   const [selectedSpares, setSelectedSpares] = useState([]);
   const [selectedSpareProduct, setSelectedSpareProduct] = useState("");
   const [availableCities, setAvailableCities] = useState([]);
+  const [dbStates, setDbStates] = useState([]);
 
   const statusOptions = [
     { value: "assigned", label: "Assigned", color: "bg-cyan-100 text-cyan-800" },
@@ -92,7 +93,20 @@ export default function EnquiryListPage() {
     fetchProducts();
     fetchSpares();
     fetchEmployees();
+    fetchDbStates();
   }, []);
+
+  const fetchDbStates = async () => {
+    try {
+      const response = await fetch('/api/states');
+      const data = await response.json();
+      if (data.success) {
+        setDbStates(data.states || []);
+      }
+    } catch (error) {
+      console.error('Error fetching database states:', error);
+    }
+  };
 
   const fetchCurrentUser = async () => {
     try {
@@ -299,7 +313,14 @@ export default function EnquiryListPage() {
 
     // Set available cities if state exists
     if (enquiry.state) {
-      setAvailableCities(getCitiesByState(enquiry.state));
+      // Try to find cities in database states first
+      const dbState = dbStates.find(s => s.name === enquiry.state);
+      if (dbState) {
+        setAvailableCities(dbState.cities.map(c => c.name).sort());
+      } else {
+        // Fallback to hardcoded cities
+        setAvailableCities(getCitiesByState(enquiry.state));
+      }
     }
 
     setFormData({
@@ -327,7 +348,14 @@ export default function EnquiryListPage() {
 
     // Set available cities if state exists
     if (enquiry.state) {
-      setAvailableCities(getCitiesByState(enquiry.state));
+      // Try to find cities in database states first
+      const dbState = dbStates.find(s => s.name === enquiry.state);
+      if (dbState) {
+        setAvailableCities(dbState.cities.map(c => c.name).sort());
+      } else {
+        // Fallback to hardcoded cities
+        setAvailableCities(getCitiesByState(enquiry.state));
+      }
     }
 
     setFormData({
@@ -381,7 +409,17 @@ export default function EnquiryListPage() {
 
     // If state changes, update available cities and reset city
     if (name === 'state') {
-      const cities = getCitiesByState(value);
+      // Try to find cities in database states first
+      const dbState = dbStates.find(s => s.name === value);
+      let cities = [];
+      
+      if (dbState) {
+        cities = dbState.cities.map(c => c.name).sort();
+      } else {
+        // Fallback to hardcoded cities
+        cities = getCitiesByState(value);
+      }
+      
       setAvailableCities(cities);
       setFormData(prev => ({
         ...prev,
@@ -1001,7 +1039,7 @@ export default function EnquiryListPage() {
         handleSubmit={handleSubmit}
         handleCloseModal={handleCloseModal}
         isSubmitting={isSubmitting}
-        states={states}
+        states={dbStates.length > 0 ? dbStates.map(s => s.name).sort() : states}
         availableCities={availableCities}
         statusOptions={statusOptions}
         products={products}

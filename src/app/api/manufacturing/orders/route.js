@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongoose";
 import ManufacturingOrder from "@/models/ManufacturingOrder";
 import User from "@/models/User";
+import EmployeeRole from "@/models/EmployeeRole";
 import { verifyJwt } from "@/lib/jwt";
 
 export async function POST(request) {

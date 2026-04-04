@@ -65,6 +65,23 @@ export default function AddDealerPage() {
   });
 
   const [interestedProduct, setInterestedProduct] = useState('');
+  const [dbStates, setDbStates] = useState([]);
+
+  useEffect(() => {
+    fetchDbStates();
+  }, []);
+
+  const fetchDbStates = async () => {
+    try {
+      const response = await fetch('/api/states');
+      const data = await response.json();
+      if (data.success) {
+        setDbStates(data.states || []);
+      }
+    } catch (error) {
+      console.error('Error fetching database states:', error);
+    }
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -167,7 +184,10 @@ export default function AddDealerPage() {
     }
   };
 
-  const cities = formData.state ? statesAndCities[formData.state] || [] : [];
+  const currentDbState = dbStates.find(s => s.name === formData.state);
+  const cities = currentDbState 
+    ? currentDbState.cities.map(c => c.name).sort() 
+    : (formData.state ? statesAndCities[formData.state] || [] : []);
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
@@ -265,7 +285,7 @@ export default function AddDealerPage() {
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
               >
                 <option value="">Select State</option>
-                {Object.keys(statesAndCities).map(state => (
+                { (dbStates.length > 0 ? dbStates.map(s => s.name).sort() : Object.keys(statesAndCities)).map(state => (
                   <option key={state} value={state}>{state}</option>
                 ))}
               </select>
