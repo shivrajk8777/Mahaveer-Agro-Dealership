@@ -393,7 +393,7 @@ const Dashboard = () => {
                 Welcome {userInfo?.firstName || 'Employee'} {userInfo?.lastName || ''}!
               </h2>
               <p className="text-sm">
-                Employee • {userInfo?.employeeRole?.roleName || 'Staff'}
+              Employee • {userInfo?.roleName || 'Staff'}
               </p>
               <p className="text-xs text-gray-500 mt-1">
                 Manage your assigned enquiries and customers

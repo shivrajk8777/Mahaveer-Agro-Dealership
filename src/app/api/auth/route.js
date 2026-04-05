@@ -41,7 +41,8 @@ export async function GET(request) {
         email: user.email,
         userName: user.userName,
         name: user.firstName + ' ' + user.lastName,
-        role: user.employeeRole?.roleName || 'employee',
+        role: 'employee',
+        roleName: user.employeeRole?.roleName || 'Employee',
         userType: 'employee',
         isActive: user.isActive ?? true,
         menuPermissions: user.employeeRole?.menuPermissions || []
@@ -116,7 +117,8 @@ export async function POST(request) {
         name: user.firstName + ' ' + user.lastName,
         firstName: user.firstName,
         lastName: user.lastName,
-        role: user.employeeRole?.roleName || 'employee',
+        role: 'employee',
+        roleName: user.employeeRole?.roleName || 'Employee',
         userType: 'employee',
         menuPermissions: user.employeeRole?.menuPermissions || []
       };
