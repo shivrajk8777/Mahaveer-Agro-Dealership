@@ -45,6 +45,14 @@ export async function GET(request) {
     const isEmployee = user.role === 'employee';
     const isAdmin = user.role === 'admin';
 
+    // Get query parameters for filtering
+    const { searchParams } = new URL(request.url);
+    const employeeFilterId = searchParams.get('employee');
+    const dateFilter = searchParams.get('dateFilter');
+    const startDate = searchParams.get('startDate');
+    const endDate = searchParams.get('endDate');
+    const search = searchParams.get('search');
+
     // Build match stage for aggregation
     const matchStage = {
       isActive: true,
@@ -52,11 +60,67 @@ export async function GET(request) {
     };
 
     // Role-based filtering: Admin sees all, Employee sees only their assigned enquiries
+    // (Modified to support 'EnquiryManagement.ViewAllEnquiries' permission)
     if (isEmployee) {
-      // Employees only see enquiries assigned to them
-      matchStage.assignedTo = new mongoose.Types.ObjectId(decoded.id);
+      // Need to fetch user with permissions again or use the one we have but it doesn't have permissions yet
+      const userWithPerms = await User.findById(decoded.id).populate('employeeRole', 'menuPermissions').select('employeeRole');
+      const hasViewAllPermission = userWithPerms?.employeeRole?.menuPermissions?.includes('EnquiryManagement.ViewAllEnquiries');
+
+      if (!hasViewAllPermission) {
+        matchStage.assignedTo = new mongoose.Types.ObjectId(decoded.id);
+      } else if (employeeFilterId) {
+        matchStage.assignedTo = new mongoose.Types.ObjectId(employeeFilterId);
+      }
+    } else if (isAdmin && employeeFilterId) {
+      matchStage.assignedTo = new mongoose.Types.ObjectId(employeeFilterId);
     }
-    // If admin, see all under-review enquiries (no assignedTo filter)
+
+    // Date filter
+    if (dateFilter) {
+      const now = new Date();
+      let dateQuery = {};
+
+      switch (dateFilter) {
+        case 'today':
+          const startOfDay = new Date(now.setHours(0, 0, 0, 0));
+          const endOfDay = new Date(now.setHours(23, 59, 59, 999));
+          dateQuery = { $gte: startOfDay, $lte: endOfDay };
+          break;
+        case 'week':
+          const startOfWeek = new Date(now);
+          startOfWeek.setDate(now.getDate() - now.getDay());
+          startOfWeek.setHours(0, 0, 0, 0);
+          dateQuery = { $gte: startOfWeek };
+          break;
+        case 'year':
+          const startOfYear = new Date(now.getFullYear(), 0, 1);
+          dateQuery = { $gte: startOfYear };
+          break;
+        case 'custom':
+          if (startDate && endDate) {
+            dateQuery = {
+              $gte: new Date(startDate),
+              $lte: new Date(new Date(endDate).setHours(23, 59, 59, 999))
+            };
+          }
+          break;
+      }
+      if (Object.keys(dateQuery).length > 0) {
+        matchStage.createdAt = dateQuery;
+      }
+    }
+
+    // Search filter
+    if (search) {
+      const searchRegex = new RegExp(search, 'i');
+      matchStage.$or = [
+        { name: searchRegex },
+        { enquiryNumber: searchRegex },
+        { phone: searchRegex },
+        { email: searchRegex },
+        { message: searchRegex }
+      ];
+    }
 
     // Use aggregation for better performance
     const enquiries = await Enquiry.aggregate([
@@ -70,6 +134,15 @@ export async function GET(request) {
           localField: 'products.product',
           foreignField: '_id',
           as: 'productDetails'
+        }
+      },
+      // Lookup spares
+      {
+        $lookup: {
+          from: 'spares',
+          localField: 'spares.spare',
+          foreignField: '_id',
+          as: 'spareDetails'
         }
       },
 
@@ -176,6 +249,46 @@ export async function GET(request) {
               }
             }
           },
+          // Map spares with details
+          spares: {
+            $map: {
+              input: '$spares',
+              as: 'sp',
+              in: {
+                $mergeObjects: [
+                  '$$sp',
+                  {
+                    spare: {
+                      $let: {
+                        vars: {
+                          spareDetail: {
+                            $arrayElemAt: [
+                              {
+                                $filter: {
+                                  input: '$spareDetails',
+                                  cond: { $eq: ['$$this._id', '$$sp.spare'] }
+                                }
+                              },
+                              0
+                            ]
+                          }
+                        },
+                        in: {
+                          _id: '$$spareDetail._id',
+                          name: '$$spareDetail.name',
+                          spareCode: '$$spareDetail.spareCode',
+                          customerPrice: '$$spareDetail.customerPrice',
+                          dealerPrice: '$$spareDetail.dealerPrice',
+                          gst: '$$spareDetail.gst',
+                          product: '$$spareDetail.product'
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
           // Format createdBy
           createdBy: {
             $let: {
@@ -252,6 +365,7 @@ export async function GET(request) {
       {
         $project: {
           productDetails: 0,
+          spareDetails: 0,
           categoryDetails: 0,
           createdByUser: 0,
           updatedByUser: 0,

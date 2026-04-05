@@ -224,7 +224,35 @@ export default function EnquiryReviewPage() {
 
     const matchesStatus = !appliedStatusFilter || enquiry.status === appliedStatusFilter;
 
-    return matchesSearch && matchesStatus;
+    const matchesEmployee = !appliedEmployeeFilter || enquiry.assignedTo?._id === appliedEmployeeFilter;
+
+    // Date matching logic
+    let matchesDate = true;
+    if (appliedDateFilter !== 'all') {
+      const enquiryDate = new Date(enquiry.createdAt);
+      enquiryDate.setHours(0, 0, 0, 0);
+
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+
+      if (appliedDateFilter === 'today') {
+        matchesDate = enquiryDate.getTime() === now.getTime();
+      } else if (appliedDateFilter === 'week') {
+        const startOfWeek = new Date(now);
+        startOfWeek.setDate(now.getDate() - now.getDay());
+        matchesDate = enquiryDate >= startOfWeek;
+      } else if (appliedDateFilter === 'year') {
+        matchesDate = enquiryDate.getFullYear() === now.getFullYear();
+      } else if (appliedDateFilter === 'custom' && appliedStartDate && appliedEndDate) {
+        const start = new Date(appliedStartDate);
+        start.setHours(0, 0, 0, 0);
+        const end = new Date(appliedEndDate);
+        end.setHours(23, 59, 59, 999);
+        matchesDate = enquiryDate >= start && enquiryDate <= end;
+      }
+    }
+
+    return matchesSearch && matchesStatus && matchesEmployee && matchesDate;
   });
 
   const totalPages = itemsPerPage === 'all'
@@ -861,6 +889,8 @@ export default function EnquiryReviewPage() {
     return productsTotal + sparesTotal;
   };
 
+  const canDownload = currentUser?.role === 'admin' || currentUser?.menuPermissions?.includes('EnquiryManagement.DownloadPermissions');
+
   if (isLoading) {
     return (
       <div className="p-6">
@@ -968,20 +998,22 @@ export default function EnquiryReviewPage() {
             </button>
           </div>
 
-          <div className="flex gap-2">
-            <button
-              onClick={exportToExcel}
-              className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition"
-            >
-              <FaFileExcel /> Excel
-            </button>
-            <button
-              onClick={exportToPDF}
-              className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition"
-            >
-              <FaFilePdf /> PDF
-            </button>
-          </div>
+          {canDownload && (
+            <div className="flex gap-2">
+              <button
+                onClick={exportToExcel}
+                className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition"
+              >
+                <FaFileExcel /> Excel
+              </button>
+              <button
+                onClick={exportToPDF}
+                className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition"
+              >
+                <FaFilePdf /> PDF
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

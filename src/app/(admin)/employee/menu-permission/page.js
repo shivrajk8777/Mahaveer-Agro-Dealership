@@ -91,6 +91,7 @@ export default function MenuPermissionPage() {
         { label: "Enquiry List", value: "EnquiryManagement.EnquiryList" },
         { label: "View All Enquiries", value: "EnquiryManagement.ViewAllEnquiries" },
         { label: "Enquiry Review", value: "EnquiryManagement.EnquiryReview" },
+        { label: "Download Permissions", value: "EnquiryManagement.DownloadPermissions" },
       ]
     },
     {

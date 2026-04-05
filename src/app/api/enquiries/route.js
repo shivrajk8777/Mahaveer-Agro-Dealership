@@ -49,6 +49,7 @@ export async function GET(request) {
     // Get query parameters for filtering
     const { searchParams } = new URL(request.url);
     const employeeFilterId = searchParams.get('employee');
+    const statusFilter = searchParams.get('status');
     const dateFilter = searchParams.get('dateFilter');
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
@@ -75,10 +76,20 @@ export async function GET(request) {
     if (isEmployee) {
       const hasViewAllPermission = user.employeeRole?.menuPermissions?.includes('EnquiryManagement.ViewAllEnquiries');
       if (!hasViewAllPermission) {
+        // Employees without "View All" permission only see their own enquiries
         matchStage.assignedTo = new mongoose.Types.ObjectId(decoded.id);
+      } else if (employeeFilterId) {
+        // Employees with "View All" permission can use the employee filter
+        matchStage.assignedTo = new mongoose.Types.ObjectId(employeeFilterId);
       }
     } else if (isAdmin && employeeFilterId) {
+      // Admins can always use the employee filter
       matchStage.assignedTo = new mongoose.Types.ObjectId(employeeFilterId);
+    }
+
+    // Status filter
+    if (statusFilter) {
+      matchStage.status = statusFilter;
     }
 
     // Date filter

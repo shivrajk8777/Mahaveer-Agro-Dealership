@@ -199,6 +199,7 @@ export default function EnquiryListPage() {
 
       // Use passed filters or current applied filters
       const employeeFilterValue = filters?.employeeFilter ?? appliedEmployeeFilter;
+      const statusFilterValue = filters?.statusFilter ?? appliedStatusFilter;
       const dateFilterValue = filters?.dateFilter ?? appliedDateFilter;
       const startDateValue = filters?.startDate ?? appliedStartDate;
       const endDateValue = filters?.endDate ?? appliedEndDate;
@@ -206,6 +207,7 @@ export default function EnquiryListPage() {
       // Build query parameters using applied filters
       const params = new URLSearchParams();
       if (employeeFilterValue) params.append('employee', employeeFilterValue);
+      if (statusFilterValue) params.append('status', statusFilterValue);
       if (dateFilterValue && dateFilterValue !== 'all') params.append('dateFilter', dateFilterValue);
       if (dateFilterValue === 'custom' && startDateValue) params.append('startDate', startDateValue);
       if (dateFilterValue === 'custom' && endDateValue) params.append('endDate', endDateValue);
@@ -250,6 +252,7 @@ export default function EnquiryListPage() {
     // Pass filter values directly to avoid state update delay
     fetchEnquiries({
       employeeFilter: employeeFilter,
+      statusFilter: statusFilter,
       dateFilter: dateFilter,
       startDate: customStartDate,
       endDate: customEndDate
@@ -276,6 +279,7 @@ export default function EnquiryListPage() {
     // Fetch all enquiries with empty filters
     fetchEnquiries({
       employeeFilter: "",
+      statusFilter: "",
       dateFilter: "all",
       startDate: "",
       endDate: ""
@@ -990,6 +994,7 @@ export default function EnquiryListPage() {
           onOpenAddModal={handleOpenAddModal}
           onExportExcel={exportToExcel}
           onExportPDF={exportToPDF}
+          canDownload={currentUser?.role === 'admin' || currentUser?.menuPermissions?.includes('EnquiryManagement.DownloadPermissions')}
         />
 
         <EnquiryFilters
