@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Notification from '@/models/Notification';
 import User from '@/models/User';
+import Enquiry from '@/models/Enquiry';
 import { verifyJwt } from '@/lib/jwt';
 
 export async function GET(request) {
