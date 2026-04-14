@@ -9,6 +9,8 @@ import {
   FaMapMarkerAlt,
   FaSpinner,
   FaPlus,
+  FaToggleOn,
+  FaToggleOff,
 } from "react-icons/fa";
 
 export default function DealershipsPage() {
@@ -21,6 +23,7 @@ export default function DealershipsPage() {
   const [productOptions, setProductOptions] = useState([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const [previews, setPreviews] = useState({ aadhar: null, pan: null, gst: null });
+  const [actionLoading, setActionLoading] = useState(null);
   const [formData, setFormData] = useState({
     name: "", phone: "", email: "", city: "", state: "",
     pincode: "", address: "", company: "", gst: "", pan: "", aadhar: "",
@@ -67,6 +70,73 @@ export default function DealershipsPage() {
 
   const handleViewClick = (dealerId) => {
     router.push(`/dealership/dealership-details?id=${dealerId}`);
+  };
+  
+  const toggleDealerStatus = async (dealerId, userId, currentStatus) => {
+    if (!userId) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'User ID not found for this dealer',
+        confirmButtonColor: '#ea580c',
+      });
+      return;
+    }
+
+    const action = currentStatus ? 'deactivate' : 'activate';
+    const confirmResult = await Swal.fire({
+      title: `${action.charAt(0).toUpperCase() + action.slice(1)} Dealer Account?`,
+      text: `Are you sure you want to ${action} this dealer's account?`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: currentStatus ? '#ef4444' : '#10b981',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: `Yes, ${action}!`,
+    });
+
+    if (!confirmResult.isConfirmed) return;
+
+    try {
+      setActionLoading(dealerId);
+      const token = typeof window !== 'undefined' ? localStorage.getItem('adminToken') : null;
+      
+      const response = await fetch(`/api/users/${userId}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ isActive: !currentStatus }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        Swal.fire({
+          title: 'Success!',
+          text: `Dealer account ${action}d successfully`,
+          icon: 'success',
+          confirmButtonColor: '#10b981',
+        });
+        
+        // Update local state
+        setDealerships(prev => prev.map(dealer => 
+          dealer.id === dealerId ? { ...dealer, isActive: !currentStatus } : dealer
+        ));
+      } else {
+        throw new Error(data.message || `Failed to ${action} dealer account`);
+      }
+    } catch (err) {
+      console.error(`Error ${action}ing dealer:`, err);
+      Swal.fire({
+        title: 'Error!',
+        text: err.message || `Failed to ${action} dealer account`,
+        icon: 'error',
+        confirmButtonColor: '#ef4444',
+      });
+    } finally {
+      setActionLoading(null);
+    }
   };
 
   const getStatusColor = (status) => {
@@ -368,6 +438,9 @@ export default function DealershipsPage() {
                     Status
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">
+                    Account
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">
                     Applied On
                   </th>
                   <th className="px-6 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider">
@@ -413,6 +486,31 @@ export default function DealershipsPage() {
                       >
                         {formatStatus(dealer.status)}
                       </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <button
+                        onClick={() => toggleDealerStatus(dealer.id, dealer.userId, dealer.isActive)}
+                        disabled={actionLoading === dealer.id}
+                        className={`flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                          dealer.isActive 
+                            ? 'bg-green-100 text-green-700 hover:bg-green-200' 
+                            : 'bg-red-100 text-red-700 hover:bg-red-200'
+                        } disabled:opacity-50`}
+                      >
+                        {actionLoading === dealer.id ? (
+                          <FaSpinner className="animate-spin" />
+                        ) : dealer.isActive ? (
+                          <>
+                            <FaToggleOn className="text-lg" />
+                            <span>Active</span>
+                          </>
+                        ) : (
+                          <>
+                            <FaToggleOff className="text-lg" />
+                            <span>Inactive</span>
+                          </>
+                        )}
+                      </button>
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-400">
                       {new Date(dealer.createdAt).toLocaleDateString()}

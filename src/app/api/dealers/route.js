@@ -32,14 +32,15 @@ export async function GET(request) {
 
     // Fetch all dealers with user information
     const dealers = await Dealer.find({})
-      .populate('userId', 'name email role')
+      .populate('userId', 'name email role isActive')
       .sort({ createdAt: -1 })
       .lean();
 
     // Format the response
     const formattedDealers = dealers.map(dealer => ({
       id: String(dealer._id),
-      userId: String(dealer.userId._id),
+      userId: dealer.userId ? String(dealer.userId._id) : null,
+      isActive: dealer.userId ? (dealer.userId.isActive !== false) : true, // Default to true if not specified
       regNo: `CERT-${String(dealer._id).slice(-4).toUpperCase()}`,
       fullName: dealer.name,
       email: dealer.email,
