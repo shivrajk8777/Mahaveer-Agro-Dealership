@@ -157,6 +157,11 @@ const DealerInfoSchema = new mongoose.Schema({
     type: Boolean,
     default: true,
   },
+  status: {
+    type: String,
+    enum: ['Active', 'Inactive'],
+    default: 'Active',
+  },
 }, {
   timestamps: true,
 });

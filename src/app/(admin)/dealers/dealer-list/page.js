@@ -78,6 +78,35 @@ export default function DealerListPage() {
     setShowDeleteModal(true);
   };
 
+  const handleToggleStatus = async (dealer) => {
+    try {
+      const newStatus = dealer.status === 'Inactive' ? 'Active' : 'Inactive';
+      const token = localStorage.getItem('adminToken');
+      
+      const response = await fetch(`/api/dealer-info/${dealer._id}`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        // Update local state to avoid full re-fetch
+        setDealerInfos(dealerInfos.map(d => 
+          d._id === dealer._id ? { ...d, status: newStatus } : d
+        ));
+      } else {
+        alert(data.message || 'Failed to update status');
+      }
+    } catch (error) {
+      console.error('Error toggling dealer status:', error);
+      alert('An error occurred while updating status');
+    }
+  };
+
   return (
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
@@ -139,6 +168,7 @@ export default function DealerListPage() {
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Location</th>
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Collected By</th>
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Date</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Status</th>
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
@@ -164,6 +194,19 @@ export default function DealerListPage() {
                       <div className="text-sm text-gray-900">
                         {new Date(dealer.createdAt).toLocaleDateString()}
                       </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <button
+                        onClick={() => handleToggleStatus(dealer)}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                          dealer.status === 'Inactive'
+                            ? 'bg-red-100 text-red-800 hover:bg-red-200'
+                            : 'bg-green-100 text-green-800 hover:bg-green-200'
+                        }`}
+                        title={`Click to make ${dealer.status === 'Inactive' ? 'Active' : 'Inactive'}`}
+                      >
+                        {dealer.status || 'Active'}
+                      </button>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <button
