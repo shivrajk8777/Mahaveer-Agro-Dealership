@@ -89,6 +89,16 @@ export async function PUT(request, { params }) {
 
     const data = await request.json();
 
+    // Check if status is being modified and user is not admin
+    if (data.status !== undefined && data.status !== dealerInfo.status) {
+      if (user.role !== 'admin') {
+        return NextResponse.json(
+          { success: false, message: 'Only administrators can activate or deactivate dealers' },
+          { status: 403 }
+        );
+      }
+    }
+
     // Update fields
     Object.keys(data).forEach(key => {
       if (key !== '_id' && key !== 'collectedBy' && key !== 'collectedByModel' && key !== 'createdAt') {

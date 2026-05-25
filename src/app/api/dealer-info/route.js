@@ -27,14 +27,31 @@ export async function GET(request) {
       );
     }
 
-    // Get query parameters for filtering
+    // Get user to check role
+    const requestingUser = await User.findById(decoded.id).select('role');
+    if (!requestingUser) {
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 401 }
+      );
+    }
+
+    const isAdmin = requestingUser.role === 'admin';
+
+    // Get query parameters for filtering and pagination
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || '';
     const state = searchParams.get('state') || '';
     const city = searchParams.get('city') || '';
+    const page = parseInt(searchParams.get('page')) || 1;
+    const limit = parseInt(searchParams.get('limit')) || 10;
+    const skip = (page - 1) * limit;
 
     // Build query
     const query = { isActive: true };
+    if (!isAdmin) {
+      query.collectedBy = decoded.id;
+    }
 
     if (search) {
       query.$or = [
@@ -52,7 +69,7 @@ export async function GET(request) {
       query.city = city;
     }
 
-    // Fetch dealer information with population
+    // Fetch dealer information with population & pagination
     const dealerInfos = await DealerInfo.find(query)
       .populate({
         path: 'collectedBy',
@@ -63,7 +80,12 @@ export async function GET(request) {
         select: 'name email firstName lastName'
       })
       .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
       .lean();
+
+    // Get total count for pagination
+    const total = await DealerInfo.countDocuments(query);
 
     // Format employee names (combine firstName + lastName)
     const formattedDealerInfos = dealerInfos.map(info => {
@@ -79,6 +101,12 @@ export async function GET(request) {
     return NextResponse.json({
       success: true,
       data: formattedDealerInfos,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
+      },
       message: formattedDealerInfos.length === 0 ? 'No dealer information found' : 'Dealer information fetched successfully'
     });
   } catch (error) {

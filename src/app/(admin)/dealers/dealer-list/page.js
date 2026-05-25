@@ -4,6 +4,28 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
+const ToggleSwitch = ({ checked, onChange, disabled }) => (
+  <label className={`relative inline-flex items-center ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
+    <input 
+      type="checkbox" 
+      checked={checked} 
+      onChange={onChange} 
+      disabled={disabled} 
+      className="sr-only" 
+    />
+    <div
+      className={`w-10 h-5 rounded-full transition-colors ${
+        checked ? "bg-green-500" : "bg-gray-300"
+      }`}
+    />
+    <span
+      className={`dot absolute left-0.5 top-0.5 bg-white w-4 h-4 rounded-full transition-transform ${
+        checked ? "translate-x-5" : "translate-x-0"
+      }`}
+    />
+  </label>
+);
+
 export default function DealerListPage() {
   const router = useRouter();
   const [dealerInfos, setDealerInfos] = useState([]);
@@ -15,10 +37,34 @@ export default function DealerListPage() {
   const [showViewModal, setShowViewModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [dealerToDelete, setDealerToDelete] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalDealers, setTotalDealers] = useState(0);
+  const itemsPerPage = 10;
+  const [currentUser, setCurrentUser] = useState(null);
+
+  useEffect(() => {
+    const fetchUserProfile = async () => {
+      try {
+        const token = localStorage.getItem('adminToken');
+        if (!token) return;
+        const res = await fetch('/api/auth', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (data.success) {
+          setCurrentUser(data.user);
+        }
+      } catch (err) {
+        console.error('Error fetching user profile:', err);
+      }
+    };
+    fetchUserProfile();
+  }, []);
 
   useEffect(() => {
     fetchDealerInfos();
-  }, [searchTerm, stateFilter, cityFilter]);
+  }, [searchTerm, stateFilter, cityFilter, currentPage]);
 
   const fetchDealerInfos = async () => {
     try {
@@ -26,6 +72,8 @@ export default function DealerListPage() {
       const token = localStorage.getItem('adminToken');
       
       const params = new URLSearchParams();
+      params.append('page', currentPage.toString());
+      params.append('limit', itemsPerPage.toString());
       if (searchTerm) params.append('search', searchTerm);
       if (stateFilter) params.append('state', stateFilter);
       if (cityFilter) params.append('city', cityFilter);
@@ -39,6 +87,8 @@ export default function DealerListPage() {
       const data = await response.json();
       if (data.success) {
         setDealerInfos(data.data);
+        setTotalPages(data.pagination?.pages || 1);
+        setTotalDealers(data.pagination?.total || 0);
       }
     } catch (error) {
       console.error('Error fetching dealer information:', error);
@@ -64,7 +114,11 @@ export default function DealerListPage() {
 
       const data = await response.json();
       if (data.success) {
-        fetchDealerInfos();
+        if (dealerInfos.length === 1 && currentPage > 1) {
+          setCurrentPage(currentPage - 1);
+        } else {
+          fetchDealerInfos();
+        }
         setShowDeleteModal(false);
         setDealerToDelete(null);
       }
@@ -126,21 +180,30 @@ export default function DealerListPage() {
             type="text"
             placeholder="Search by shop name, owner, or mobile..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
             className="border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
           />
           <input
             type="text"
             placeholder="Filter by state..."
             value={stateFilter}
-            onChange={(e) => setStateFilter(e.target.value)}
+            onChange={(e) => {
+              setStateFilter(e.target.value);
+              setCurrentPage(1);
+            }}
             className="border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
           />
           <input
             type="text"
             placeholder="Filter by city..."
             value={cityFilter}
-            onChange={(e) => setCityFilter(e.target.value)}
+            onChange={(e) => {
+              setCityFilter(e.target.value);
+              setCurrentPage(1);
+            }}
             className="border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
           />
         </div>
@@ -196,17 +259,24 @@ export default function DealerListPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <button
-                        onClick={() => handleToggleStatus(dealer)}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                      <div className="flex items-center gap-2">
+                        <ToggleSwitch
+                          checked={dealer.status !== 'Inactive'}
+                          onChange={() => {
+                            if (currentUser?.role === 'admin') {
+                              handleToggleStatus(dealer);
+                            }
+                          }}
+                          disabled={currentUser?.role !== 'admin'}
+                        />
+                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                           dealer.status === 'Inactive'
-                            ? 'bg-red-100 text-red-800 hover:bg-red-200'
-                            : 'bg-green-100 text-green-800 hover:bg-green-200'
-                        }`}
-                        title={`Click to make ${dealer.status === 'Inactive' ? 'Active' : 'Inactive'}`}
-                      >
-                        {dealer.status || 'Active'}
-                      </button>
+                            ? 'bg-red-100 text-red-800'
+                            : 'bg-green-100 text-green-800'
+                        }`}>
+                          {dealer.status || 'Active'}
+                        </span>
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <button
@@ -245,6 +315,65 @@ export default function DealerListPage() {
           </div>
         )}
       </div>
+
+      {/* Pagination Controls */}
+      {!loading && totalPages > 1 && (
+        <div className="flex justify-center items-center gap-2 mt-6">
+          <button
+            onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+            disabled={currentPage === 1}
+            className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 bg-white hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+          >
+            Previous
+          </button>
+          
+          <div className="flex gap-1">
+            {[...Array(totalPages)].map((_, i) => {
+              const page = i + 1;
+              if (
+                page === 1 ||
+                page === totalPages ||
+                (page >= currentPage - 1 && page <= currentPage + 1)
+              ) {
+                return (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`w-10 h-10 rounded-lg transition-colors font-medium text-sm ${
+                      currentPage === page
+                        ? 'bg-orange-600 text-white'
+                        : 'border border-gray-300 text-gray-700 bg-white hover:bg-gray-50'
+                    }`}
+                  >
+                    {page}
+                  </button>
+                );
+              } else if (page === currentPage - 2 || page === currentPage + 2) {
+                return (
+                  <span key={page} className="px-2 self-center text-gray-500 font-medium">
+                    ...
+                  </span>
+                );
+              }
+              return null;
+            })}
+          </div>
+
+          <button
+            onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+            disabled={currentPage === totalPages}
+            className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 bg-white hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
+          >
+            Next
+          </button>
+        </div>
+      )}
+
+      {!loading && totalDealers > 0 && (
+        <div className="text-center mt-4 text-sm text-gray-600">
+          Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, totalDealers)} of {totalDealers} dealers
+        </div>
+      )}
 
       {/* View Modal */}
       {showViewModal && selectedDealer && (
