@@ -100,6 +100,7 @@ export default function MenuPermissionPage() {
       children: [
         { label: "Dealer List", value: "DealerManagement.DealerList" },
         { label: "Add Dealer Info", value: "DealerManagement.AddDealerInfo" },
+        { label: "Show All Dealers", value: "DealerManagement.ShowAllDealers" },
       ]
     },
     {

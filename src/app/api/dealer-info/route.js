@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import DealerInfo from '@/models/DealerInfo';
 import User from '@/models/User';
+import EmployeeRole from '@/models/EmployeeRole';
 import { verifyJwt } from '@/lib/jwt';
 
 // GET - Fetch all dealer information
@@ -27,8 +28,10 @@ export async function GET(request) {
       );
     }
 
-    // Get user to check role
-    const requestingUser = await User.findById(decoded.id).select('role');
+    // Get user to check role and permissions
+    const requestingUser = await User.findById(decoded.id)
+      .populate('employeeRole', 'menuPermissions')
+      .select('role employeeRole');
     if (!requestingUser) {
       return NextResponse.json(
         { success: false, message: 'User not found' },
@@ -37,6 +40,7 @@ export async function GET(request) {
     }
 
     const isAdmin = requestingUser.role === 'admin';
+    const hasShowAllPermission = requestingUser.employeeRole?.menuPermissions?.includes('DealerManagement.ShowAllDealers');
 
     // Get query parameters for filtering and pagination
     const { searchParams } = new URL(request.url);
@@ -49,7 +53,7 @@ export async function GET(request) {
 
     // Build query
     const query = { isActive: true };
-    if (!isAdmin) {
+    if (!isAdmin && !hasShowAllPermission) {
       query.collectedBy = decoded.id;
     }
 
