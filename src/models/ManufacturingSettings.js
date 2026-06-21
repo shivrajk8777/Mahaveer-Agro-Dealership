@@ -5,7 +5,19 @@ const ManufacturingSettingsSchema = new mongoose.Schema(
         settingType: {
             type: String,
             required: true,
-            enum: ["machines", "accessories", "inputTypes", "driveTypes", "bucketSizes"],
+            enum: [
+                "machines",
+                "accessories",
+                "inputTypes",
+                "driveTypes",
+                "bucketSizes",
+                "cuttingWheelThickness",
+                "blades",
+                "joints",
+                "tyres",
+                "conveyorLengths",
+                "boomHeights"
+            ],
             unique: true,
         },
         options: {
@@ -42,7 +54,7 @@ ManufacturingSettingsSchema.statics.initializeDefaults = async function () {
                 "MULTI THRESHER CUM",
                 "MULTI THRESHER PADDY CUTTER",
                 "SUNFLOWER THRESHER",
-                "GROUNDNUT THRESHER",
+                "GROUNDNut THRESHER",
                 "MAIZE HULLER",
                 "WHEAT DE STONER GRADER VAC - BIG SIZE + MOTOR",
                 "WHEAT DE STONER GRADER VAC - BIG SIZE + TRACTOR",
@@ -74,6 +86,30 @@ ManufacturingSettingsSchema.statics.initializeDefaults = async function () {
             settingType: "bucketSizes",
             options: ["Small", "Medium", "Large"],
         },
+        {
+            settingType: "cuttingWheelThickness",
+            options: ["8mm", "10mm", "12mm", "16mm", "20mm"],
+        },
+        {
+            settingType: "blades",
+            options: ["Standard Chaff Blade", "High-Carbon Chaff Blade", "Multi-Crop Blade"],
+        },
+        {
+            settingType: "joints",
+            options: ["2 Joints", "3 Joints", "4 Joints"],
+        },
+        {
+            settingType: "tyres",
+            options: ["6.00-16", "7.50-16", "9.00-16", "10.00-20"],
+        },
+        {
+            settingType: "conveyorLengths",
+            options: ["10 feet", "12 feet", "15 feet", "18 feet", "20 feet"],
+        },
+        {
+            settingType: "boomHeights",
+            options: ["8 feet", "10 feet", "12 feet", "14 feet"],
+        },
     ];
 
     for (const setting of defaultSettings) {
@@ -84,6 +120,10 @@ ManufacturingSettingsSchema.statics.initializeDefaults = async function () {
         );
     }
 };
+
+if (mongoose.models.ManufacturingSettings) {
+    delete mongoose.models.ManufacturingSettings;
+}
 
 export default mongoose.models.ManufacturingSettings ||
     mongoose.model("ManufacturingSettings", ManufacturingSettingsSchema);

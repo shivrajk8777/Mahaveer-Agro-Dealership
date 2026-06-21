@@ -13,6 +13,12 @@ export default function CreateManufacturingOrderPage() {
         inputTypes: [],
         driveTypes: [],
         bucketSizes: [],
+        cuttingWheelThickness: [],
+        blades: [],
+        joints: [],
+        tyres: [],
+        conveyorLengths: [],
+        boomHeights: [],
     });
 
     // Form State
@@ -74,6 +80,12 @@ export default function CreateManufacturingOrderPage() {
                     inputTypes: settingsMap.inputTypes || [],
                     driveTypes: settingsMap.driveTypes || [],
                     bucketSizes: settingsMap.bucketSizes || [],
+                    cuttingWheelThickness: settingsMap.cuttingWheelThickness || [],
+                    blades: settingsMap.blades || [],
+                    joints: settingsMap.joints || [],
+                    tyres: settingsMap.tyres || [],
+                    conveyorLengths: settingsMap.conveyorLengths || [],
+                    boomHeights: settingsMap.boomHeights || [],
                 });
             }
         } catch (error) {
@@ -421,23 +433,45 @@ export default function CreateManufacturingOrderPage() {
                                         </div>
                                         <div>
                                             <label className="block text-xs font-semibold text-gray-700 mb-1">Wheel Size</label>
-                                            <input
-                                                type="text"
+                                            <select
                                                 value={machine.wheelSize}
                                                 onChange={(e) => handleMachineChange(machineIndex, "wheelSize", e.target.value)}
                                                 className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none text-sm bg-white"
-                                                placeholder="Size"
-                                            />
+                                            >
+                                                <option value="">Select Wheel Size</option>
+                                                {(() => {
+                                                    const opts = [...(settings.cuttingWheelThickness || [])];
+                                                    if (machine.wheelSize && !opts.includes(machine.wheelSize)) {
+                                                        opts.push(machine.wheelSize);
+                                                    }
+                                                    return opts.map((opt) => (
+                                                        <option key={opt} value={opt}>
+                                                            {opt}
+                                                        </option>
+                                                    ));
+                                                })()}
+                                            </select>
                                         </div>
                                         <div>
                                             <label className="block text-xs font-semibold text-gray-700 mb-1">Blade Size</label>
-                                            <input
-                                                type="text"
+                                            <select
                                                 value={machine.bladeSize}
                                                 onChange={(e) => handleMachineChange(machineIndex, "bladeSize", e.target.value)}
                                                 className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none text-sm bg-white"
-                                                placeholder="Size"
-                                            />
+                                            >
+                                                <option value="">Select Blade Size</option>
+                                                {(() => {
+                                                    const opts = [...(settings.blades || [])];
+                                                    if (machine.bladeSize && !opts.includes(machine.bladeSize)) {
+                                                        opts.push(machine.bladeSize);
+                                                    }
+                                                    return opts.map((opt) => (
+                                                        <option key={opt} value={opt}>
+                                                            {opt}
+                                                        </option>
+                                                    ));
+                                                })()}
+                                            </select>
                                         </div>
                                         <div>
                                             <label className="block text-xs font-semibold text-gray-700 mb-1">Blade Units</label>
@@ -452,43 +486,87 @@ export default function CreateManufacturingOrderPage() {
                                         </div>
                                         <div>
                                             <label className="block text-xs font-semibold text-gray-700 mb-1">Joint</label>
-                                            <input
-                                                type="text"
+                                            <select
                                                 value={machine.joint}
                                                 onChange={(e) => handleMachineChange(machineIndex, "joint", e.target.value)}
                                                 className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none text-sm bg-white"
-                                                placeholder="Joint"
-                                            />
+                                            >
+                                                <option value="">Select Joint</option>
+                                                {(() => {
+                                                    const opts = [...(settings.joints || [])];
+                                                    if (machine.joint && !opts.includes(machine.joint)) {
+                                                        opts.push(machine.joint);
+                                                    }
+                                                    return opts.map((opt) => (
+                                                        <option key={opt} value={opt}>
+                                                            {opt}
+                                                        </option>
+                                                    ));
+                                                })()}
+                                            </select>
                                         </div>
                                         <div>
                                             <label className="block text-xs font-semibold text-gray-700 mb-1">Tyre</label>
-                                            <input
-                                                type="text"
+                                            <select
                                                 value={machine.tyre}
                                                 onChange={(e) => handleMachineChange(machineIndex, "tyre", e.target.value)}
                                                 className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none text-sm bg-white"
-                                                placeholder="Tyre"
-                                            />
+                                            >
+                                                <option value="">Select Tyre</option>
+                                                {(() => {
+                                                    const opts = [...(settings.tyres || [])];
+                                                    if (machine.tyre && !opts.includes(machine.tyre)) {
+                                                        opts.push(machine.tyre);
+                                                    }
+                                                    return opts.map((opt) => (
+                                                        <option key={opt} value={opt}>
+                                                            {opt}
+                                                        </option>
+                                                    ));
+                                                })()}
+                                            </select>
                                         </div>
                                         <div>
                                             <label className="block text-xs font-semibold text-gray-700 mb-1">Conveyor Length</label>
-                                            <input
-                                                type="text"
+                                            <select
                                                 value={machine.conveyorLength}
                                                 onChange={(e) => handleMachineChange(machineIndex, "conveyorLength", e.target.value)}
                                                 className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none text-sm bg-white"
-                                                placeholder="Length"
-                                            />
+                                            >
+                                                <option value="">Select Conveyor Length</option>
+                                                {(() => {
+                                                    const opts = [...(settings.conveyorLengths || [])];
+                                                    if (machine.conveyorLength && !opts.includes(machine.conveyorLength)) {
+                                                        opts.push(machine.conveyorLength);
+                                                    }
+                                                    return opts.map((opt) => (
+                                                        <option key={opt} value={opt}>
+                                                            {opt}
+                                                        </option>
+                                                    ));
+                                                })()}
+                                            </select>
                                         </div>
                                         <div>
                                             <label className="block text-xs font-semibold text-gray-700 mb-1">Boom Height</label>
-                                            <input
-                                                type="text"
+                                            <select
                                                 value={machine.boomHeight}
                                                 onChange={(e) => handleMachineChange(machineIndex, "boomHeight", e.target.value)}
                                                 className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none text-sm bg-white"
-                                                placeholder="Height"
-                                            />
+                                            >
+                                                <option value="">Select Boom Height</option>
+                                                {(() => {
+                                                    const opts = [...(settings.boomHeights || [])];
+                                                    if (machine.boomHeight && !opts.includes(machine.boomHeight)) {
+                                                        opts.push(machine.boomHeight);
+                                                    }
+                                                    return opts.map((opt) => (
+                                                        <option key={opt} value={opt}>
+                                                            {opt}
+                                                        </option>
+                                                    ));
+                                                })()}
+                                            </select>
                                         </div>
                                     </div>
 

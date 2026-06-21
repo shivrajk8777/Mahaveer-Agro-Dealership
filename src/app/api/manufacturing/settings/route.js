@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/mongoose";
 import ManufacturingSettings from "@/models/ManufacturingSettings";
 import { verifyJwt } from "@/lib/jwt";
+import User from "@/models/User";
+import EmployeeRole from "@/models/EmployeeRole";
 
 // GET - Fetch all settings or specific type
 export async function GET(request) {
@@ -17,6 +19,22 @@ export async function GET(request) {
         const decodedToken = await verifyJwt(token);
         if (!decodedToken || !decodedToken.id) {
             return NextResponse.json({ success: false, message: "Invalid or expired token" }, { status: 401 });
+        }
+
+        const requestingUser = await User.findById(decodedToken.id)
+            .populate("employeeRole", "menuPermissions")
+            .lean();
+
+        if (!requestingUser) {
+            return NextResponse.json({ success: false, message: "User not found" }, { status: 404 });
+        }
+
+        const role = (requestingUser.role || "").toLowerCase();
+        const menuPermissions = requestingUser.employeeRole?.menuPermissions || [];
+        const hasGetPermission = role === "admin" || (role === "employee" && menuPermissions.includes("Manufacturing"));
+
+        if (!hasGetPermission) {
+            return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
         }
 
         // Initialize defaults if not already done
@@ -57,6 +75,22 @@ export async function POST(request) {
         const decodedToken = await verifyJwt(token);
         if (!decodedToken || !decodedToken.id) {
             return NextResponse.json({ success: false, message: "Invalid or expired token" }, { status: 401 });
+        }
+
+        const requestingUser = await User.findById(decodedToken.id)
+            .populate("employeeRole", "menuPermissions")
+            .lean();
+
+        if (!requestingUser) {
+            return NextResponse.json({ success: false, message: "User not found" }, { status: 404 });
+        }
+
+        const role = (requestingUser.role || "").toLowerCase();
+        const menuPermissions = requestingUser.employeeRole?.menuPermissions || [];
+        const hasWritePermission = role === "admin" || (role === "employee" && menuPermissions.includes("Manufacturing.Settings"));
+
+        if (!hasWritePermission) {
+            return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
         }
 
         const reqBody = await request.json();
@@ -101,6 +135,22 @@ export async function PUT(request) {
         const decodedToken = await verifyJwt(token);
         if (!decodedToken || !decodedToken.id) {
             return NextResponse.json({ success: false, message: "Invalid or expired token" }, { status: 401 });
+        }
+
+        const requestingUser = await User.findById(decodedToken.id)
+            .populate("employeeRole", "menuPermissions")
+            .lean();
+
+        if (!requestingUser) {
+            return NextResponse.json({ success: false, message: "User not found" }, { status: 404 });
+        }
+
+        const role = (requestingUser.role || "").toLowerCase();
+        const menuPermissions = requestingUser.employeeRole?.menuPermissions || [];
+        const hasWritePermission = role === "admin" || (role === "employee" && menuPermissions.includes("Manufacturing.Settings"));
+
+        if (!hasWritePermission) {
+            return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
         }
 
         const reqBody = await request.json();
@@ -162,6 +212,22 @@ export async function DELETE(request) {
         const decodedToken = await verifyJwt(token);
         if (!decodedToken || !decodedToken.id) {
             return NextResponse.json({ success: false, message: "Invalid or expired token" }, { status: 401 });
+        }
+
+        const requestingUser = await User.findById(decodedToken.id)
+            .populate("employeeRole", "menuPermissions")
+            .lean();
+
+        if (!requestingUser) {
+            return NextResponse.json({ success: false, message: "User not found" }, { status: 404 });
+        }
+
+        const role = (requestingUser.role || "").toLowerCase();
+        const menuPermissions = requestingUser.employeeRole?.menuPermissions || [];
+        const hasWritePermission = role === "admin" || (role === "employee" && menuPermissions.includes("Manufacturing.Settings"));
+
+        if (!hasWritePermission) {
+            return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
         }
 
         const url = new URL(request.url);

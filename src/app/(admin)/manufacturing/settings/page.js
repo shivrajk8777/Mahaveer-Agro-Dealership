@@ -13,6 +13,12 @@ export default function ManufacturingSettingsPage() {
         inputTypes: [],
         driveTypes: [],
         bucketSizes: [],
+        cuttingWheelThickness: [],
+        blades: [],
+        joints: [],
+        tyres: [],
+        conveyorLengths: [],
+        boomHeights: [],
     });
     const [newValues, setNewValues] = useState({
         machines: "",
@@ -20,6 +26,12 @@ export default function ManufacturingSettingsPage() {
         inputTypes: "",
         driveTypes: "",
         bucketSizes: "",
+        cuttingWheelThickness: "",
+        blades: "",
+        joints: "",
+        tyres: "",
+        conveyorLengths: "",
+        boomHeights: "",
     });
 
     const settingSections = [
@@ -53,6 +65,42 @@ export default function ManufacturingSettingsPage() {
             description: "Manage bucket size options",
             color: "pink",
         },
+        {
+            key: "cuttingWheelThickness",
+            title: "Cutting Wheel Thickness",
+            description: "Manage cutting wheel thickness options",
+            color: "indigo",
+        },
+        {
+            key: "blades",
+            title: "Blade Sizes",
+            description: "Manage blade size options",
+            color: "teal",
+        },
+        {
+            key: "joints",
+            title: "No. of Joints",
+            description: "Manage joint options",
+            color: "cyan",
+        },
+        {
+            key: "tyres",
+            title: "Tyres",
+            description: "Manage tyre options",
+            color: "emerald",
+        },
+        {
+            key: "conveyorLengths",
+            title: "Conveyor Lengths",
+            description: "Manage conveyor length options",
+            color: "amber",
+        },
+        {
+            key: "boomHeights",
+            title: "Boom Heights",
+            description: "Manage boom height options",
+            color: "rose",
+        },
     ];
 
     useEffect(() => {
@@ -74,8 +122,10 @@ export default function ManufacturingSettingsPage() {
 
             if (authData.success && authData.user) {
                 const role = (authData.user.role || "").toLowerCase();
-                if (role !== "admin") {
-                    Swal.fire("Access Denied", "Only administrators can access this page", "error");
+                const menuPermissions = authData.user.menuPermissions || [];
+                const hasPermission = role === "admin" || (role === "employee" && menuPermissions.includes("Manufacturing.Settings"));
+                if (!hasPermission) {
+                    Swal.fire("Access Denied", "You do not have permission to access this page", "error");
                     router.push("/");
                     return;
                 }
@@ -110,6 +160,12 @@ export default function ManufacturingSettingsPage() {
                     inputTypes: settingsMap.inputTypes || [],
                     driveTypes: settingsMap.driveTypes || [],
                     bucketSizes: settingsMap.bucketSizes || [],
+                    cuttingWheelThickness: settingsMap.cuttingWheelThickness || [],
+                    blades: settingsMap.blades || [],
+                    joints: settingsMap.joints || [],
+                    tyres: settingsMap.tyres || [],
+                    conveyorLengths: settingsMap.conveyorLengths || [],
+                    boomHeights: settingsMap.boomHeights || [],
                 });
             }
         } catch (error) {
@@ -237,6 +293,48 @@ export default function ManufacturingSettingsPage() {
                 text: "text-pink-700",
                 button: "bg-pink-600 hover:bg-pink-700",
                 badge: "bg-pink-100 text-pink-800",
+            },
+            indigo: {
+                border: "border-indigo-200",
+                bg: "bg-indigo-50",
+                text: "text-indigo-700",
+                button: "bg-indigo-600 hover:bg-indigo-700",
+                badge: "bg-indigo-100 text-indigo-800",
+            },
+            teal: {
+                border: "border-teal-200",
+                bg: "bg-teal-50",
+                text: "text-teal-700",
+                button: "bg-teal-600 hover:bg-teal-700",
+                badge: "bg-teal-100 text-teal-800",
+            },
+            cyan: {
+                border: "border-cyan-200",
+                bg: "bg-cyan-50",
+                text: "text-cyan-700",
+                button: "bg-cyan-600 hover:bg-cyan-700",
+                badge: "bg-cyan-100 text-cyan-800",
+            },
+            emerald: {
+                border: "border-emerald-200",
+                bg: "bg-emerald-50",
+                text: "text-emerald-700",
+                button: "bg-emerald-600 hover:bg-emerald-700",
+                badge: "bg-emerald-100 text-emerald-800",
+            },
+            amber: {
+                border: "border-amber-200",
+                bg: "bg-amber-50",
+                text: "text-amber-700",
+                button: "bg-amber-600 hover:bg-amber-700",
+                badge: "bg-amber-100 text-amber-800",
+            },
+            rose: {
+                border: "border-rose-200",
+                bg: "bg-rose-50",
+                text: "text-rose-700",
+                button: "bg-rose-600 hover:bg-rose-700",
+                badge: "bg-rose-100 text-rose-800",
             },
         };
         return colors[color] || colors.purple;
