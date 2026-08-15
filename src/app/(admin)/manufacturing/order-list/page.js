@@ -17,10 +17,71 @@ export default function ManufacturingOrderListPage() {
     const [userPermissions, setUserPermissions] = useState([]);
     const [userRole, setUserRole] = useState("");
 
+    const [machinePresets, setMachinePresets] = useState({});
+
     useEffect(() => {
         fetchUserPermissions();
         fetchOrders();
+        fetchSettings();
     }, []);
+
+    const fetchSettings = async () => {
+        try {
+            const token = localStorage.getItem("adminToken");
+            if (!token) return;
+            const res = await fetch("/api/manufacturing/settings", {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            const data = await res.json();
+            if (data.success && data.settings) {
+                const presetObj = data.settings.find((s) => s.settingType === "machinePresets");
+                if (presetObj && presetObj.machineSpecs) {
+                    setMachinePresets(presetObj.machineSpecs);
+                }
+            }
+        } catch (err) {
+            console.error("Error fetching settings for presets:", err);
+        }
+    };
+
+    const getGroupedMachines = (order) => {
+        if (!order || !order.machines || order.machines.length === 0) {
+            if (order && order.machineName) {
+                return [{
+                    machineName: order.machineName,
+                    quantity: order.quantity || 1,
+                    image: order.image || ""
+                }];
+            }
+            return [];
+        }
+
+        const map = new Map();
+        order.machines.forEach((m) => {
+            const name = m.machineName || "Machine";
+            if (map.has(name)) {
+                const existing = map.get(name);
+                existing.quantity = (Number(existing.quantity) || 0) + (Number(m.quantity) || 0);
+                if (!existing.image && m.image) existing.image = m.image;
+            } else {
+                map.set(name, {
+                    ...m,
+                    machineName: name,
+                    quantity: Number(m.quantity) || 0,
+                });
+            }
+        });
+        return Array.from(map.values());
+    };
+
+    const getMachineImage = (machine) => {
+        if (!machine) return "";
+        if (machine.image) return machine.image;
+        if (machine.machineName && machinePresets[machine.machineName]?.image) {
+            return machinePresets[machine.machineName].image;
+        }
+        return "";
+    };
 
     const fetchUserPermissions = async () => {
         try {
@@ -274,8 +335,39 @@ export default function ManufacturingOrderListPage() {
                                             <td className="px-4 py-4 text-sm font-semibold text-gray-800">
                                                 {order.salesPersonName || order.agentName}
                                             </td>
-                                            <td className="px-4 py-4 text-sm text-gray-800">
-                                                {getTotalMachines(order)}
+                                             <td className="px-4 py-4 text-sm text-gray-800">
+                                                <div className="flex flex-col gap-2">
+                                                    {(() => {
+                                                        const grouped = getGroupedMachines(order);
+                                                        if (grouped.length === 0) return <span>-</span>;
+                                                        return grouped.map((machine, idx) => {
+                                                            const img = getMachineImage(machine);
+                                                            return (
+                                                                <div key={idx} className="flex items-center gap-2">
+                                                                    {img ? (
+                                                                        <img
+                                                                            src={img}
+                                                                            alt={machine.machineName}
+                                                                            className="w-9 h-9 rounded-lg border border-purple-200 object-cover shadow-sm flex-shrink-0"
+                                                                        />
+                                                                    ) : (
+                                                                        <div className="w-9 h-9 rounded-lg border border-gray-200 bg-gray-100 flex items-center justify-center text-[10px] text-gray-400 font-medium flex-shrink-0">
+                                                                            No Img
+                                                                        </div>
+                                                                    )}
+                                                                    <div>
+                                                                        <span className="font-semibold text-gray-800 text-xs block">
+                                                                            {machine.machineName || "Machine"}
+                                                                        </span>
+                                                                        <span className="text-[11px] text-gray-500 font-medium">
+                                                                            Qty: {machine.quantity}
+                                                                        </span>
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        });
+                                                    })()}
+                                                </div>
                                             </td>
                                             <td className="px-4 py-4 text-sm text-gray-800">
                                                 {getTotalQuantity(order)}
@@ -341,7 +433,7 @@ export default function ManufacturingOrderListPage() {
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50 p-4">
                     <div className="bg-white rounded-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto shadow-2xl">
                         {/* Modal Header */}
-                        <div className="sticky top-0 bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6 rounded-t-xl flex justify-between items-center">
+                        <div className="sticky top-0 bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6 rounded-t-xl flex justify-between items-center z-10">
                             <div>
                                 <h2 className="text-2xl font-bold">Order Details</h2>
                                 <p className="text-purple-100 text-sm mt-1">
@@ -404,18 +496,32 @@ export default function ManufacturingOrderListPage() {
                                 </h3>
                                 <div className="space-y-4">
                                     {selectedOrder.machines && selectedOrder.machines.length > 0 ? (
-                                        selectedOrder.machines.map((machine, index) => (
-                                            <div key={index} className="bg-white p-4 rounded-lg shadow border border-blue-200">
-                                                <h4 className="font-bold text-blue-600 mb-3 border-b pb-2">Machine #{index + 1}</h4>
+                                        selectedOrder.machines.map((machine, index) => {
+                                            const img = getMachineImage(machine);
+                                            return (
+                                                <div key={index} className="bg-white p-4 rounded-lg shadow border border-blue-200">
+                                                    <div className="flex items-center justify-between border-b pb-2 mb-3">
+                                                        <h4 className="font-bold text-blue-600">Machine #{index + 1}</h4>
+                                                        {img && (
+                                                            <div className="flex items-center gap-2 bg-blue-50 px-3 py-1 rounded-lg border border-blue-200">
+                                                                <img
+                                                                    src={img}
+                                                                    alt={machine.machineName}
+                                                                    className="w-10 h-10 rounded-md border border-blue-300 object-cover"
+                                                                />
+                                                                <span className="text-xs font-bold text-blue-800">{machine.machineName}</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
 
-                                                {/* Machine Details */}
-                                                <div className="bg-green-50 p-3 rounded-lg mb-3">
-                                                    <p className="text-xs font-bold text-green-700 mb-2">Machine Details</p>
-                                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-                                                        <div>
-                                                            <p className="text-xs text-gray-600">Name</p>
-                                                            <p className="font-semibold">{machine.machineName}</p>
-                                                        </div>
+                                                    {/* Machine Details */}
+                                                    <div className="bg-green-50 p-3 rounded-lg mb-3">
+                                                        <p className="text-xs font-bold text-green-700 mb-2">Machine Details</p>
+                                                        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+                                                            <div>
+                                                                <p className="text-xs text-gray-600">Name</p>
+                                                                <p className="font-semibold">{machine.machineName}</p>
+                                                            </div>
                                                         <div>
                                                             <p className="text-xs text-gray-600">Input Type</p>
                                                             <p className="font-semibold">{machine.inputType || "-"}</p>
@@ -507,8 +613,9 @@ export default function ManufacturingOrderListPage() {
                                                     </div>
                                                 )}
                                             </div>
-                                        ))
-                                    ) : (
+                                        );
+                                    })
+                                ) : (
                                         // Legacy single machine display
                                         <div className="bg-white p-4 rounded-lg shadow border border-blue-200">
                                             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">

@@ -4,6 +4,8 @@ import Swal from "sweetalert2";
 import { useRouter, useParams } from "next/navigation";
 import { FaPlus, FaMinus, FaTimes } from "react-icons/fa";
 
+import { getMachinePresetDetails } from "@/utils/machinePresets";
+
 export default function EditManufacturingOrderPage() {
     const router = useRouter();
     const params = useParams();
@@ -22,6 +24,7 @@ export default function EditManufacturingOrderPage() {
         tyres: [],
         conveyorLengths: [],
         boomHeights: [],
+        machinePresets: {},
     });
 
     // Form State
@@ -57,8 +60,13 @@ export default function EditManufacturingOrderPage() {
             const data = await response.json();
             if (data.success) {
                 const settingsMap = {};
+                let presetsFromDB = {};
                 data.settings.forEach((setting) => {
-                    settingsMap[setting.settingType] = setting.options || [];
+                    if (setting.settingType === "machinePresets") {
+                        presetsFromDB = setting.machineSpecs || {};
+                    } else {
+                        settingsMap[setting.settingType] = setting.options || [];
+                    }
                 });
                 setSettings({
                     machines: settingsMap.machines || [],
@@ -72,6 +80,7 @@ export default function EditManufacturingOrderPage() {
                     tyres: settingsMap.tyres || [],
                     conveyorLengths: settingsMap.conveyorLengths || [],
                     boomHeights: settingsMap.boomHeights || [],
+                    machinePresets: presetsFromDB,
                 });
             }
         } catch (error) {
@@ -83,32 +92,6 @@ export default function EditManufacturingOrderPage() {
         try {
             setFetching(true);
             const token = localStorage.getItem("adminToken");
-            // reusing order list api with search? No, need get by ID. 
-            // The existing GET /api/manufacturing/orders supports search but not get by ID directly in the main list logic easily unless we filter.
-            // But wait, checking the route... GET uses query params.
-            // I probably need to implement GET by ID or just use the list endpoint with a filter if possible, or fetch all and find. 
-            // Fetching all is bad.
-            // I'll check if I can add a dedicated GET endpoint or use search.
-            // Actually, usually specific resource is fetched via /api/manufacturing/orders/[id].
-            // I should probably Create that route or Use existing if I can.
-            // Let's assume I need to fetch it.
-            // Checking api/manufacturing/orders/route.js: it does NOT have /[id] logic in GET.
-            // I will implement a quick fetch by ID logic in the client by filtering effectively or valid approach:
-
-            // Wait, I didn't verify if there is a route for single order.
-            // Let's assume I need to fetch the order. 
-            // PROPOSAL: Use the existing list API with a specific query if possible, or... 
-            // better: I'll try to fetch all (filtered by something?) or just add logic to the GET to support ?id=...
-
-            // Re-reading GET in api/manufacturing/orders/route.js:
-            // It has 'search' 'page' 'limit'.
-            // I cannot easily get by ID.
-
-            // I will update the GET in route.js to support ?id=... or create [id]/route.js.
-            // Given the complexity of adding a new file vs updating existing one...
-            // I'll update the existing GET to support ?id=... in the next step.
-            // For now I'll write the frontend assuming it works or I'll fix it immediately after.
-            // Let's assume `?id=${id}` works.
 
             const response = await fetch(`/api/manufacturing/orders?id=${id}`, {
                 headers: { Authorization: `Bearer ${token}` },
@@ -159,7 +142,47 @@ export default function EditManufacturingOrderPage() {
     const handleMachineChange = (index, field, value) => {
         const newMachines = [...formData.machines];
         newMachines[index][field] = value;
+
+        if (field === "machineName" && value) {
+            const dbPreset = settings.machinePresets && settings.machinePresets[value];
+            const preset = dbPreset || getMachinePresetDetails(value);
+            const imageToUse = (dbPreset && dbPreset.image) || (preset && preset.image) || "";
+            if (preset || dbPreset) {
+                newMachines[index] = {
+                    ...newMachines[index],
+                    ...(preset || {}),
+                    image: imageToUse,
+                    quantity: newMachines[index].quantity || "1",
+                };
+                Swal.fire({
+                    toast: true,
+                    position: "top-end",
+                    icon: "info",
+                    title: `Auto-filled details for ${value}`,
+                    showConfirmButton: false,
+                    timer: 2000,
+                });
+            }
+        }
+
         setFormData((prev) => ({ ...prev, machines: newMachines }));
+    };
+
+    const getAllowedOptionsForMachine = (machineName, categoryKey) => {
+        const globalOptions = settings[categoryKey] || [];
+        if (!machineName) return globalOptions;
+
+        const preset = settings.machinePresets && settings.machinePresets[machineName];
+        if (preset && preset.allowedOptions && Array.isArray(preset.allowedOptions[categoryKey]) && preset.allowedOptions[categoryKey].length > 0) {
+            return preset.allowedOptions[categoryKey];
+        }
+
+        const fallback = getMachinePresetDetails(machineName);
+        if (fallback && fallback.allowedOptions && Array.isArray(fallback.allowedOptions[categoryKey]) && fallback.allowedOptions[categoryKey].length > 0) {
+            return fallback.allowedOptions[categoryKey];
+        }
+
+        return globalOptions;
     };
 
     const handleMachineAccessoryChange = (machineIndex, accessoryIndex, field, value) => {
@@ -387,9 +410,35 @@ export default function EditManufacturingOrderPage() {
 
                                 {/* MACHINE DETAILS SECTION */}
                                 <div className="bg-gradient-to-r from-green-50 to-green-100 p-4 rounded-lg border border-green-300 mb-4">
-                                    <h5 className="text-sm font-bold text-green-700 mb-3 border-b border-green-300 pb-2">
-                                        Machine Details
-                                    </h5>
+                                    <div className="flex items-center justify-between mb-3 border-b border-green-300 pb-2">
+                                        <h5 className="text-sm font-bold text-green-700">
+                                            Machine Details
+                                        </h5>
+                                        {machine.machineName && (
+                                            <span className="text-xs font-semibold text-green-800 bg-green-200 px-2.5 py-1 rounded-full">
+                                                {machine.machineName}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {/* Prominent Image Preview if available */}
+                                    {(() => {
+                                        const displayImg = machine.image || (settings.machinePresets && settings.machinePresets[machine.machineName]?.image);
+                                        if (!displayImg) return null;
+                                        return (
+                                            <div className="mb-4 bg-white p-3 rounded-xl border border-green-300 shadow-sm flex items-center gap-4">
+                                                <div className="w-20 h-20 rounded-lg border border-gray-200 overflow-hidden bg-gray-50 flex-shrink-0 shadow">
+                                                    <img src={displayImg} alt={machine.machineName} className="w-full h-full object-cover" />
+                                                </div>
+                                                <div>
+                                                    <h6 className="font-bold text-gray-800 text-sm">{machine.machineName}</h6>
+                                                    <p className="text-xs text-green-700 font-semibold mt-0.5">✓ Product Image Specs Loaded</p>
+                                                    <p className="text-[11px] text-gray-500 mt-1">Image saved from Manufacturing Settings</p>
+                                                </div>
+                                            </div>
+                                        );
+                                    })()}
+
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
                                             <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -418,11 +467,17 @@ export default function EditManufacturingOrderPage() {
                                                 className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none bg-white"
                                             >
                                                 <option value="">Select Type</option>
-                                                {settings.inputTypes.map((type) => (
-                                                    <option key={type} value={type}>
-                                                        {type}
-                                                    </option>
-                                                ))}
+                                                {(() => {
+                                                    const opts = [...getAllowedOptionsForMachine(machine.machineName, "inputTypes")];
+                                                    if (machine.inputType && !opts.includes(machine.inputType)) {
+                                                        opts.push(machine.inputType);
+                                                    }
+                                                    return opts.map((type) => (
+                                                        <option key={type} value={type}>
+                                                            {type}
+                                                        </option>
+                                                    ));
+                                                })()}
                                             </select>
                                         </div>
 
@@ -480,11 +535,17 @@ export default function EditManufacturingOrderPage() {
                                             className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none bg-white"
                                         >
                                             <option value="">Select Type</option>
-                                            {settings.driveTypes.map((type) => (
-                                                <option key={type} value={type}>
-                                                    {type}
-                                                </option>
-                                            ))}
+                                            {(() => {
+                                                const opts = [...getAllowedOptionsForMachine(machine.machineName, "driveTypes")];
+                                                if (machine.driveType && !opts.includes(machine.driveType)) {
+                                                    opts.push(machine.driveType);
+                                                }
+                                                return opts.map((type) => (
+                                                    <option key={type} value={type}>
+                                                        {type}
+                                                    </option>
+                                                ));
+                                            })()}
                                         </select>
                                     </div>
                                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -508,7 +569,7 @@ export default function EditManufacturingOrderPage() {
                                             >
                                                 <option value="">Select Wheel Size</option>
                                                 {(() => {
-                                                    const opts = [...(settings.cuttingWheelThickness || [])];
+                                                    const opts = [...getAllowedOptionsForMachine(machine.machineName, "cuttingWheelThickness")];
                                                     if (machine.wheelSize && !opts.includes(machine.wheelSize)) {
                                                         opts.push(machine.wheelSize);
                                                     }
@@ -529,7 +590,7 @@ export default function EditManufacturingOrderPage() {
                                             >
                                                 <option value="">Select Blade Size</option>
                                                 {(() => {
-                                                    const opts = [...(settings.blades || [])];
+                                                    const opts = [...getAllowedOptionsForMachine(machine.machineName, "blades")];
                                                     if (machine.bladeSize && !opts.includes(machine.bladeSize)) {
                                                         opts.push(machine.bladeSize);
                                                     }
@@ -561,7 +622,7 @@ export default function EditManufacturingOrderPage() {
                                             >
                                                 <option value="">Select Joint</option>
                                                 {(() => {
-                                                    const opts = [...(settings.joints || [])];
+                                                    const opts = [...getAllowedOptionsForMachine(machine.machineName, "joints")];
                                                     if (machine.joint && !opts.includes(machine.joint)) {
                                                         opts.push(machine.joint);
                                                     }
@@ -582,7 +643,7 @@ export default function EditManufacturingOrderPage() {
                                             >
                                                 <option value="">Select Tyre</option>
                                                 {(() => {
-                                                    const opts = [...(settings.tyres || [])];
+                                                    const opts = [...getAllowedOptionsForMachine(machine.machineName, "tyres")];
                                                     if (machine.tyre && !opts.includes(machine.tyre)) {
                                                         opts.push(machine.tyre);
                                                     }
@@ -603,7 +664,7 @@ export default function EditManufacturingOrderPage() {
                                             >
                                                 <option value="">Select Conveyor Length</option>
                                                 {(() => {
-                                                    const opts = [...(settings.conveyorLengths || [])];
+                                                    const opts = [...getAllowedOptionsForMachine(machine.machineName, "conveyorLengths")];
                                                     if (machine.conveyorLength && !opts.includes(machine.conveyorLength)) {
                                                         opts.push(machine.conveyorLength);
                                                     }
@@ -624,7 +685,7 @@ export default function EditManufacturingOrderPage() {
                                             >
                                                 <option value="">Select Boom Height</option>
                                                 {(() => {
-                                                    const opts = [...(settings.boomHeights || [])];
+                                                    const opts = [...getAllowedOptionsForMachine(machine.machineName, "boomHeights")];
                                                     if (machine.boomHeight && !opts.includes(machine.boomHeight)) {
                                                         opts.push(machine.boomHeight);
                                                     }
@@ -647,11 +708,17 @@ export default function EditManufacturingOrderPage() {
                                             className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none bg-white"
                                         >
                                             <option value="">Select Size</option>
-                                            {settings.bucketSizes.map((size) => (
-                                                <option key={size} value={size}>
-                                                    {size}
-                                                </option>
-                                            ))}
+                                            {(() => {
+                                                const opts = [...getAllowedOptionsForMachine(machine.machineName, "bucketSizes")];
+                                                if (machine.bucketSize && !opts.includes(machine.bucketSize)) {
+                                                    opts.push(machine.bucketSize);
+                                                }
+                                                return opts.map((size) => (
+                                                    <option key={size} value={size}>
+                                                        {size}
+                                                    </option>
+                                                ));
+                                            })()}
                                         </select>
                                     </div>
                                 </div>
@@ -687,11 +754,17 @@ export default function EditManufacturingOrderPage() {
                                                     className="flex-1 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
                                                 >
                                                     <option value="">Select Accessory</option>
-                                                    {settings.accessories.map((acc) => (
-                                                        <option key={acc} value={acc}>
-                                                            {acc}
-                                                        </option>
-                                                    ))}
+                                                    {(() => {
+                                                        const opts = [...getAllowedOptionsForMachine(machine.machineName, "accessories")];
+                                                        if (accessory.name && !opts.includes(accessory.name)) {
+                                                            opts.push(accessory.name);
+                                                        }
+                                                        return opts.map((acc) => (
+                                                            <option key={acc} value={acc}>
+                                                                {acc}
+                                                            </option>
+                                                        ));
+                                                    })()}
                                                 </select>
                                                 <input
                                                     type="number"

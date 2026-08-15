@@ -94,10 +94,41 @@ export async function POST(request) {
         }
 
         const reqBody = await request.json();
-        const { settingType, options } = reqBody;
+        const { settingType, options, machineName, specs, machineSpecs } = reqBody;
 
-        if (!settingType || !options) {
-            return NextResponse.json({ success: false, message: "Setting type and options are required" }, { status: 400 });
+        if (!settingType) {
+            return NextResponse.json({ success: false, message: "Setting type is required" }, { status: 400 });
+        }
+
+        if (settingType === "machinePresets") {
+            const existingDoc = await ManufacturingSettings.findOne({ settingType: "machinePresets" });
+            const currentSpecs = (existingDoc && existingDoc.machineSpecs) ? { ...existingDoc.machineSpecs } : {};
+
+            if (machineName && specs) {
+                currentSpecs[machineName] = specs;
+            } else if (machineSpecs) {
+                Object.assign(currentSpecs, machineSpecs);
+            }
+
+            const updatedSettings = await ManufacturingSettings.findOneAndUpdate(
+                { settingType: "machinePresets" },
+                {
+                    settingType: "machinePresets",
+                    machineSpecs: currentSpecs,
+                    updatedBy: decodedToken.id,
+                },
+                { upsert: true, new: true }
+            );
+
+            return NextResponse.json({
+                success: true,
+                message: "Machine specifications saved successfully",
+                settings: updatedSettings,
+            });
+        }
+
+        if (!options) {
+            return NextResponse.json({ success: false, message: "Options are required" }, { status: 400 });
         }
 
         const updatedSettings = await ManufacturingSettings.findOneAndUpdate(

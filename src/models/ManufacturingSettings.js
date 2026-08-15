@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { DEFAULT_MACHINE_PRESETS } from "../utils/machinePresets.js";
 
 const ManufacturingSettingsSchema = new mongoose.Schema(
     {
@@ -16,13 +17,18 @@ const ManufacturingSettingsSchema = new mongoose.Schema(
                 "joints",
                 "tyres",
                 "conveyorLengths",
-                "boomHeights"
+                "boomHeights",
+                "machinePresets"
             ],
             unique: true,
         },
         options: {
             type: [String],
             default: [],
+        },
+        machineSpecs: {
+            type: mongoose.Schema.Types.Mixed,
+            default: {},
         },
         isActive: {
             type: Boolean,
@@ -109,6 +115,11 @@ ManufacturingSettingsSchema.statics.initializeDefaults = async function () {
         {
             settingType: "boomHeights",
             options: ["8 feet", "10 feet", "12 feet", "14 feet"],
+        },
+        {
+            settingType: "machinePresets",
+            options: [],
+            machineSpecs: DEFAULT_MACHINE_PRESETS || {},
         },
     ];
 

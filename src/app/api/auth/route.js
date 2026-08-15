@@ -146,6 +146,6 @@ export async function POST(request) {
     return NextResponse.json({ success: true, token, userType });
   } catch (err) {
     console.error('Login error:', err);
-    return NextResponse.json({ success: false, message: 'Server error' }, { status: 500 });
+    return NextResponse.json({ success: false, message: err.message || 'Server error' }, { status: 500 });
   }
 }
