@@ -50,6 +50,26 @@ export async function POST(request, { params }) {
     enquiry.updatedBy = decoded.id;
     await enquiry.save();
 
+    // Create notifications for admin users
+    try {
+      const User = (await import('@/models/User')).default;
+      const Notification = (await import('@/models/Notification')).default;
+      const adminUsers = await User.find({ role: 'admin' }).select('_id');
+      for (const admin of adminUsers) {
+        await Notification.create({
+          recipient: admin._id,
+          type: 'enquiry_updated',
+          title: 'Enquiry Under Review',
+          message: `Enquiry #${enquiry.enquiryNumber} from ${enquiry.name} has been forwarded for review.`,
+          enquiry: enquiry._id,
+          assignedBy: decoded.id,
+          isScheduled: false
+        });
+      }
+    } catch (notifErr) {
+      console.error('Notification error on forward review:', notifErr);
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Enquiry forwarded to review successfully',

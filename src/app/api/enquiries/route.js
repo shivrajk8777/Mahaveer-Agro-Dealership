@@ -599,6 +599,23 @@ export async function POST(request) {
 
     await enquiry.save();
 
+    if (assignToId) {
+      try {
+        const Notification = (await import('@/models/Notification')).default;
+        await Notification.create({
+          recipient: assignToId,
+          type: 'enquiry_assigned',
+          title: 'New Enquiry Assigned',
+          message: `Enquiry #${enquiry.enquiryNumber} from ${enquiry.name} has been assigned to you.`,
+          enquiry: enquiry._id,
+          assignedBy: decoded.id,
+          isScheduled: false
+        });
+      } catch (notifErr) {
+        console.error('Error creating notification on enquiry create:', notifErr);
+      }
+    }
+
     await enquiry.populate([
       {
         path: 'products.product',

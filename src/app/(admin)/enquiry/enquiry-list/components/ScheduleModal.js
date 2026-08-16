@@ -34,7 +34,7 @@ export default function ScheduleModal({
                                 value={scheduleEmployee}
                                 onChange={(e) => setScheduleEmployee(e.target.value)}
                             >
-                                <option value="">-- Select Employee --</option>
+                                <option value="">-- Myself / Assigned Employee --</option>
                                 {employees.map((emp) => (
                                     <option key={emp._id} value={emp._id}>
                                         {emp.firstName} {emp.lastName}

@@ -37,32 +37,20 @@ export async function POST(request) {
       }, { status: 400 });
     }
 
-    // Determine recipient based on role
-    let recipientId = employeeId;
-
-    // If employee (not admin), they can only schedule for themselves
-    if (currentUser.role === 'employee') {
-      recipientId = decoded.id;
-    } else {
-      // Admin must specify an employee
-      if (!employeeId) {
-        return NextResponse.json({
-          success: false,
-          message: 'Employee ID is required for admin'
-        }, { status: 400 });
-      }
-
-      // Verify employee exists
-      const employee = await User.findById(employeeId);
-      if (!employee) {
-        return NextResponse.json({ success: false, message: 'Employee not found' }, { status: 404 });
-      }
-    }
-
     // Verify enquiry exists
     const enquiry = await Enquiry.findById(enquiryId);
     if (!enquiry) {
       return NextResponse.json({ success: false, message: 'Enquiry not found' }, { status: 404 });
+    }
+
+    // Determine recipient - use employeeId if specified, otherwise default to current logged-in user (decoded.id)
+    let recipientId = (employeeId && employeeId.trim()) ? employeeId : decoded.id;
+
+    if (employeeId && employeeId.trim()) {
+      const employee = await User.findById(employeeId);
+      if (!employee) {
+        return NextResponse.json({ success: false, message: 'Employee not found' }, { status: 404 });
+      }
     }
 
     // Create scheduled notification

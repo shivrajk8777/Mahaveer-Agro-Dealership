@@ -31,12 +31,14 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const unreadOnly = searchParams.get('unreadOnly') === 'true';
 
-    // Build query - only show notifications that are not scheduled or scheduled date has passed
+    // Build query - show unscheduled notifications OR scheduled notifications whose scheduled date/time has arrived
     const now = new Date();
     const query = {
       recipient: decoded.id,
       $or: [
         { isScheduled: false },
+        { isScheduled: { $exists: false } },
+        { isScheduled: null },
         { isScheduled: true, scheduledFor: { $lte: now } }
       ]
     };
@@ -46,17 +48,19 @@ export async function GET(request) {
 
     // Fetch notifications
     const notifications = await Notification.find(query)
-      .populate('assignedBy', 'firstName lastName email')
+      .populate('assignedBy', 'firstName lastName email name')
       .populate('enquiry', 'enquiryNumber name')
       .sort({ createdAt: -1 })
       .limit(50);
 
-    // Count unread notifications (only those that should be visible)
+    // Count unread notifications (only those whose scheduled time has arrived)
     const unreadCount = await Notification.countDocuments({
       recipient: decoded.id,
       isRead: false,
       $or: [
         { isScheduled: false },
+        { isScheduled: { $exists: false } },
+        { isScheduled: null },
         { isScheduled: true, scheduledFor: { $lte: now } }
       ]
     });

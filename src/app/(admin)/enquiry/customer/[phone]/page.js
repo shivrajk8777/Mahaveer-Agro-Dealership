@@ -48,15 +48,11 @@ export default function CustomerDetailPage() {
 
   // Schedule Modal State
   const [showScheduleModal, setShowScheduleModal] = useState(false);
-  const [scheduleData, setScheduleData] = useState({
-    enquiryId: "",
-    date: "",
-    time: "",
-    title: "",
-    message: "",
-    employeeId: "" // For admin to assign
-  });
-  const [isScheduling, setIsScheduling] = useState(false);
+  const [schedulingEnquiry, setSchedulingEnquiry] = useState(null);
+  const [scheduleEmployee, setScheduleEmployee] = useState("");
+  const [scheduleDate, setScheduleDate] = useState("");
+  const [scheduleTitle, setScheduleTitle] = useState("");
+  const [scheduleMessage, setScheduleMessage] = useState("");
 
   // Form Data for Enquiry Modal
   const [formData, setFormData] = useState({
@@ -715,41 +711,44 @@ export default function CustomerDetailPage() {
 
   // Schedule Modal Handlers
   const handleSchedule = (enquiry) => {
-    setScheduleData({
-      enquiryId: enquiry._id,
-      date: "",
-      time: "",
-      title: "Follow-up",
-      message: "",
-      employeeId: ""
-    });
+    setSchedulingEnquiry(enquiry);
+    setScheduleEmployee("");
+    setScheduleDate("");
+    setScheduleTitle("Scheduled Enquiry Reminder");
+    setScheduleMessage(`Follow up on enquiry #${enquiry?.enquiryNumber || ''} from ${enquiry?.name || ''}`);
     setShowScheduleModal(true);
   };
 
   const handleCloseScheduleModal = () => {
     setShowScheduleModal(false);
+    setSchedulingEnquiry(null);
+    setScheduleEmployee("");
+    setScheduleDate("");
+    setScheduleTitle("");
+    setScheduleMessage("");
   };
 
-  const handleScheduleInputChange = (e) => {
-    const { name, value } = e.target;
-    setScheduleData(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleScheduleNotification = async (e) => {
-    e.preventDefault();
-    setIsScheduling(true);
+  const handleScheduleNotification = async () => {
+    if (!scheduleDate) {
+      Swal.fire("Error", "Please select a date & time!", "error");
+      return;
+    }
 
     try {
       const token = localStorage.getItem("adminToken");
-      if (!token) return;
-
       const response = await fetch('/api/notifications/schedule', {
         method: 'POST',
         headers: {
           'Authorization': 'Bearer ' + token,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(scheduleData),
+        body: JSON.stringify({
+          enquiryId: schedulingEnquiry?._id,
+          employeeId: scheduleEmployee || undefined,
+          scheduledDate: new Date(scheduleDate).toISOString(),
+          title: scheduleTitle,
+          message: scheduleMessage,
+        }),
       });
 
       const result = await response.json();
@@ -763,8 +762,6 @@ export default function CustomerDetailPage() {
     } catch (error) {
       console.error('Error scheduling notification:', error);
       Swal.fire("Error", "Something went wrong. Please try again!", "error");
-    } finally {
-      setIsScheduling(false);
     }
   };
 
@@ -1003,12 +1000,18 @@ export default function CustomerDetailPage() {
       />
 
       <ScheduleModal
-        showModal={showScheduleModal}
-        scheduleData={scheduleData}
-        handleScheduleInputChange={handleScheduleInputChange}
-        handleScheduleNotification={handleScheduleNotification}
-        handleCloseModal={handleCloseScheduleModal}
-        isScheduling={isScheduling}
+        showScheduleModal={showScheduleModal}
+        onClose={handleCloseScheduleModal}
+        onSchedule={handleScheduleNotification}
+        schedulingEnquiry={schedulingEnquiry}
+        scheduleEmployee={scheduleEmployee}
+        setScheduleEmployee={setScheduleEmployee}
+        scheduleDate={scheduleDate}
+        setScheduleDate={setScheduleDate}
+        scheduleTitle={scheduleTitle}
+        setScheduleTitle={setScheduleTitle}
+        scheduleMessage={scheduleMessage}
+        setScheduleMessage={setScheduleMessage}
         employees={employees}
         currentUser={currentUser}
       />

@@ -36,7 +36,7 @@ export async function GET(request, { params }) {
     let enquiry = await Enquiry.findById(id)
       .populate({
         path: 'products.product',
-        select: 'name image customerPrice customerDiscount customerDiscountPrice category',
+        select: 'name image description customerPrice customerDiscount customerDiscountPrice category gst hsnCode hsn',
         populate: {
           path: 'category',
           select: 'name'
@@ -44,7 +44,7 @@ export async function GET(request, { params }) {
       })
       .populate({
         path: 'spares.spare',
-        select: 'name image spareCode customerPrice customerDiscount customerDiscountPrice product',
+        select: 'name image description spareCode customerPrice customerDiscount customerDiscountPrice product gst hsn',
         populate: {
           path: 'product',
           select: 'name'
@@ -52,7 +52,11 @@ export async function GET(request, { params }) {
       })
       .populate({
         path: 'createdBy',
-        select: 'name email firstName lastName'
+        select: 'name email firstName lastName phone mobile'
+      })
+      .populate({
+        path: 'assignedTo',
+        select: 'name email firstName lastName phone mobile'
       })
       .lean();
 
@@ -63,9 +67,21 @@ export async function GET(request, { params }) {
       );
     }
 
-    // Transform creator name for employees
-    if (enquiry.createdBy && enquiry.createdBy.firstName) {
-      enquiry.createdBy.name = `${enquiry.createdBy.firstName} ${enquiry.createdBy.lastName}`;
+    // Transform creator and assigned user names for employees
+    if (enquiry.createdBy) {
+      if (enquiry.createdBy.firstName) {
+        enquiry.createdBy.name = `${enquiry.createdBy.firstName} ${enquiry.createdBy.lastName || ''}`.trim();
+      } else if (!enquiry.createdBy.name) {
+        enquiry.createdBy.name = enquiry.createdBy.email || 'Mahaveer Agro Executive';
+      }
+    }
+
+    if (enquiry.assignedTo) {
+      if (enquiry.assignedTo.firstName) {
+        enquiry.assignedTo.name = `${enquiry.assignedTo.firstName} ${enquiry.assignedTo.lastName || ''}`.trim();
+      } else if (!enquiry.assignedTo.name) {
+        enquiry.assignedTo.name = enquiry.assignedTo.email || 'Mahaveer Agro Executive';
+      }
     }
 
     return NextResponse.json({
@@ -208,7 +224,7 @@ export async function PUT(request, { params }) {
     await enquiry.populate([
       {
         path: 'products.product',
-        select: 'name image customerPrice customerDiscount customerDiscountPrice category',
+        select: 'name image customerPrice customerDiscount customerDiscountPrice category gst hsn',
         populate: {
           path: 'category',
           select: 'name'

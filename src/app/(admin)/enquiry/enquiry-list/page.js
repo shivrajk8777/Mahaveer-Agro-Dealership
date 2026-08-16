@@ -902,7 +902,7 @@ export default function EnquiryListPage() {
         body: JSON.stringify({
           enquiryId: schedulingEnquiry._id,
           employeeId: scheduleEmployee || undefined, // undefined for employees scheduling for themselves
-          scheduledDate: scheduleDate,
+          scheduledDate: new Date(scheduleDate).toISOString(),
           title: scheduleTitle,
           message: scheduleMessage,
         }),

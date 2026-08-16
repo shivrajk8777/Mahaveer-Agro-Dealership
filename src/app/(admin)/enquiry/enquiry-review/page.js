@@ -781,7 +781,7 @@ export default function EnquiryReviewPage() {
         body: JSON.stringify({
           enquiryId: schedulingEnquiry._id,
           employeeId: scheduleEmployee || undefined, // undefined for employees scheduling for themselves
-          scheduledDate: scheduleDate,
+          scheduledDate: new Date(scheduleDate).toISOString(),
           title: scheduleTitle,
           message: scheduleMessage,
         }),
@@ -1791,7 +1791,7 @@ export default function EnquiryReviewPage() {
                     onChange={(e) => setScheduleEmployee(e.target.value)}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                   >
-                    <option value="">-- Select Employee --</option>
+                    <option value="">-- Myself / Assigned Employee --</option>
                     {employees.map((emp) => (
                       <option key={emp._id} value={emp._id}>
                         {emp.firstName} {emp.lastName} - {emp.email}

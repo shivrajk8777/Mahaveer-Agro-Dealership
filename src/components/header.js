@@ -45,8 +45,8 @@ export default function Header() {
   useEffect(() => {
     if (user) {
       fetchNotifications();
-      // Poll for new notifications every minute
-      const interval = setInterval(fetchNotifications, 60000);
+      // Poll for new notifications every 15 seconds
+      const interval = setInterval(fetchNotifications, 15000);
       return () => clearInterval(interval);
     }
   }, [user]);
