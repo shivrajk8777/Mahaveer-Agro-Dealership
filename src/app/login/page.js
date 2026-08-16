@@ -134,7 +134,7 @@ export default function Login() {
 
           <div className="text-center">
             <a
-              href="./dealership-registration"
+              href="#"
               className="text-gray-600 hover:text-gray-700 text-sm transition-colors"
             >
               Don't have an account? Register
