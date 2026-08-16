@@ -193,6 +193,20 @@ const ManufacturingOrderSchema = new mongoose.Schema(
         dispatchDate: {
             type: Date,
         },
+        expectedCompletionDate: {
+            type: Date,
+        },
+        acceptedAt: {
+            type: Date,
+        },
+        acceptedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+        },
+        acceptanceRemarks: {
+            type: String,
+            trim: true,
+        },
 
         // ========== SYSTEM FIELDS ==========
         createdBy: {

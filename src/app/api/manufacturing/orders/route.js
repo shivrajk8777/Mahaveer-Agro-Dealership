@@ -173,8 +173,20 @@ export async function PUT(request) {
             if (order.isOrderAccepted) {
                 return NextResponse.json({ success: false, message: "Order is already accepted" }, { status: 400 });
             }
+            
+            const { expectedCompletionDate, acceptanceRemarks } = updateFields;
+            if (!expectedCompletionDate) {
+                return NextResponse.json({ success: false, message: "Expected completion date is required to accept order" }, { status: 400 });
+            }
+
             order.isOrderAccepted = true;
             order.status = "Accepted";
+            order.expectedCompletionDate = expectedCompletionDate;
+            order.acceptedAt = new Date();
+            order.acceptedBy = decodedToken.id;
+            if (acceptanceRemarks) {
+                order.acceptanceRemarks = acceptanceRemarks;
+            }
             await order.save();
             return NextResponse.json({ success: true, message: "Order accepted successfully", order });
         }
@@ -201,28 +213,16 @@ export async function PUT(request) {
             return NextResponse.json({ success: true, message: "Order details updated successfully", order });
         }
 
-        // Action: Update Status (Default if no action specified or action="update_status")
-        // This is primarily for updating status like "Completed", "Dispatched" etc.
-        // Assuming this is allowed only AFTER acceptance or if user has permission.
-        // The user said "dono ko update status ke button dikhenge" after acceptance.
-
-        const { status, dispatchDate } = updateFields;
+        // Action: Update Status
+        const { status, dispatchDate, expectedCompletionDate } = updateFields;
 
         if (status) {
-            // Optional: Enforce that status update is only allowed if order is accepted?
-            // User said: "jab tak vo accept nahi karta... accept ka button dikhana hai... accept karte hi status accepted ho jayega aur dono ko update status ke button dikhenge"
-            // This implies status updates (other than 'Accepted') happen AFTER acceptance.
-            if (!order.isOrderAccepted) {
-                // return NextResponse.json({ success: false, message: "Order must be accepted before updating status" }, { status: 400 });
-                // Actually, if they want to update status to "Dispatched" etc., it should probably be accepted first.
-                // But let's allow it for flexibility or enforce? I'll enforce it to be safe.
-                // EXCEPTION: If the status being sent is SAME as current, ignore (maybe UI sends it).
-                // Let's just update it.
-            }
-
             order.status = status;
-            if (status === "Dispatched") {
+            if (status === "Dispatched" && dispatchDate) {
                 order.dispatchDate = dispatchDate;
+            }
+            if (expectedCompletionDate) {
+                order.expectedCompletionDate = expectedCompletionDate;
             }
             await order.save();
             return NextResponse.json({ success: true, message: "Status updated successfully", order });

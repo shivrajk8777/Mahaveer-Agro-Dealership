@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import Swal from "sweetalert2";
 import { useRouter } from "next/navigation";
-import { FaPlus, FaEye, FaTimes, FaCheck, FaEdit } from "react-icons/fa";
+import { FaPlus, FaEye, FaTimes, FaCheck, FaEdit, FaCalendarAlt } from "react-icons/fa";
 
 export default function ManufacturingOrderListPage() {
     const router = useRouter();
@@ -11,12 +11,22 @@ export default function ManufacturingOrderListPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const [showDetailsModal, setShowDetailsModal] = useState(false);
     const [selectedOrder, setSelectedOrder] = useState(null);
+    
+    // Status Modal State
     const [showStatusModal, setShowStatusModal] = useState(false);
     const [newStatus, setNewStatus] = useState("");
     const [dispatchDate, setDispatchDate] = useState("");
+    const [expectedCompletionDate, setExpectedCompletionDate] = useState("");
+
+    // Accept Order Modal State
+    const [showAcceptModal, setShowAcceptModal] = useState(false);
+    const [acceptingOrder, setAcceptingOrder] = useState(null);
+    const [acceptanceRemarks, setAcceptanceRemarks] = useState("");
+    const [isSubmittingAccept, setIsSubmittingAccept] = useState(false);
+
     const [userPermissions, setUserPermissions] = useState([]);
     const [userRole, setUserRole] = useState("");
-
+    const [userRoleName, setUserRoleName] = useState("");
     const [machinePresets, setMachinePresets] = useState({});
 
     useEffect(() => {
@@ -92,22 +102,20 @@ export default function ManufacturingOrderListPage() {
             });
             const data = await res.json();
             if (data.success) {
-                // For employees, permissions are in menuPermissions
-                // For admin/others, logic might differ but usually admin has all access.
-                // We'll normalize to a list of permission strings.
-
                 let permissions = [];
-                if (data.user.role === 'employee') {
+                const role = data.user.role || data.user.userType || "";
+                const roleName = data.user.roleName || "";
+
+                if (role === 'employee') {
                     permissions = data.user.menuPermissions || [];
-                } else if (data.user.role === 'admin') {
-                    // Admin effectively has all permissions
-                    permissions = ["Manufacturing.CreateOrder", "Manufacturing.OrderList", "Manufacturing.Settings"];
+                } else if (role === 'admin') {
+                    permissions = ["Manufacturing.CreateOrder", "Manufacturing.OrderList", "Manufacturing.Settings", "Manufacturing.AcceptOrder"];
                 } else {
-                    // Other roles logic if needed, utilizing what's returned
-                    permissions = data.user.menuPermissions || []; // if available
+                    permissions = data.user.menuPermissions || [];
                 }
                 setUserPermissions(permissions);
-                setUserRole(data.user.role);
+                setUserRole(role);
+                setUserRoleName(roleName);
             }
         } catch (error) {
             console.error("Error fetching permissions:", error);
@@ -142,46 +150,54 @@ export default function ManufacturingOrderListPage() {
         setSelectedOrder(order);
         setNewStatus(order.status);
         setDispatchDate(order.dispatchDate ? order.dispatchDate.split("T")[0] : "");
+        setExpectedCompletionDate(order.expectedCompletionDate ? order.expectedCompletionDate.split("T")[0] : "");
         setShowStatusModal(true);
     };
 
-    const handleAcceptOrder = async (order) => {
+    const handleOpenAcceptModal = (order) => {
+        setAcceptingOrder(order);
+        setExpectedCompletionDate(order.expectedCompletionDate ? order.expectedCompletionDate.split("T")[0] : "");
+        setAcceptanceRemarks(order.acceptanceRemarks || "");
+        setShowAcceptModal(true);
+    };
+
+    const submitAcceptOrder = async () => {
+        if (!expectedCompletionDate) {
+            Swal.fire("Error", "Please select an expected completion date (order kab tak complete hoga)", "error");
+            return;
+        }
+
         try {
-            const result = await Swal.fire({
-                title: 'Accept Order?',
-                text: "Status will be changed to 'Accepted'.",
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#d33',
-                confirmButtonText: 'Yes, accept it!'
+            setIsSubmittingAccept(true);
+            const token = localStorage.getItem("adminToken");
+            const response = await fetch("/api/manufacturing/orders", {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                    id: acceptingOrder._id,
+                    action: 'accept',
+                    expectedCompletionDate,
+                    acceptanceRemarks
+                }),
             });
 
-            if (result.isConfirmed) {
-                const token = localStorage.getItem("adminToken");
-                const response = await fetch("/api/manufacturing/orders", {
-                    method: "PUT",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${token}`,
-                    },
-                    body: JSON.stringify({
-                        id: order._id,
-                        action: 'accept'
-                    }),
-                });
-
-                const data = await response.json();
-                if (response.ok && data.success) {
-                    Swal.fire("Accepted!", "Order has been accepted.", "success");
-                    fetchOrders();
-                } else {
-                    Swal.fire("Error", data.message || "Failed to accept order", "error");
-                }
+            const data = await response.json();
+            if (response.ok && data.success) {
+                Swal.fire("Accepted!", "Order has been accepted with expected completion date.", "success");
+                setShowAcceptModal(false);
+                setAcceptingOrder(null);
+                fetchOrders();
+            } else {
+                Swal.fire("Error", data.message || "Failed to accept order", "error");
             }
         } catch (error) {
             console.error("Error accepting order:", error);
             Swal.fire("Error", "Something went wrong", "error");
+        } finally {
+            setIsSubmittingAccept(false);
         }
     };
 
@@ -212,6 +228,7 @@ export default function ManufacturingOrderListPage() {
                     id: selectedOrder._id,
                     status: newStatus,
                     dispatchDate: newStatus === "Dispatched" ? dispatchDate : undefined,
+                    expectedCompletionDate: expectedCompletionDate || undefined
                 }),
             });
 
@@ -260,9 +277,20 @@ export default function ManufacturingOrderListPage() {
         return order.quantity || 0;
     };
 
-    // Permission Check Helpers
     const canCreate = userRole === 'admin' || userPermissions.includes("Manufacturing.CreateOrder");
-    // const canList = userRole === 'admin' || userPermissions.includes("Manufacturing.OrderList"); // Implied if on page
+
+    // Manufacturing User (Plant / Manager / Admin)
+    const isManufacturingUser = 
+        userRole === 'admin' || 
+        userRole === 'manufacturing_plant' || 
+        userRole === 'manager' || 
+        userRole === 'subadmin' ||
+        (userRoleName && (
+            userRoleName.toLowerCase().includes('manufacturing') ||
+            userRoleName.toLowerCase().includes('plant')
+        )) ||
+        userPermissions.includes("Manufacturing.AcceptOrder") ||
+        userPermissions.includes("Manufacturing.Settings");
 
     return (
         <div className="p-6 bg-gray-50 min-h-screen">
@@ -272,7 +300,7 @@ export default function ManufacturingOrderListPage() {
                     <div className="flex justify-between items-center">
                         <div>
                             <h1 className="text-3xl font-bold text-gray-800">Manufacturing Orders</h1>
-                            <p className="text-gray-600 mt-2">View and manage all manufacturing orders</p>
+                            <p className="text-gray-600 mt-2">View, accept, and manage all manufacturing orders</p>
                         </div>
                         {canCreate && (
                             <button
@@ -318,10 +346,11 @@ export default function ManufacturingOrderListPage() {
                             <table className="w-full">
                                 <thead className="bg-gradient-to-r from-purple-100 to-blue-100">
                                     <tr>
-                                        <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Date</th>
+                                        <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Order Date</th>
                                         <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Agent/Sales Person</th>
                                         <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Machines</th>
                                         <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Total Qty</th>
+                                        <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Target Completion</th>
                                         <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Status</th>
                                         <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Actions</th>
                                     </tr>
@@ -329,13 +358,13 @@ export default function ManufacturingOrderListPage() {
                                 <tbody className="divide-y divide-gray-200">
                                     {orders.map((order) => (
                                         <tr key={order._id} className="hover:bg-gray-50 transition">
-                                            <td className="px-4 py-4 text-sm text-gray-800">
-                                                {new Date(order.date).toLocaleDateString()}
+                                            <td className="px-4 py-4 text-sm text-gray-800 font-medium">
+                                                {new Date(order.date).toLocaleDateString('en-IN')}
                                             </td>
                                             <td className="px-4 py-4 text-sm font-semibold text-gray-800">
                                                 {order.salesPersonName || order.agentName}
                                             </td>
-                                             <td className="px-4 py-4 text-sm text-gray-800">
+                                            <td className="px-4 py-4 text-sm text-gray-800">
                                                 <div className="flex flex-col gap-2">
                                                     {(() => {
                                                         const grouped = getGroupedMachines(order);
@@ -369,8 +398,23 @@ export default function ManufacturingOrderListPage() {
                                                     })()}
                                                 </div>
                                             </td>
-                                            <td className="px-4 py-4 text-sm text-gray-800">
+                                            <td className="px-4 py-4 text-sm text-gray-800 font-bold">
                                                 {getTotalQuantity(order)}
+                                            </td>
+                                            <td className="px-4 py-4 text-sm">
+                                                {order.expectedCompletionDate ? (
+                                                    <div>
+                                                        <span className="text-xs font-bold text-green-700 flex items-center gap-1">
+                                                            <FaCalendarAlt className="text-green-600" />
+                                                            {new Date(order.expectedCompletionDate).toLocaleDateString('en-IN')}
+                                                        </span>
+                                                        <span className="text-[10px] text-gray-500 font-medium block">
+                                                            Target Completion
+                                                        </span>
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-gray-400 text-xs italic">Not Set (Pending)</span>
+                                                )}
                                             </td>
                                             <td className="px-4 py-4">
                                                 <span className={`px-3 py-1 rounded-full text-xs font-bold ${getStatusColor(order.status)}`}>
@@ -378,7 +422,8 @@ export default function ManufacturingOrderListPage() {
                                                 </span>
                                             </td>
                                             <td className="px-4 py-4">
-                                                <div className="flex gap-2">
+                                                <div className="flex flex-wrap gap-2">
+                                                    {/* View Details - Always visible */}
                                                     <button
                                                         onClick={() => handleViewDetails(order)}
                                                         className="px-3 py-1.5 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition font-semibold flex items-center gap-1"
@@ -386,35 +431,34 @@ export default function ManufacturingOrderListPage() {
                                                         <FaEye /> View
                                                     </button>
 
-                                                    {!order.isOrderAccepted ? (
+                                                    {/* Accept Order & Update Status - ONLY for Manufacturing Users & Admin */}
+                                                    {isManufacturingUser && (
                                                         <>
-                                                            {/* Accept Button: Strict rule - If user has Create permission, they DO NOT see Accept button. */}
-                                                            {!canCreate && (
+                                                            {!order.isOrderAccepted ? (
                                                                 <button
-                                                                    onClick={() => handleAcceptOrder(order)}
-                                                                    className="px-3 py-1.5 bg-green-600 text-white text-xs rounded-lg hover:bg-green-700 transition font-semibold flex items-center gap-1"
+                                                                    onClick={() => handleOpenAcceptModal(order)}
+                                                                    className="px-3 py-1.5 bg-green-600 text-white text-xs rounded-lg hover:bg-green-700 transition font-semibold flex items-center gap-1 shadow"
                                                                 >
-                                                                    <FaCheck /> Accept
+                                                                    <FaCheck /> Accept Order
                                                                 </button>
-                                                            )}
-
-                                                            {/* Edit Button: Show if has CreateOrder permission */}
-                                                            {(canCreate) && (
+                                                            ) : (
                                                                 <button
-                                                                    onClick={() => handleEditOrder(order)}
-                                                                    className="px-3 py-1.5 bg-orange-500 text-white text-xs rounded-lg hover:bg-orange-600 transition font-semibold flex items-center gap-1"
+                                                                    onClick={() => handleUpdateStatus(order)}
+                                                                    className="px-3 py-1.5 bg-purple-600 text-white text-xs rounded-lg hover:bg-purple-700 transition font-semibold"
                                                                 >
-                                                                    <FaEdit /> Edit
+                                                                    Update Status
                                                                 </button>
                                                             )}
                                                         </>
-                                                    ) : (
-                                                        // Update Status Button: Show if order is Accepted and logic says "both can update status"
+                                                    )}
+
+                                                    {/* Edit Button - ONLY for Non-Manufacturing Creator/Sales/Admin (Manufacturing users cannot edit) */}
+                                                    {(canCreate || userRole === 'admin') && (userRole === 'admin' || !isManufacturingUser) && !order.isOrderAccepted && (
                                                         <button
-                                                            onClick={() => handleUpdateStatus(order)}
-                                                            className="px-3 py-1.5 bg-purple-600 text-white text-xs rounded-lg hover:bg-purple-700 transition font-semibold"
+                                                            onClick={() => handleEditOrder(order)}
+                                                            className="px-3 py-1.5 bg-orange-500 text-white text-xs rounded-lg hover:bg-orange-600 transition font-semibold flex items-center gap-1"
                                                         >
-                                                            Update Status
+                                                            <FaEdit /> Edit
                                                         </button>
                                                     )}
                                                 </div>
@@ -428,6 +472,78 @@ export default function ManufacturingOrderListPage() {
                 )}
             </div>
 
+            {/* Accept Order Modal */}
+            {showAcceptModal && acceptingOrder && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50 p-4">
+                    <div className="bg-white rounded-xl p-6 w-full max-w-md shadow-2xl">
+                        <div className="flex justify-between items-center pb-3 border-b mb-4">
+                            <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
+                                <FaCheck className="text-green-600" /> Accept Manufacturing Order
+                            </h2>
+                            <button
+                                onClick={() => setShowAcceptModal(false)}
+                                className="text-gray-400 hover:text-gray-600 transition"
+                            >
+                                <FaTimes size={20} />
+                            </button>
+                        </div>
+
+                        <div className="bg-green-50 p-3 rounded-lg mb-4 border border-green-200">
+                            <p className="text-xs font-semibold text-green-900">
+                                Sales Executive / Agent: <span className="font-bold text-slate-900">{acceptingOrder.salesPersonName || acceptingOrder.agentName}</span>
+                            </p>
+                            <p className="text-xs font-semibold text-green-900 mt-1">
+                                Machines: <span className="font-bold text-slate-900">{getGroupedMachines(acceptingOrder).map(m => `${m.machineName} (x${m.quantity})`).join(", ")}</span>
+                            </p>
+                        </div>
+
+                        <div className="mb-4">
+                            <label className="block text-sm font-bold text-gray-800 mb-1">
+                                Expected Completion Date <span className="text-red-500">*</span>
+                            </label>
+                            <p className="text-xs text-gray-500 mb-2">Order kab tak complete karke ready kar diya jayega?</p>
+                            <input
+                                type="date"
+                                value={expectedCompletionDate}
+                                onChange={(e) => setExpectedCompletionDate(e.target.value)}
+                                min={new Date().toISOString().split('T')[0]}
+                                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none font-semibold text-gray-900"
+                                required
+                            />
+                        </div>
+
+                        <div className="mb-5">
+                            <label className="block text-sm font-semibold text-gray-700 mb-1">
+                                Acceptance Remarks / Notes (Optional)
+                            </label>
+                            <textarea
+                                value={acceptanceRemarks}
+                                onChange={(e) => setAcceptanceRemarks(e.target.value)}
+                                placeholder="Enter production target notes..."
+                                rows={3}
+                                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none text-sm"
+                            />
+                        </div>
+
+                        <div className="flex justify-end gap-3 pt-3 border-t">
+                            <button
+                                onClick={() => setShowAcceptModal(false)}
+                                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition font-semibold text-sm"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={submitAcceptOrder}
+                                disabled={isSubmittingAccept}
+                                className="px-6 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition font-bold text-sm shadow disabled:opacity-50"
+                            >
+                                {isSubmittingAccept ? "Accepting..." : "Confirm & Accept Order"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Details Modal */}
             {showDetailsModal && selectedOrder && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50 p-4">
@@ -437,7 +553,7 @@ export default function ManufacturingOrderListPage() {
                             <div>
                                 <h2 className="text-2xl font-bold">Order Details</h2>
                                 <p className="text-purple-100 text-sm mt-1">
-                                    Order Date: {new Date(selectedOrder.date).toLocaleDateString()}
+                                    Order Date: {new Date(selectedOrder.date).toLocaleDateString('en-IN')}
                                 </p>
                             </div>
                             <button
@@ -478,15 +594,40 @@ export default function ManufacturingOrderListPage() {
                                             {selectedOrder.status}
                                         </span>
                                     </div>
+                                    {selectedOrder.expectedCompletionDate && (
+                                        <div>
+                                            <p className="text-xs text-gray-600 font-semibold">Expected Completion</p>
+                                            <p className="text-sm font-bold text-green-700">
+                                                {new Date(selectedOrder.expectedCompletionDate).toLocaleDateString('en-IN')}
+                                            </p>
+                                        </div>
+                                    )}
                                     {selectedOrder.dispatchDate && (
                                         <div>
                                             <p className="text-xs text-gray-600 font-semibold">Dispatch Date</p>
                                             <p className="text-sm font-bold text-gray-800">
-                                                {new Date(selectedOrder.dispatchDate).toLocaleDateString()}
+                                                {new Date(selectedOrder.dispatchDate).toLocaleDateString('en-IN')}
+                                            </p>
+                                        </div>
+                                    )}
+                                    {selectedOrder.acceptedAt && (
+                                        <div>
+                                            <p className="text-xs text-gray-600 font-semibold">Accepted On</p>
+                                            <p className="text-sm font-bold text-indigo-700">
+                                                {new Date(selectedOrder.acceptedAt).toLocaleDateString('en-IN')}
                                             </p>
                                         </div>
                                     )}
                                 </div>
+
+                                {selectedOrder.acceptanceRemarks && (
+                                    <div className="mt-3 pt-2 border-t border-purple-200">
+                                        <p className="text-xs text-gray-600 font-semibold">Acceptance Remarks</p>
+                                        <p className="text-xs text-gray-800 italic bg-white p-2 rounded border border-purple-100 mt-0.5">
+                                            {selectedOrder.acceptanceRemarks}
+                                        </p>
+                                    </div>
+                                )}
                             </div>
 
                             {/* Machines */}
@@ -522,101 +663,100 @@ export default function ManufacturingOrderListPage() {
                                                                 <p className="text-xs text-gray-600">Name</p>
                                                                 <p className="font-semibold">{machine.machineName}</p>
                                                             </div>
-                                                        <div>
-                                                            <p className="text-xs text-gray-600">Input Type</p>
-                                                            <p className="font-semibold">{machine.inputType || "-"}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-xs text-gray-600">Crop Name</p>
-                                                            <p className="font-semibold">{machine.cropName || "-"}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-xs text-gray-600">Quantity</p>
-                                                            <p className="font-semibold">{machine.quantity}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-xs text-gray-600">Output Size</p>
-                                                            <p className="font-semibold">{machine.outputSize || "-"}</p>
+                                                            <div>
+                                                                <p className="text-xs text-gray-600">Input Type</p>
+                                                                <p className="font-semibold">{machine.inputType || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-xs text-gray-600">Crop Name</p>
+                                                                <p className="font-semibold">{machine.cropName || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-xs text-gray-600">Quantity</p>
+                                                                <p className="font-semibold">{machine.quantity}</p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-xs text-gray-600">Output Size</p>
+                                                                <p className="font-semibold">{machine.outputSize || "-"}</p>
+                                                            </div>
                                                         </div>
                                                     </div>
+
+                                                    {/* Technical Specs */}
+                                                    <div className="bg-orange-50 p-3 rounded-lg mb-3">
+                                                        <p className="text-xs font-bold text-orange-700 mb-2">Technical Specifications</p>
+                                                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                                                            <div>
+                                                                <p className="text-gray-600">Drive Type</p>
+                                                                <p className="font-semibold">{machine.driveType || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-gray-600">Power (HP)</p>
+                                                                <p className="font-semibold">{machine.powerHP || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-gray-600">Wheel Size</p>
+                                                                <p className="font-semibold">{machine.wheelSize || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-gray-600">Blade Size</p>
+                                                                <p className="font-semibold">{machine.bladeSize || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-gray-600">Blade Units</p>
+                                                                <p className="font-semibold">{machine.bladeUnits || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-gray-600">Joint</p>
+                                                                <p className="font-semibold">{machine.joint || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-gray-600">Tyre</p>
+                                                                <p className="font-semibold">{machine.tyre || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-gray-600">Conveyor</p>
+                                                                <p className="font-semibold">{machine.conveyorLength || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-gray-600">Boom Height</p>
+                                                                <p className="font-semibold">{machine.boomHeight || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-gray-600">Bucket Size</p>
+                                                                <p className="font-semibold">{machine.bucketSize || "-"}</p>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Customization */}
+                                                    {machine.customization && (
+                                                        <div className="mb-2">
+                                                            <p className="text-xs text-gray-600 font-semibold">Customization</p>
+                                                            <p className="text-sm bg-gray-50 p-2 rounded">{machine.customization}</p>
+                                                        </div>
+                                                    )}
+
+                                                    {/* Accessories */}
+                                                    {machine.accessories && machine.accessories.length > 0 && (
+                                                        <div>
+                                                            <p className="text-xs text-gray-600 font-semibold mb-1">Accessories</p>
+                                                            <div className="flex flex-wrap gap-2">
+                                                                {machine.accessories.map((acc, i) => (
+                                                                    <span
+                                                                        key={i}
+                                                                        className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold"
+                                                                    >
+                                                                        {acc.name} (x{acc.quantity})
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    )}
                                                 </div>
-
-                                                {/* Technical Specs */}
-                                                <div className="bg-orange-50 p-3 rounded-lg mb-3">
-                                                    <p className="text-xs font-bold text-orange-700 mb-2">Technical Specifications</p>
-                                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
-                                                        <div>
-                                                            <p className="text-gray-600">Drive Type</p>
-                                                            <p className="font-semibold">{machine.driveType || "-"}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-gray-600">Power (HP)</p>
-                                                            <p className="font-semibold">{machine.powerHP || "-"}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-gray-600">Wheel Size</p>
-                                                            <p className="font-semibold">{machine.wheelSize || "-"}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-gray-600">Blade Size</p>
-                                                            <p className="font-semibold">{machine.bladeSize || "-"}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-gray-600">Blade Units</p>
-                                                            <p className="font-semibold">{machine.bladeUnits || "-"}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-gray-600">Joint</p>
-                                                            <p className="font-semibold">{machine.joint || "-"}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-gray-600">Tyre</p>
-                                                            <p className="font-semibold">{machine.tyre || "-"}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-gray-600">Conveyor</p>
-                                                            <p className="font-semibold">{machine.conveyorLength || "-"}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-gray-600">Boom Height</p>
-                                                            <p className="font-semibold">{machine.boomHeight || "-"}</p>
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-gray-600">Bucket Size</p>
-                                                            <p className="font-semibold">{machine.bucketSize || "-"}</p>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                {/* Customization */}
-                                                {machine.customization && (
-                                                    <div className="mb-2">
-                                                        <p className="text-xs text-gray-600 font-semibold">Customization</p>
-                                                        <p className="text-sm bg-gray-50 p-2 rounded">{machine.customization}</p>
-                                                    </div>
-                                                )}
-
-                                                {/* Accessories */}
-                                                {machine.accessories && machine.accessories.length > 0 && (
-                                                    <div>
-                                                        <p className="text-xs text-gray-600 font-semibold mb-1">Accessories</p>
-                                                        <div className="flex flex-wrap gap-2">
-                                                            {machine.accessories.map((acc, i) => (
-                                                                <span
-                                                                    key={i}
-                                                                    className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold"
-                                                                >
-                                                                    {acc.name} (x{acc.quantity})
-                                                                </span>
-                                                            ))}
-                                                        </div>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        );
-                                    })
-                                ) : (
-                                        // Legacy single machine display
+                                            );
+                                        })
+                                    ) : (
                                         <div className="bg-white p-4 rounded-lg shadow border border-blue-200">
                                             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
                                                 <div>
@@ -668,13 +808,22 @@ export default function ManufacturingOrderListPage() {
                                 onChange={(e) => setNewStatus(e.target.value)}
                                 className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
                             >
-                                {/* Only show relevant statuses. If Accepted, maybe don't show Pending? */}
                                 <option value="Pending">Pending</option>
                                 <option value="Accepted">Accepted</option>
                                 <option value="Processing">Processing</option>
                                 <option value="Completed">Completed</option>
                                 <option value="Dispatched">Dispatched</option>
                             </select>
+                        </div>
+
+                        <div className="mb-4">
+                            <label className="block text-sm font-semibold text-gray-700 mb-1">Expected Completion Date</label>
+                            <input
+                                type="date"
+                                value={expectedCompletionDate}
+                                onChange={(e) => setExpectedCompletionDate(e.target.value)}
+                                className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
+                            />
                         </div>
 
                         {newStatus === "Dispatched" && (
@@ -700,7 +849,7 @@ export default function ManufacturingOrderListPage() {
                                 onClick={submitStatusUpdate}
                                 className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition font-semibold"
                             >
-                                Update
+                                Update Status
                             </button>
                         </div>
                     </div>
