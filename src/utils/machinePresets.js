@@ -1,5 +1,24 @@
 // Machine presets map containing automatic default specifications for machine models
 export const DEFAULT_MACHINE_PRESETS = {
+    "CHAFF CUTTER": {
+        inputType: "Both",
+        cropName: "Fodder / Straw / Paddy",
+        outputSize: "Cut Chaff",
+        driveType: "Tractor",
+        powerHP: 35,
+        wheelSize: "12mm",
+        bladeSize: "High-Carbon Chaff Blade",
+        bladeUnits: 4,
+        joint: "2 Joints",
+        tyre: "6.00-16",
+        conveyorLength: "12 feet",
+        boomHeight: "10 feet",
+        customization: "Heavy duty body with high output capacity",
+        accessories: [
+            { name: "Regular Tool kit", quantity: 1 },
+            { name: "Blades", quantity: 2 }
+        ]
+    },
     "CHAMPION MODEL": {
         inputType: "Both",
         cropName: "Wheat / Paddy / Maize",
@@ -60,281 +79,179 @@ export const DEFAULT_MACHINE_PRESETS = {
             { name: "Regular Tool kit", quantity: 1 }
         ]
     },
-    "SONA MODEL (WITH ELEVATOR)": {
-        inputType: "Both",
-        cropName: "Wheat / Paddy",
-        outputSize: "Medium",
+    "THRESHER": {
+        noOfFans: "3 Fans",
+        drumSize: "36 Inch",
+        netType: "Heavy Duty Sieve Net",
         driveType: "Tractor",
-        powerHP: 25,
-        wheelSize: "12mm",
-        bladeSize: "Standard Chaff Blade",
-        bladeUnits: 4,
-        joint: "2 Joints",
+        powerHP: 35,
+        customization: "Multi-crop threshing drum system",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
+    },
+    "STRAW BLOWER": {
+        totalPipe: "2 Pipes (50 Ft)",
         tyre: "7.50-16",
-        conveyorLength: "15 feet",
-        boomHeight: "12 feet",
-        bucketSize: "Large",
-        customization: "Equipped with automatic elevator loading system",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 },
-            { name: "Pipe 8 inch", quantity: 1 }
-        ]
-    },
-    "SONA CUM CHAFF CUTTER MODEL": {
-        inputType: "Both",
-        cropName: "Fodder / Paddy / Wheat",
-        outputSize: "Adjustable",
         driveType: "Tractor",
-        powerHP: 20,
-        wheelSize: "10mm",
-        bladeSize: "Multi-Crop Blade",
-        bladeUnits: 4,
-        joint: "2 Joints",
-        tyre: "6.00-16",
-        conveyorLength: "10 feet",
-        boomHeight: "8 feet",
-        bucketSize: "Medium",
-        customization: "Dual purpose thresher cum chaff cutter",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 },
-            { name: "Blades", quantity: 2 }
-        ]
+        powerHP: 45,
+        customization: "High power straw blower with extended chute",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
     },
-    "MINI SONA CUM CHAFF CUTTER MODEL": {
-        inputType: "Dry",
-        cropName: "Green / Dry Fodder",
-        outputSize: "Fine",
-        driveType: "Motor",
-        powerHP: 7.5,
-        wheelSize: "8mm",
-        bladeSize: "Standard Chaff Blade",
-        bladeUnits: 2,
-        joint: "2 Joints",
-        tyre: "6.00-16",
-        conveyorLength: "10 feet",
-        boomHeight: "8 feet",
-        bucketSize: "Small",
-        customization: "Compact size ideal for small scale farms",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 }
-        ]
-    },
-    "LITTLE TIGER MODEL": {
-        inputType: "Dry",
-        cropName: "Wheat / Fodder",
-        outputSize: "Standard",
-        driveType: "Motor",
-        powerHP: 5,
-        wheelSize: "8mm",
-        bladeSize: "Standard Chaff Blade",
-        bladeUnits: 2,
-        joint: "2 Joints",
-        bucketSize: "Small",
-        customization: "Portable mini model with low energy consumption",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 }
-        ]
-    },
-    "HYDRAULIC CHAFF CUTTER MODEL": {
-        inputType: "Moist",
-        cropName: "Green Fodder / Sugarcane tops",
-        outputSize: "Fine",
+    "DISC HARROW": {
+        noOfDisc: "16 Discs",
+        discSize: "22 Inch",
+        discType: "Plain & Notched",
+        color: "Mahaveer Red / Green",
         driveType: "Tractor",
-        powerHP: 30,
-        wheelSize: "12mm",
-        bladeSize: "High-Carbon Chaff Blade",
-        bladeUnits: 4,
-        joint: "3 Joints",
-        tyre: "7.50-16",
-        conveyorLength: "12 feet",
-        boomHeight: "10 feet",
-        bucketSize: "Large",
-        customization: "Hydraulic feed system for effortless operation",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 },
-            { name: "Grinding motor", quantity: 1 }
-        ]
+        powerHP: 45,
+        customization: "Heavy frame mounted disc harrow",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
     },
-    "BIG STRAW BLOWER TRACTOR (CATTLE FEEDER)": {
-        inputType: "Dry",
-        cropName: "Straw / Cattle Feed",
-        outputSize: "Coarse",
+    "PLOUGH": {
+        noOfDisc: "3 Discs",
+        discType: "Curved Hydraulic",
+        discThickness: "10mm",
+        color: "Mahaveer Blue",
         driveType: "Tractor",
         powerHP: 50,
-        wheelSize: "16mm",
-        bladeSize: "High-Carbon Chaff Blade",
-        bladeUnits: 6,
-        joint: "4 Joints",
-        tyre: "9.00-16",
-        conveyorLength: "18 feet",
-        boomHeight: "14 feet",
-        bucketSize: "Large",
-        customization: "High power straw blower with extended reach chute",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 },
-            { name: "Pipe 8 inch", quantity: 2 }
-        ]
+        customization: "Reversible hydraulic plough mechanism",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
     },
-    "MULTI THRESHER CUM": {
-        inputType: "Both",
-        cropName: "Multi-Crop (Wheat, Gram, Mustard, Soybean)",
-        outputSize: "Cleaned Grain",
+    "SPRAY PUMP": {
+        pipeLength: "100 Meter",
+        tankCapacity: "500 Litres",
+        noOfGun: "2 Guns",
+        driveType: "Tractor PTO / Engine",
+        powerHP: 10,
+        customization: "Heavy duty brass nozzle spray pump system",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
+    },
+    "POST HOLE DIGGER": {
+        bitLength: "3 Feet",
+        bitWidth: "9 Inch",
         driveType: "Tractor",
         powerHP: 35,
-        wheelSize: "12mm",
-        bladeSize: "Multi-Crop Blade",
-        bladeUnits: 4,
-        joint: "3 Joints",
-        tyre: "7.50-16",
-        conveyorLength: "12 feet",
-        boomHeight: "10 feet",
-        bucketSize: "Medium",
-        customization: "Multi-crop threshing with adjustable sieve screen",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 },
-            { name: "Nut Bolt", quantity: 1 }
-        ]
+        customization: "High durability auger bit system",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
     },
-    "MULTI THRESHER PADDY CUTTER": {
-        inputType: "Both",
-        cropName: "Paddy / Rice",
-        outputSize: "Clean Paddy",
+    "HYDRAULIC POST HOLE DIGGER": {
+        noOfJack: "1 Hydraulic Jack",
+        bitLength: "4 Feet",
+        bitWidth: "12 Inch",
+        driveType: "Tractor",
+        powerHP: 45,
+        customization: "Hydraulic vertical positioning jack",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
+    },
+    "BACK LOADER": {
+        jackType: "Double Hydraulic Cylinder",
+        bucketSize: "Medium (0.5 Cu.m)",
+        driveType: "Tractor",
+        powerHP: 50,
+        customization: "Rear tractor mounted back loader attachment",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
+    },
+    "ROTAVATOR": {
+        width: "6 Feet",
+        noOfBlades: "42 Blades",
+        sideDisc: "Yes (Single Side Disc)",
         driveType: "Tractor",
         powerHP: 40,
-        wheelSize: "12mm",
-        bladeSize: "Multi-Crop Blade",
-        bladeUnits: 4,
-        joint: "3 Joints",
-        tyre: "7.50-16",
-        conveyorLength: "15 feet",
-        boomHeight: "10 feet",
-        bucketSize: "Medium",
-        customization: "Specially designed rotor for efficient paddy threshing",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 }
-        ]
+        customization: "Multi-speed gearbox rotavator with boron steel blades",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
     },
-    "SUNFLOWER THRESHER": {
-        inputType: "Dry",
-        cropName: "Sunflower Seeds",
-        outputSize: "Standard",
-        driveType: "Tractor",
-        powerHP: 30,
-        wheelSize: "10mm",
-        bladeSize: "Multi-Crop Blade",
-        bladeUnits: 4,
-        joint: "2 Joints",
-        tyre: "6.00-16",
-        conveyorLength: "10 feet",
-        boomHeight: "8 feet",
-        bucketSize: "Medium",
-        customization: "Gentle seed extraction drum mechanism",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 }
-        ]
-    },
-    "GROUNDNut THRESHER": {
-        inputType: "Dry",
-        cropName: "Groundnut",
-        outputSize: "Clean Pods",
+    "SEED DRILL": {
+        noOfHoles: "11 Holes",
+        typeOfHoles: "Adjustable Fluted Roller",
+        seedBoxType: "Double Box (Seed + Fertilizer)",
         driveType: "Tractor",
         powerHP: 35,
-        wheelSize: "12mm",
-        bladeSize: "Multi-Crop Blade",
-        bladeUnits: 4,
-        joint: "2 Joints",
-        tyre: "7.50-16",
-        conveyorLength: "12 feet",
-        boomHeight: "10 feet",
-        bucketSize: "Medium",
-        customization: "High efficiency pod separator",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 }
-        ]
+        customization: "Precision seed cum fertilizer drill",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
     },
-    "MAIZE HULLER": {
-        inputType: "Dry",
-        cropName: "Maize / Corn",
-        outputSize: "Shelled Corn",
-        driveType: "Motor",
-        powerHP: 10,
-        wheelSize: "10mm",
-        bladeSize: "Standard Chaff Blade",
-        bladeUnits: 2,
-        joint: "2 Joints",
-        bucketSize: "Small",
-        customization: "Automatic cob and seed separator",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 }
-        ]
+    "CULTIVATOR WITH SEED DRILL": {
+        noOfTynes: "9 Tynes",
+        frameSize: "75x75mm Box Frame",
+        totalWidth: "7 Feet",
+        seedBoxType: "Double Box",
+        typeOfHoles: "Adjustable Seed Metering",
+        driveType: "Tractor",
+        powerHP: 45,
+        customization: "Heavy spring loaded cultivator with automatic seed drill",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
     },
-    "WHEAT DE STONER GRADER VAC - BIG SIZE + MOTOR": {
-        inputType: "Dry",
-        cropName: "Wheat",
-        outputSize: "Graded & Destoned Wheat",
+    "CULTIVATOR": {
+        noOfTynes: "9 Tynes",
+        frameSize: "75x75mm Frame",
+        totalWidth: "7 Feet",
+        driveType: "Tractor",
+        powerHP: 35,
+        customization: "Rigid / Spring loaded cultivator tynes",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
+    },
+    "LAND LEVELER": {
+        width: "7 Feet",
+        driveType: "Tractor",
+        powerHP: 40,
+        customization: "Heavy duty leveling blade with high carbon steel cutting edge",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
+    },
+    "BAD MAKER": {
+        type: "Double Ridge Bed Maker",
+        seedBox: "Optional Fertilizer Box",
+        driveType: "Tractor",
+        powerHP: 35,
+        customization: "Adjustable ridge height bed maker",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
+    },
+    "BED MAKER": {
+        type: "Double Ridge Bed Maker",
+        seedBox: "Optional Fertilizer Box",
+        driveType: "Tractor",
+        powerHP: 35,
+        customization: "Adjustable ridge height bed maker",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
+    },
+    "TRACTOR REAPER": {
+        mountedType: "Front Mounted 1.5 Meter",
+        driveType: "Tractor PTO",
+        powerHP: 35,
+        customization: "Automatic crop harvesting and side conveyor belt",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
+    },
+    "STONE CRUSHER": {
+        feederSize: "12 x 8 Inch",
+        outputSize: "10-20mm Aggregate",
+        driveType: "Motor / Tractor",
+        powerHP: 25,
+        customization: "Manganese steel jaw crusher plates",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
+    },
+    "WOOD SPLITTER": {
+        model: "Hydraulic 20 Ton",
+        woodSize: "24 Inch Length",
+        craneSystem: "Hydraulic Lifting Crane",
+        driveType: "Tractor PTO / Motor",
+        powerHP: 15,
+        customization: "Dual action hydraulic cylinder wood log splitter",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
+    },
+    "SAW DUST MACHINE": {
+        bladeType: "Multi Tooth Carbide Blade",
+        motorPower: "15 HP Motor",
+        outputSize: "Fine Sawdust Powder",
         driveType: "Motor",
         powerHP: 15,
-        wheelSize: "12mm",
-        bladeSize: "Standard Chaff Blade",
-        bladeUnits: 4,
-        joint: "2 Joints",
-        bucketSize: "Large",
-        customization: "Heavy duty vacuum suction for stone and dust removal",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 },
-            { name: "Grinding motor", quantity: 1 }
-        ]
+        customization: "High speed wood chipper & sawdust pulverizer",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
     },
-    "WHEAT DE STONER GRADER VAC - BIG SIZE + TRACTOR": {
-        inputType: "Dry",
-        cropName: "Wheat",
-        outputSize: "Graded & Destoned Wheat",
-        driveType: "Tractor",
-        powerHP: 35,
-        wheelSize: "12mm",
-        bladeSize: "Standard Chaff Blade",
-        bladeUnits: 4,
-        joint: "3 Joints",
-        tyre: "7.50-16",
-        conveyorLength: "12 feet",
-        boomHeight: "10 feet",
-        bucketSize: "Large",
-        customization: "Tractor PTO driven heavy duty destoner vacuum",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 }
-        ]
-    },
-    "WHEAT DE STONER GRADER VAC - MEDIUM SIZE + MOTOR": {
-        inputType: "Dry",
-        cropName: "Wheat",
-        outputSize: "Graded Wheat",
+    "HAMMER MILL": {
+        model: "HM-40 Heavy Duty",
+        outputSize: "Fine Feed Powder",
+        motorPower: "10 HP Motor",
         driveType: "Motor",
         powerHP: 10,
-        wheelSize: "10mm",
-        bladeSize: "Standard Chaff Blade",
-        bladeUnits: 2,
-        joint: "2 Joints",
-        bucketSize: "Medium",
-        customization: "Medium capacity double blower destoner",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 }
-        ]
-    },
-    "CHAFF CUTTER": {
-        inputType: "Both",
-        cropName: "Fodder / Straw",
-        outputSize: "Cut Chaff",
-        driveType: "Motor",
-        powerHP: 5,
-        wheelSize: "8mm",
-        bladeSize: "Standard Chaff Blade",
-        bladeUnits: 2,
-        joint: "2 Joints",
-        bucketSize: "Small",
-        customization: "Standard electric chaff cutter",
-        accessories: [
-            { name: "Regular Tool kit", quantity: 1 }
-        ]
+        customization: "Hardened steel hammers with inter-changeable sieves",
+        accessories: [{ name: "Regular Tool kit", quantity: 1 }]
     }
 };
 
@@ -345,14 +262,15 @@ export const DEFAULT_MACHINE_PRESETS = {
 export function getMachinePresetDetails(machineName) {
     if (!machineName) return null;
 
-    // Direct match
-    let preset = DEFAULT_MACHINE_PRESETS[machineName];
+    const normalized = machineName.trim().toUpperCase();
 
-    // Case-insensitive fallback match if direct match is not found
+    // 1. Direct match
+    let preset = DEFAULT_MACHINE_PRESETS[normalized];
+
+    // 2. Case-insensitive / partial match if direct match is not found
     if (!preset) {
-        const normalized = machineName.trim().toUpperCase();
         const foundKey = Object.keys(DEFAULT_MACHINE_PRESETS).find(
-            key => key.toUpperCase() === normalized
+            key => normalized.includes(key.toUpperCase()) || key.toUpperCase().includes(normalized)
         );
         if (foundKey) {
             preset = DEFAULT_MACHINE_PRESETS[foundKey];
@@ -362,6 +280,7 @@ export function getMachinePresetDetails(machineName) {
     if (!preset) return null;
 
     return {
+        ...preset,
         inputType: preset.inputType || "",
         cropName: preset.cropName || "",
         outputSize: preset.outputSize || "",

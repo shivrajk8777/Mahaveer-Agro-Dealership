@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import Swal from "sweetalert2";
 import { useRouter } from "next/navigation";
 import { FaPlus, FaEye, FaTimes, FaCheck, FaEdit, FaCalendarAlt } from "react-icons/fa";
+import { getProductFieldsConfig } from "@/utils/productOptionsMapping";
 
 export default function ManufacturingOrderListPage() {
     const router = useRouter();

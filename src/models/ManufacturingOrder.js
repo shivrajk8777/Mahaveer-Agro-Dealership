@@ -30,27 +30,16 @@ const ManufacturingOrderSchema = new mongoose.Schema(
         machines: {
             type: [
                 {
-                    // Machine Details
+                    // Common Machine Details
                     machineName: {
                         type: String,
                         required: true,
-                    },
-                    inputType: {
-                        type: String,
-                    },
-                    cropName: {
-                        type: String,
                     },
                     quantity: {
                         type: Number,
                         required: true,
                         min: 1,
                     },
-                    outputSize: {
-                        type: String,
-                    },
-
-                    // Technical Details
                     driveType: {
                         type: String,
                     },
@@ -58,38 +47,9 @@ const ManufacturingOrderSchema = new mongoose.Schema(
                         type: Number,
                         min: 0,
                     },
-                    wheelSize: {
-                        type: String,
-                    },
-                    bladeSize: {
-                        type: String,
-                    },
-                    bladeUnits: {
-                        type: Number,
-                        min: 0,
-                    },
-                    joint: {
-                        type: String,
-                    },
-                    tyre: {
-                        type: String,
-                    },
-                    conveyorLength: {
-                        type: String,
-                    },
-                    boomHeight: {
-                        type: String,
-                    },
-                    bucketSize: {
-                        type: String,
-                    },
-
-                    // Customization
                     customization: {
                         type: String,
                     },
-
-                    // Accessories for this machine
                     accessories: {
                         type: [
                             {
@@ -106,6 +66,70 @@ const ManufacturingOrderSchema = new mongoose.Schema(
                         ],
                         default: [],
                     },
+
+                    // Product-Specific Specifications (PDF list)
+                    inputType: { type: String },
+                    cropName: { type: String },
+                    outputSize: { type: String },
+                    wheelSize: { type: String },
+                    bladeSize: { type: String },
+                    bladeUnits: { type: Number, min: 0 },
+                    joint: { type: String },
+                    tyre: { type: String },
+                    conveyorLength: { type: String },
+                    boomHeight: { type: String },
+                    bucketSize: { type: String },
+
+                    noOfFans: { type: String },
+                    drumSize: { type: String },
+                    netType: { type: String },
+
+                    totalPipe: { type: String },
+
+                    noOfDisc: { type: String },
+                    discSize: { type: String },
+                    discType: { type: String },
+                    color: { type: String },
+                    discThickness: { type: String },
+
+                    pipeLength: { type: String },
+                    tankCapacity: { type: String },
+                    noOfGun: { type: String },
+
+                    bitLength: { type: String },
+                    bitWidth: { type: String },
+                    noOfJack: { type: String },
+
+                    jackType: { type: String },
+
+                    width: { type: String },
+                    noOfBlades: { type: String },
+                    sideDisc: { type: String },
+
+                    noOfHoles: { type: String },
+                    typeOfHoles: { type: String },
+                    seedBoxType: { type: String },
+
+                    noOfTynes: { type: String },
+                    frameSize: { type: String },
+                    totalWidth: { type: String },
+
+                    type: { type: String },
+                    seedBox: { type: String },
+
+                    mountedType: { type: String },
+
+                    feederSize: { type: String },
+
+                    model: { type: String },
+                    woodSize: { type: String },
+                    craneSystem: { type: String },
+
+                    bladeType: { type: String },
+                    motorPower: { type: String },
+
+                    image: { type: String },
+                    productSpecs: { type: mongoose.Schema.Types.Mixed },
                 },
             ],
             default: [],
@@ -118,58 +142,23 @@ const ManufacturingOrderSchema = new mongoose.Schema(
         },
 
         // ========== LEGACY FIELDS (For backward compatibility) ==========
-        // These fields are kept for old orders that have single machine data
-        machineName: {
-            type: String,
-        },
-        orderType: {
-            type: String,
-        },
-        inputType: {
-            type: String,
-        },
-        cropName: {
-            type: String,
-        },
-        quantity: {
-            type: Number,
-        },
-        outputSize: {
-            type: String,
-        },
-        driveType: {
-            type: String,
-        },
-        powerHP: {
-            type: Number,
-        },
-        wheelSize: {
-            type: String,
-        },
-        bladeSize: {
-            type: String,
-        },
-        bladeUnits: {
-            type: Number,
-        },
-        joint: {
-            type: String,
-        },
-        tyre: {
-            type: String,
-        },
-        conveyorLength: {
-            type: String,
-        },
-        boomHeight: {
-            type: String,
-        },
-        bucketSize: {
-            type: String,
-        },
-        customization: {
-            type: String,
-        },
+        machineName: { type: String },
+        orderType: { type: String },
+        inputType: { type: String },
+        cropName: { type: String },
+        quantity: { type: Number },
+        outputSize: { type: String },
+        driveType: { type: String },
+        powerHP: { type: Number },
+        wheelSize: { type: String },
+        bladeSize: { type: String },
+        bladeUnits: { type: Number },
+        joint: { type: String },
+        tyre: { type: String },
+        conveyorLength: { type: String },
+        boomHeight: { type: String },
+        bucketSize: { type: String },
+        customization: { type: String },
         accessories: {
             type: [
                 {
@@ -221,39 +210,9 @@ const ManufacturingOrderSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
-// Virtual to check if this is a legacy single-machine order
 ManufacturingOrderSchema.virtual("isLegacyOrder").get(function () {
     return !this.machines || this.machines.length === 0;
 });
-
-// Method to convert legacy order to new format
-ManufacturingOrderSchema.methods.toLegacyFormat = function () {
-    if (this.isLegacyOrder) {
-        return this;
-    }
-    // Return first machine data for backward compatibility
-    const firstMachine = this.machines[0];
-    return {
-        ...this.toObject(),
-        machineName: firstMachine.machineName,
-        inputType: firstMachine.inputType,
-        cropName: firstMachine.cropName,
-        quantity: firstMachine.quantity,
-        outputSize: firstMachine.outputSize,
-        driveType: firstMachine.driveType,
-        powerHP: firstMachine.powerHP,
-        wheelSize: firstMachine.wheelSize,
-        bladeSize: firstMachine.bladeSize,
-        bladeUnits: firstMachine.bladeUnits,
-        joint: firstMachine.joint,
-        tyre: firstMachine.tyre,
-        conveyorLength: firstMachine.conveyorLength,
-        boomHeight: firstMachine.boomHeight,
-        bucketSize: firstMachine.bucketSize,
-        customization: firstMachine.customization,
-        accessories: firstMachine.accessories,
-    };
-};
 
 export default mongoose.models.ManufacturingOrder ||
     mongoose.model("ManufacturingOrder", ManufacturingOrderSchema);
