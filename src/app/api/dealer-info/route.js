@@ -47,6 +47,7 @@ export async function GET(request) {
     const search = searchParams.get('search') || '';
     const state = searchParams.get('state') || '';
     const city = searchParams.get('city') || '';
+    const statusFilter = searchParams.get('status') || '';
     const page = parseInt(searchParams.get('page')) || 1;
     const limit = parseInt(searchParams.get('limit')) || 10;
     const skip = (page - 1) * limit;
@@ -55,6 +56,10 @@ export async function GET(request) {
     const query = { isActive: true };
     if (!isAdmin && !hasShowAllPermission) {
       query.collectedBy = decoded.id;
+    }
+
+    if (statusFilter && statusFilter !== 'All') {
+      query.status = statusFilter;
     }
 
     if (search) {
@@ -74,6 +79,7 @@ export async function GET(request) {
     }
 
     // Fetch dealer information with population & pagination
+    // Sort Active dealers first ('Active' < 'Inactive' in ascending sort), then newest first
     const dealerInfos = await DealerInfo.find(query)
       .populate({
         path: 'collectedBy',
@@ -83,7 +89,7 @@ export async function GET(request) {
         path: 'updatedBy',
         select: 'name email firstName lastName'
       })
-      .sort({ createdAt: -1 })
+      .sort({ status: 1, createdAt: -1 })
       .skip(skip)
       .limit(limit)
       .lean();

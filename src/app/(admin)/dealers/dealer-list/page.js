@@ -33,6 +33,7 @@ export default function DealerListPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [stateFilter, setStateFilter] = useState('');
   const [cityFilter, setCityFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [selectedDealer, setSelectedDealer] = useState(null);
   const [showViewModal, setShowViewModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -64,7 +65,7 @@ export default function DealerListPage() {
 
   useEffect(() => {
     fetchDealerInfos();
-  }, [searchTerm, stateFilter, cityFilter, currentPage]);
+  }, [searchTerm, stateFilter, cityFilter, statusFilter, currentPage]);
 
   const fetchDealerInfos = async () => {
     try {
@@ -77,6 +78,7 @@ export default function DealerListPage() {
       if (searchTerm) params.append('search', searchTerm);
       if (stateFilter) params.append('state', stateFilter);
       if (cityFilter) params.append('city', cityFilter);
+      if (statusFilter) params.append('status', statusFilter);
 
       const response = await fetch(`/api/dealer-info?${params.toString()}`, {
         headers: {
@@ -148,10 +150,8 @@ export default function DealerListPage() {
 
       const data = await response.json();
       if (data.success) {
-        // Update local state to avoid full re-fetch
-        setDealerInfos(dealerInfos.map(d => 
-          d._id === dealer._id ? { ...d, status: newStatus } : d
-        ));
+        // Re-fetch to immediately re-order list with Active dealers on top
+        fetchDealerInfos();
       } else {
         alert(data.message || 'Failed to update status');
       }
@@ -175,7 +175,7 @@ export default function DealerListPage() {
 
       {/* Filters */}
       <div className="bg-white rounded-lg shadow-md p-4 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <input
             type="text"
             placeholder="Search by shop name, owner, or mobile..."
@@ -206,6 +206,18 @@ export default function DealerListPage() {
             }}
             className="border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
           />
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white font-medium text-gray-700"
+          >
+            <option value="">All Status (Active First)</option>
+            <option value="Active">Active Only</option>
+            <option value="Inactive">Inactive Only</option>
+          </select>
         </div>
       </div>
 
