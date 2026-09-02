@@ -4,6 +4,7 @@ import ManufacturingOrder from "@/models/ManufacturingOrder";
 import User from "@/models/User";
 import EmployeeRole from "@/models/EmployeeRole";
 import { verifyJwt } from "@/lib/jwt";
+import { transporter } from "@/lib/nodemailer";
 
 export async function POST(request) {
     try {
@@ -68,6 +69,140 @@ export async function POST(request) {
         });
 
         await newOrder.save();
+
+        // Send Email Notification using environment variables
+        try {
+            const senderEmail = process.env.EMAIL_USER || "info@mahaveeragroexports.com";
+            const recipientEmail = process.env.MANUFACTURING_NOTIFICATION_EMAIL || "sales@mahaveeragro.in";
+
+            const machinesListHtml = (machines || []).map((m, idx) => `
+                <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin-bottom: 16px;">
+                    <h4 style="margin: 0 0 10px 0; color: #1e3a8a; font-size: 15px; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px;">
+                        Machine #${idx + 1}: ${m.machineName} (Qty: ${m.quantity})
+                    </h4>
+                    <table style="width: 100%; border-collapse: collapse; font-size: 13px; color: #374151;">
+                        ${m.inputType ? `<tr><td style="padding: 4px 0; font-weight: 600; width: 40%;">Input Type:</td><td>${m.inputType}</td></tr>` : ''}
+                        ${m.cropName ? `<tr><td style="padding: 4px 0; font-weight: 600;">Crop Name:</td><td>${m.cropName}</td></tr>` : ''}
+                        ${m.outputSize ? `<tr><td style="padding: 4px 0; font-weight: 600;">Output Size:</td><td>${m.outputSize}</td></tr>` : ''}
+                        ${m.driveType ? `<tr><td style="padding: 4px 0; font-weight: 600;">Drive Type:</td><td>${m.driveType}</td></tr>` : ''}
+                        ${m.powerHP ? `<tr><td style="padding: 4px 0; font-weight: 600;">Power (HP):</td><td>${m.powerHP} HP</td></tr>` : ''}
+                        ${m.wheelSize ? `<tr><td style="padding: 4px 0; font-weight: 600;">Wheel Size:</td><td>${m.wheelSize}</td></tr>` : ''}
+                        ${m.bladeSize ? `<tr><td style="padding: 4px 0; font-weight: 600;">Blade Size:</td><td>${m.bladeSize}</td></tr>` : ''}
+                        ${m.bladeUnits ? `<tr><td style="padding: 4px 0; font-weight: 600;">Blade Units:</td><td>${m.bladeUnits}</td></tr>` : ''}
+                        ${m.joint ? `<tr><td style="padding: 4px 0; font-weight: 600;">Joint:</td><td>${m.joint}</td></tr>` : ''}
+                        ${m.tyre ? `<tr><td style="padding: 4px 0; font-weight: 600;">Tyre:</td><td>${m.tyre}</td></tr>` : ''}
+                        ${m.conveyorLength ? `<tr><td style="padding: 4px 0; font-weight: 600;">Conveyor Length:</td><td>${m.conveyorLength}</td></tr>` : ''}
+                        ${m.boomHeight ? `<tr><td style="padding: 4px 0; font-weight: 600;">Boom Height:</td><td>${m.boomHeight}</td></tr>` : ''}
+                        ${m.bucketSize ? `<tr><td style="padding: 4px 0; font-weight: 600;">Bucket Size:</td><td>${m.bucketSize}</td></tr>` : ''}
+                        ${m.customization ? `<tr><td style="padding: 4px 0; font-weight: 600;">Customization:</td><td>${m.customization}</td></tr>` : ''}
+                    </table>
+                    ${m.accessories && m.accessories.length > 0 ? `
+                        <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #d1d5db;">
+                            <strong style="font-size: 12px; color: #4b5563;">Accessories:</strong>
+                            <ul style="margin: 4px 0 0 0; padding-left: 20px; font-size: 12px; color: #374151;">
+                                ${m.accessories.map(acc => `<li>${acc.name} (Qty: ${acc.quantity || 1})</li>`).join('')}
+                            </ul>
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+
+            const formattedDate = date ? new Date(date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : new Date().toLocaleDateString('en-IN');
+
+            const mailOptions = {
+                from: `"Mahaveer Agro" <${senderEmail}>`,
+                to: recipientEmail,
+                subject: `New Manufacturing Order Created - ${agentName} (${formattedDate})`,
+                html: `
+                    <div style="font-family: Arial, sans-serif; max-width: 650px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; background: #ffffff;">
+                        <div style="background: linear-gradient(135deg, #16a34a 0%, #15803d 100%); color: white; padding: 24px; text-align: center;">
+                            <h1 style="margin: 0; font-size: 22px; font-weight: bold;">Mahaveer Agro</h1>
+                            <p style="margin: 6px 0 0 0; font-size: 14px; opacity: 0.9;">New Manufacturing Order Notification</p>
+                        </div>
+
+                        <div style="padding: 24px;">
+                            <div style="background: #f0fdf4; border-left: 4px solid #16a34a; padding: 16px; border-radius: 6px; margin-bottom: 20px;">
+                                <h3 style="margin: 0 0 6px 0; color: #166534; font-size: 16px;">Order Overview</h3>
+                                <p style="margin: 0; color: #15803d; font-size: 13px;">A new manufacturing order has been created in the system.</p>
+                            </div>
+
+                            <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 14px;">
+                                <tr>
+                                    <td style="padding: 8px 12px; background: #f9fafb; font-weight: bold; width: 35%; border: 1px solid #e5e7eb;">Agent Name</td>
+                                    <td style="padding: 8px 12px; border: 1px solid #e5e7eb;">${agentName || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 8px 12px; background: #f9fafb; font-weight: bold; border: 1px solid #e5e7eb;">Sales Person</td>
+                                    <td style="padding: 8px 12px; border: 1px solid #e5e7eb;">${salesPersonName || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 8px 12px; background: #f9fafb; font-weight: bold; border: 1px solid #e5e7eb;">Contact Number</td>
+                                    <td style="padding: 8px 12px; border: 1px solid #e5e7eb;">${contactNumber || 'N/A'}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 8px 12px; background: #f9fafb; font-weight: bold; border: 1px solid #e5e7eb;">Order Date</td>
+                                    <td style="padding: 8px 12px; border: 1px solid #e5e7eb;">${formattedDate}</td>
+                                </tr>
+                                ${customerDetail?.name ? `
+                                    <tr>
+                                        <td style="padding: 8px 12px; background: #f9fafb; font-weight: bold; border: 1px solid #e5e7eb;">Customer Name</td>
+                                        <td style="padding: 8px 12px; border: 1px solid #e5e7eb;">${customerDetail.name}</td>
+                                    </tr>
+                                ` : ''}
+                                ${customerDetail?.phone ? `
+                                    <tr>
+                                        <td style="padding: 8px 12px; background: #f9fafb; font-weight: bold; border: 1px solid #e5e7eb;">Customer Phone</td>
+                                        <td style="padding: 8px 12px; border: 1px solid #e5e7eb;">${customerDetail.phone}</td>
+                                    </tr>
+                                ` : ''}
+                                ${customerDetail?.address ? `
+                                    <tr>
+                                        <td style="padding: 8px 12px; background: #f9fafb; font-weight: bold; border: 1px solid #e5e7eb;">Delivery Address</td>
+                                        <td style="padding: 8px 12px; border: 1px solid #e5e7eb;">${customerDetail.address}</td>
+                                    </tr>
+                                ` : ''}
+                                ${customerDetail?.transport ? `
+                                    <tr>
+                                        <td style="padding: 8px 12px; background: #f9fafb; font-weight: bold; border: 1px solid #e5e7eb;">Transport Detail</td>
+                                        <td style="padding: 8px 12px; border: 1px solid #e5e7eb;">${customerDetail.transport}</td>
+                                    </tr>
+                                ` : ''}
+                                ${customerDetail?.totalAmount ? `
+                                    <tr>
+                                        <td style="padding: 8px 12px; background: #f9fafb; font-weight: bold; border: 1px solid #e5e7eb;">Total Amount</td>
+                                        <td style="padding: 8px 12px; border: 1px solid #e5e7eb;">₹${customerDetail.totalAmount}</td>
+                                    </tr>
+                                ` : ''}
+                                ${customerDetail?.advanceAmount ? `
+                                    <tr>
+                                        <td style="padding: 8px 12px; background: #f9fafb; font-weight: bold; border: 1px solid #e5e7eb;">Advance Payment</td>
+                                        <td style="padding: 8px 12px; border: 1px solid #e5e7eb;">₹${customerDetail.advanceAmount}</td>
+                                    </tr>
+                                ` : ''}
+                                ${customerDetail?.dueAmount ? `
+                                    <tr>
+                                        <td style="padding: 8px 12px; background: #f9fafb; font-weight: bold; border: 1px solid #e5e7eb;">Due Balance</td>
+                                        <td style="padding: 8px 12px; border: 1px solid #e5e7eb;">₹${customerDetail.dueAmount}</td>
+                                    </tr>
+                                ` : ''}
+                            </table>
+
+                            <h3 style="color: #1e293b; font-size: 16px; margin-bottom: 12px;">Machine Specifications (${machines.length})</h3>
+                            ${machinesListHtml}
+                        </div>
+
+                        <div style="background: #f8fafc; padding: 16px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0;">
+                            © ${new Date().getFullYear()} Mahaveer Agro. Automated Notification System.
+                        </div>
+                    </div>
+                `,
+            };
+
+            await transporter.sendMail(mailOptions);
+            console.log(`✅ Manufacturing order notification email sent to ${recipientEmail}`);
+        } catch (emailErr) {
+            console.error("❌ Error sending manufacturing order email:", emailErr);
+        }
 
         return NextResponse.json({
             success: true,
@@ -173,7 +308,7 @@ export async function PUT(request) {
             if (order.isOrderAccepted) {
                 return NextResponse.json({ success: false, message: "Order is already accepted" }, { status: 400 });
             }
-            
+
             const { expectedCompletionDate, acceptanceRemarks } = updateFields;
             if (!expectedCompletionDate) {
                 return NextResponse.json({ success: false, message: "Expected completion date is required to accept order" }, { status: 400 });

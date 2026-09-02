@@ -656,79 +656,46 @@ export default function ManufacturingOrderListPage() {
                                                         )}
                                                     </div>
 
-                                                    {/* Machine Details */}
-                                                    <div className="bg-green-50 p-3 rounded-lg mb-3">
-                                                        <p className="text-xs font-bold text-green-700 mb-2">Machine Details</p>
-                                                        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-                                                            <div>
-                                                                <p className="text-xs text-gray-600">Name</p>
-                                                                <p className="font-semibold">{machine.machineName}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-xs text-gray-600">Input Type</p>
-                                                                <p className="font-semibold">{machine.inputType || "-"}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-xs text-gray-600">Crop Name</p>
-                                                                <p className="font-semibold">{machine.cropName || "-"}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-xs text-gray-600">Quantity</p>
-                                                                <p className="font-semibold">{machine.quantity}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-xs text-gray-600">Output Size</p>
-                                                                <p className="font-semibold">{machine.outputSize || "-"}</p>
-                                                            </div>
-                                                        </div>
-                                                    </div>
+                                                     {/* Machine Details & Specific Specs */}
+                                                     {(() => {
+                                                         const dynamicFields = getProductFieldsConfig(machine.machineName);
+                                                         return (
+                                                             <div className="bg-green-50 p-3 rounded-lg mb-3">
+                                                                 <p className="text-xs font-bold text-green-700 mb-2">Machine Specifications</p>
+                                                                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+                                                                     <div>
+                                                                         <p className="text-xs text-gray-600">Name</p>
+                                                                         <p className="font-semibold">{machine.machineName}</p>
+                                                                     </div>
+                                                                     <div>
+                                                                         <p className="text-xs text-gray-600">Quantity</p>
+                                                                         <p className="font-semibold">{machine.quantity}</p>
+                                                                     </div>
+                                                                     {dynamicFields.map((field) => (
+                                                                         <div key={field.key}>
+                                                                             <p className="text-xs text-gray-600">{field.label}</p>
+                                                                             <p className="font-semibold">{machine[field.key] || "-"}</p>
+                                                                         </div>
+                                                                     ))}
+                                                                 </div>
+                                                             </div>
+                                                         );
+                                                     })()}
 
-                                                    {/* Technical Specs */}
-                                                    <div className="bg-orange-50 p-3 rounded-lg mb-3">
-                                                        <p className="text-xs font-bold text-orange-700 mb-2">Technical Specifications</p>
-                                                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
-                                                            <div>
-                                                                <p className="text-gray-600">Drive Type</p>
-                                                                <p className="font-semibold">{machine.driveType || "-"}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-gray-600">Power (HP)</p>
-                                                                <p className="font-semibold">{machine.powerHP || "-"}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-gray-600">Wheel Size</p>
-                                                                <p className="font-semibold">{machine.wheelSize || "-"}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-gray-600">Blade Size</p>
-                                                                <p className="font-semibold">{machine.bladeSize || "-"}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-gray-600">Blade Units</p>
-                                                                <p className="font-semibold">{machine.bladeUnits || "-"}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-gray-600">Joint</p>
-                                                                <p className="font-semibold">{machine.joint || "-"}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-gray-600">Tyre</p>
-                                                                <p className="font-semibold">{machine.tyre || "-"}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-gray-600">Conveyor</p>
-                                                                <p className="font-semibold">{machine.conveyorLength || "-"}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-gray-600">Boom Height</p>
-                                                                <p className="font-semibold">{machine.boomHeight || "-"}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-gray-600">Bucket Size</p>
-                                                                <p className="font-semibold">{machine.bucketSize || "-"}</p>
-                                                            </div>
-                                                        </div>
-                                                    </div>
+                                                     {/* Technical Specs & Common Power */}
+                                                     <div className="bg-orange-50 p-3 rounded-lg mb-3">
+                                                         <p className="text-xs font-bold text-orange-700 mb-2">Technical Specs & Drive</p>
+                                                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                                                             <div>
+                                                                 <p className="text-gray-600">Drive Type</p>
+                                                                 <p className="font-semibold">{machine.driveType || "-"}</p>
+                                                             </div>
+                                                             <div>
+                                                                 <p className="text-gray-600">Power (HP)</p>
+                                                                 <p className="font-semibold">{machine.powerHP || "-"}</p>
+                                                             </div>
+                                                         </div>
+                                                     </div>
 
                                                     {/* Customization */}
                                                     {machine.customization && (
