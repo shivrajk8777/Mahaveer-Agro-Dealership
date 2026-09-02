@@ -321,6 +321,41 @@ export default function ManufacturingSettingsPage() {
         }
     };
 
+    // Helper to sanitize default spec values in Tab 1 based on active allowedOptions in Tab 2
+    const sanitizeSpecFormDefaults = (form, globalSettings) => {
+        const allowed = form.allowedOptions || {};
+
+        const sanitizeField = (fieldValue, categoryKey) => {
+            const allowedList = (allowed[categoryKey] !== undefined ? allowed[categoryKey] : (globalSettings[categoryKey] || []))
+                .filter((opt) => (globalSettings[categoryKey] || []).includes(opt));
+
+            if (allowedList.length === 0) return "";
+            if (fieldValue && allowedList.includes(fieldValue)) return fieldValue;
+            if (allowedList.length === 1) return allowedList[0];
+            return "";
+        };
+
+        const sanitizedAccs = (form.accessories || []).filter((acc) => {
+            const allowedAccs = (allowed.accessories !== undefined ? allowed.accessories : (globalSettings.accessories || []))
+                .filter((opt) => (globalSettings.accessories || []).includes(opt));
+            return acc.name && allowedAccs.includes(acc.name);
+        });
+
+        return {
+            ...form,
+            inputType: sanitizeField(form.inputType, "inputTypes"),
+            driveType: sanitizeField(form.driveType, "driveTypes"),
+            bucketSize: sanitizeField(form.bucketSize, "bucketSizes"),
+            wheelSize: sanitizeField(form.wheelSize, "cuttingWheelThickness"),
+            bladeSize: sanitizeField(form.bladeSize, "blades"),
+            joint: sanitizeField(form.joint, "joints"),
+            tyre: sanitizeField(form.tyre, "tyres"),
+            conveyorLength: sanitizeField(form.conveyorLength, "conveyorLengths"),
+            boomHeight: sanitizeField(form.boomHeight, "boomHeights"),
+            accessories: sanitizedAccs,
+        };
+    };
+
     // Open Modal to Configure Specs, Image & Allowed Options for a Machine
     const openMachineSpecModal = (machineName) => {
         setActiveMachineModal(machineName);
@@ -331,7 +366,20 @@ export default function ManufacturingSettingsPage() {
 
         const existingAllowed = existingSpecs.allowedOptions || {};
 
-        setMachineSpecForm({
+        const initialAllowedOptions = {
+            inputTypes: existingAllowed.inputTypes !== undefined ? existingAllowed.inputTypes.filter(opt => settings.inputTypes.includes(opt)) : [...settings.inputTypes],
+            driveTypes: existingAllowed.driveTypes !== undefined ? existingAllowed.driveTypes.filter(opt => settings.driveTypes.includes(opt)) : [...settings.driveTypes],
+            bucketSizes: existingAllowed.bucketSizes !== undefined ? existingAllowed.bucketSizes.filter(opt => settings.bucketSizes.includes(opt)) : [...settings.bucketSizes],
+            cuttingWheelThickness: existingAllowed.cuttingWheelThickness !== undefined ? existingAllowed.cuttingWheelThickness.filter(opt => settings.cuttingWheelThickness.includes(opt)) : [...settings.cuttingWheelThickness],
+            blades: existingAllowed.blades !== undefined ? existingAllowed.blades.filter(opt => settings.blades.includes(opt)) : [...settings.blades],
+            joints: existingAllowed.joints !== undefined ? existingAllowed.joints.filter(opt => settings.joints.includes(opt)) : [...settings.joints],
+            tyres: existingAllowed.tyres !== undefined ? existingAllowed.tyres.filter(opt => settings.tyres.includes(opt)) : [...settings.tyres],
+            conveyorLengths: existingAllowed.conveyorLengths !== undefined ? existingAllowed.conveyorLengths.filter(opt => settings.conveyorLengths.includes(opt)) : [...settings.conveyorLengths],
+            boomHeights: existingAllowed.boomHeights !== undefined ? existingAllowed.boomHeights.filter(opt => settings.boomHeights.includes(opt)) : [...settings.boomHeights],
+            accessories: existingAllowed.accessories !== undefined ? existingAllowed.accessories.filter(opt => settings.accessories.includes(opt)) : [...settings.accessories],
+        };
+
+        const rawForm = {
             inputType: existingSpecs.inputType || "",
             cropName: existingSpecs.cropName || "",
             outputSize: existingSpecs.outputSize || "",
@@ -348,19 +396,11 @@ export default function ManufacturingSettingsPage() {
             customization: existingSpecs.customization || "",
             image: existingSpecs.image || "",
             accessories: existingSpecs.accessories ? existingSpecs.accessories.map(acc => ({ name: acc.name, quantity: acc.quantity })) : [],
-            allowedOptions: {
-                inputTypes: existingAllowed.inputTypes || [...settings.inputTypes],
-                driveTypes: existingAllowed.driveTypes || [...settings.driveTypes],
-                bucketSizes: existingAllowed.bucketSizes || [...settings.bucketSizes],
-                cuttingWheelThickness: existingAllowed.cuttingWheelThickness || [...settings.cuttingWheelThickness],
-                blades: existingAllowed.blades || [...settings.blades],
-                joints: existingAllowed.joints || [...settings.joints],
-                tyres: existingAllowed.tyres || [...settings.tyres],
-                conveyorLengths: existingAllowed.conveyorLengths || [...settings.conveyorLengths],
-                boomHeights: existingAllowed.boomHeights || [...settings.boomHeights],
-                accessories: existingAllowed.accessories || [...settings.accessories],
-            },
-        });
+            allowedOptions: initialAllowedOptions,
+        };
+
+        const sanitized = sanitizeSpecFormDefaults(rawForm, settings);
+        setMachineSpecForm(sanitized);
     };
 
     const handleSpecFormChange = (field, value) => {
@@ -391,34 +431,41 @@ export default function ManufacturingSettingsPage() {
             const newList = exists
                 ? currentList.filter(item => item !== optionValue)
                 : [...currentList, optionValue];
-            return {
+            const updatedForm = {
                 ...prev,
                 allowedOptions: {
                     ...prev.allowedOptions,
                     [categoryKey]: newList,
                 },
             };
+            return sanitizeSpecFormDefaults(updatedForm, settings);
         });
     };
 
     const handleSelectAllAllowedOptions = (categoryKey, optionsList) => {
-        setMachineSpecForm(prev => ({
-            ...prev,
-            allowedOptions: {
-                ...prev.allowedOptions,
-                [categoryKey]: [...optionsList],
-            },
-        }));
+        setMachineSpecForm(prev => {
+            const updatedForm = {
+                ...prev,
+                allowedOptions: {
+                    ...prev.allowedOptions,
+                    [categoryKey]: [...optionsList],
+                },
+            };
+            return sanitizeSpecFormDefaults(updatedForm, settings);
+        });
     };
 
     const handleDeselectAllAllowedOptions = (categoryKey) => {
-        setMachineSpecForm(prev => ({
-            ...prev,
-            allowedOptions: {
-                ...prev.allowedOptions,
-                [categoryKey]: [],
-            },
-        }));
+        setMachineSpecForm(prev => {
+            const updatedForm = {
+                ...prev,
+                allowedOptions: {
+                    ...prev.allowedOptions,
+                    [categoryKey]: [],
+                },
+            };
+            return sanitizeSpecFormDefaults(updatedForm, settings);
+        });
     };
 
     const handleSpecAccessoryChange = (accIndex, field, value) => {
@@ -839,213 +886,224 @@ export default function ManufacturingSettingsPage() {
                                     </div>
 
                                     {/* SECTION 1: BASIC SPECS */}
-                                    <div className="bg-green-50 p-4 rounded-xl border border-green-200">
-                                        <h4 className="text-sm font-bold text-green-800 mb-3 border-b border-green-200 pb-2">
-                                            1. Default Basic Specs
-                                        </h4>
-                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                            <div>
-                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Input Type</label>
-                                                <select
-                                                    value={machineSpecForm.inputType}
-                                                    onChange={(e) => handleSpecFormChange("inputType", e.target.value)}
-                                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                >
-                                                    <option value="">Select Input Type</option>
-                                                    {(machineSpecForm.allowedOptions.inputTypes.length > 0
-                                                        ? machineSpecForm.allowedOptions.inputTypes
-                                                        : settings.inputTypes
-                                                    ).map((type) => (
-                                                        <option key={type} value={type}>{type}</option>
-                                                    ))}
-                                                </select>
+                                    {(() => {
+                                        const allowedInputTypes = machineSpecForm.allowedOptions?.inputTypes ?? settings.inputTypes;
+                                        const showInputType = allowedInputTypes.length > 0;
+
+                                        return (
+                                            <div className="bg-green-50 p-4 rounded-xl border border-green-200">
+                                                <h4 className="text-sm font-bold text-green-800 mb-3 border-b border-green-200 pb-2">
+                                                    1. Default Basic Specs
+                                                </h4>
+                                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                                    {showInputType && (
+                                                        <div>
+                                                            <label className="block text-xs font-semibold text-gray-700 mb-1">Input Type</label>
+                                                            <select
+                                                                value={allowedInputTypes.includes(machineSpecForm.inputType) ? machineSpecForm.inputType : ""}
+                                                                onChange={(e) => handleSpecFormChange("inputType", e.target.value)}
+                                                                className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                            >
+                                                                <option value="">Select Input Type</option>
+                                                                {allowedInputTypes.map((type) => (
+                                                                    <option key={type} value={type}>{type}</option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+                                                    )}
+                                                    <div>
+                                                        <label className="block text-xs font-semibold text-gray-700 mb-1">Crop Name</label>
+                                                        <input
+                                                            type="text"
+                                                            value={machineSpecForm.cropName}
+                                                            onChange={(e) => handleSpecFormChange("cropName", e.target.value)}
+                                                            placeholder="E.g., Wheat / Paddy / Multi-Crop"
+                                                            className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-xs font-semibold text-gray-700 mb-1">Output Size</label>
+                                                        <input
+                                                            type="text"
+                                                            value={machineSpecForm.outputSize}
+                                                            onChange={(e) => handleSpecFormChange("outputSize", e.target.value)}
+                                                            placeholder="E.g., Fine / Standard"
+                                                            className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                        />
+                                                    </div>
+                                                </div>
                                             </div>
-                                            <div>
-                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Crop Name</label>
-                                                <input
-                                                    type="text"
-                                                    value={machineSpecForm.cropName}
-                                                    onChange={(e) => handleSpecFormChange("cropName", e.target.value)}
-                                                    placeholder="E.g., Wheat / Paddy / Multi-Crop"
-                                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                />
-                                            </div>
-                                            <div>
-                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Output Size</label>
-                                                <input
-                                                    type="text"
-                                                    value={machineSpecForm.outputSize}
-                                                    onChange={(e) => handleSpecFormChange("outputSize", e.target.value)}
-                                                    placeholder="E.g., Fine / Standard"
-                                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
+                                        );
+                                    })()}
 
                                     {/* SECTION 2: TECHNICAL SPECIFICATIONS */}
-                                    <div className="bg-orange-50 p-4 rounded-xl border border-orange-200">
-                                        <h4 className="text-sm font-bold text-orange-800 mb-3 border-b border-orange-200 pb-2">
-                                            2. Default Technical Specifications & Drive
-                                        </h4>
-                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
-                                            <div>
-                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Drive Type</label>
-                                                <select
-                                                    value={machineSpecForm.driveType}
-                                                    onChange={(e) => handleSpecFormChange("driveType", e.target.value)}
-                                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                >
-                                                    <option value="">Select Drive Type</option>
-                                                    {(machineSpecForm.allowedOptions.driveTypes.length > 0
-                                                        ? machineSpecForm.allowedOptions.driveTypes
-                                                        : settings.driveTypes
-                                                    ).map((type) => (
-                                                        <option key={type} value={type}>{type}</option>
-                                                    ))}
-                                                </select>
-                                            </div>
-                                            <div>
-                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Power (HP)</label>
-                                                <input
-                                                    type="number"
-                                                    min="0"
-                                                    value={machineSpecForm.powerHP}
-                                                    onChange={(e) => handleSpecFormChange("powerHP", e.target.value)}
-                                                    placeholder="HP"
-                                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                />
-                                            </div>
-                                            <div>
-                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Bucket Size</label>
-                                                <select
-                                                    value={machineSpecForm.bucketSize}
-                                                    onChange={(e) => handleSpecFormChange("bucketSize", e.target.value)}
-                                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                >
-                                                    <option value="">Select Bucket Size</option>
-                                                    {(machineSpecForm.allowedOptions.bucketSizes.length > 0
-                                                        ? machineSpecForm.allowedOptions.bucketSizes
-                                                        : settings.bucketSizes
-                                                    ).map((size) => (
-                                                        <option key={size} value={size}>{size}</option>
-                                                    ))}
-                                                </select>
-                                            </div>
-                                        </div>
+                                    {(() => {
+                                        const allowedDrives = machineSpecForm.allowedOptions?.driveTypes ?? settings.driveTypes;
+                                        const allowedBuckets = machineSpecForm.allowedOptions?.bucketSizes ?? settings.bucketSizes;
+                                        const allowedWheels = machineSpecForm.allowedOptions?.cuttingWheelThickness ?? settings.cuttingWheelThickness;
+                                        const allowedBlades = machineSpecForm.allowedOptions?.blades ?? settings.blades;
+                                        const allowedJoints = machineSpecForm.allowedOptions?.joints ?? settings.joints;
+                                        const allowedTyres = machineSpecForm.allowedOptions?.tyres ?? settings.tyres;
+                                        const allowedConveyors = machineSpecForm.allowedOptions?.conveyorLengths ?? settings.conveyorLengths;
+                                        const allowedBooms = machineSpecForm.allowedOptions?.boomHeights ?? settings.boomHeights;
 
-                                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                                            <div>
-                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Wheel Size</label>
-                                                <select
-                                                    value={machineSpecForm.wheelSize}
-                                                    onChange={(e) => handleSpecFormChange("wheelSize", e.target.value)}
-                                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                >
-                                                    <option value="">Select Wheel Size</option>
-                                                    {(machineSpecForm.allowedOptions.cuttingWheelThickness.length > 0
-                                                        ? machineSpecForm.allowedOptions.cuttingWheelThickness
-                                                        : settings.cuttingWheelThickness
-                                                    ).map((opt) => (
-                                                        <option key={opt} value={opt}>{opt}</option>
-                                                    ))}
-                                                </select>
-                                            </div>
-                                            <div>
-                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Blade Size</label>
-                                                <select
-                                                    value={machineSpecForm.bladeSize}
-                                                    onChange={(e) => handleSpecFormChange("bladeSize", e.target.value)}
-                                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                >
-                                                    <option value="">Select Blade Size</option>
-                                                    {(machineSpecForm.allowedOptions.blades.length > 0
-                                                        ? machineSpecForm.allowedOptions.blades
-                                                        : settings.blades
-                                                    ).map((opt) => (
-                                                        <option key={opt} value={opt}>{opt}</option>
-                                                    ))}
-                                                </select>
-                                            </div>
-                                            <div>
-                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Blade Units</label>
-                                                <input
-                                                    type="number"
-                                                    min="0"
-                                                    value={machineSpecForm.bladeUnits}
-                                                    onChange={(e) => handleSpecFormChange("bladeUnits", e.target.value)}
-                                                    placeholder="Units"
-                                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                />
-                                            </div>
-                                            <div>
-                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Joint</label>
-                                                <select
-                                                    value={machineSpecForm.joint}
-                                                    onChange={(e) => handleSpecFormChange("joint", e.target.value)}
-                                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                >
-                                                    <option value="">Select Joint</option>
-                                                    {(machineSpecForm.allowedOptions.joints.length > 0
-                                                        ? machineSpecForm.allowedOptions.joints
-                                                        : settings.joints
-                                                    ).map((opt) => (
-                                                        <option key={opt} value={opt}>{opt}</option>
-                                                    ))}
-                                                </select>
-                                            </div>
-                                            <div>
-                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Tyre</label>
-                                                <select
-                                                    value={machineSpecForm.tyre}
-                                                    onChange={(e) => handleSpecFormChange("tyre", e.target.value)}
-                                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                >
-                                                    <option value="">Select Tyre</option>
-                                                    {(machineSpecForm.allowedOptions.tyres.length > 0
-                                                        ? machineSpecForm.allowedOptions.tyres
-                                                        : settings.tyres
-                                                    ).map((opt) => (
-                                                        <option key={opt} value={opt}>{opt}</option>
-                                                    ))}
-                                                </select>
-                                            </div>
-                                            <div>
-                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Conveyor Length</label>
-                                                <select
-                                                    value={machineSpecForm.conveyorLength}
-                                                    onChange={(e) => handleSpecFormChange("conveyorLength", e.target.value)}
-                                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                >
-                                                    <option value="">Select Conveyor</option>
-                                                    {(machineSpecForm.allowedOptions.conveyorLengths.length > 0
-                                                        ? machineSpecForm.allowedOptions.conveyorLengths
-                                                        : settings.conveyorLengths
-                                                    ).map((opt) => (
-                                                        <option key={opt} value={opt}>{opt}</option>
-                                                    ))}
-                                                </select>
-                                            </div>
-                                            <div>
-                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Boom Height</label>
-                                                <select
-                                                    value={machineSpecForm.boomHeight}
-                                                    onChange={(e) => handleSpecFormChange("boomHeight", e.target.value)}
-                                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                >
-                                                    <option value="">Select Boom</option>
-                                                    {(machineSpecForm.allowedOptions.boomHeights.length > 0
-                                                        ? machineSpecForm.allowedOptions.boomHeights
-                                                        : settings.boomHeights
-                                                    ).map((opt) => (
-                                                        <option key={opt} value={opt}>{opt}</option>
-                                                    ))}
-                                                </select>
-                                            </div>
-                                        </div>
-                                    </div>
+                                        return (
+                                            <div className="bg-orange-50 p-4 rounded-xl border border-orange-200">
+                                                <h4 className="text-sm font-bold text-orange-800 mb-3 border-b border-orange-200 pb-2">
+                                                    2. Default Technical Specifications & Drive
+                                                </h4>
+                                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
+                                                    {allowedDrives.length > 0 && (
+                                                        <div>
+                                                            <label className="block text-xs font-semibold text-gray-700 mb-1">Drive Type</label>
+                                                            <select
+                                                                value={allowedDrives.includes(machineSpecForm.driveType) ? machineSpecForm.driveType : ""}
+                                                                onChange={(e) => handleSpecFormChange("driveType", e.target.value)}
+                                                                className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                            >
+                                                                <option value="">Select Drive Type</option>
+                                                                {allowedDrives.map((type) => (
+                                                                    <option key={type} value={type}>{type}</option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+                                                    )}
+                                                    <div>
+                                                        <label className="block text-xs font-semibold text-gray-700 mb-1">Power (HP)</label>
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            value={machineSpecForm.powerHP}
+                                                            onChange={(e) => handleSpecFormChange("powerHP", e.target.value)}
+                                                            placeholder="HP"
+                                                            className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                        />
+                                                    </div>
+                                                    {allowedBuckets.length > 0 && (
+                                                        <div>
+                                                            <label className="block text-xs font-semibold text-gray-700 mb-1">Bucket Size</label>
+                                                            <select
+                                                                value={allowedBuckets.includes(machineSpecForm.bucketSize) ? machineSpecForm.bucketSize : ""}
+                                                                onChange={(e) => handleSpecFormChange("bucketSize", e.target.value)}
+                                                                className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                            >
+                                                                <option value="">Select Bucket Size</option>
+                                                                {allowedBuckets.map((size) => (
+                                                                    <option key={size} value={size}>{size}</option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+                                                    )}
+                                                </div>
 
-                                    {/* SECTION 3: CUSTOMIZATION & ACCESSORIES */}
+                                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                                    {allowedWheels.length > 0 && (
+                                                        <div>
+                                                            <label className="block text-xs font-semibold text-gray-700 mb-1">Wheel Size</label>
+                                                            <select
+                                                                value={allowedWheels.includes(machineSpecForm.wheelSize) ? machineSpecForm.wheelSize : ""}
+                                                                onChange={(e) => handleSpecFormChange("wheelSize", e.target.value)}
+                                                                className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                            >
+                                                                <option value="">Select Wheel Size</option>
+                                                                {allowedWheels.map((opt) => (
+                                                                    <option key={opt} value={opt}>{opt}</option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+                                                    )}
+                                                    {allowedBlades.length > 0 && (
+                                                        <div>
+                                                            <label className="block text-xs font-semibold text-gray-700 mb-1">Blade Size</label>
+                                                            <select
+                                                                value={allowedBlades.includes(machineSpecForm.bladeSize) ? machineSpecForm.bladeSize : ""}
+                                                                onChange={(e) => handleSpecFormChange("bladeSize", e.target.value)}
+                                                                className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                            >
+                                                                <option value="">Select Blade Size</option>
+                                                                {allowedBlades.map((opt) => (
+                                                                    <option key={opt} value={opt}>{opt}</option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+                                                    )}
+                                                    <div>
+                                                        <label className="block text-xs font-semibold text-gray-700 mb-1">Blade Units</label>
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            value={machineSpecForm.bladeUnits}
+                                                            onChange={(e) => handleSpecFormChange("bladeUnits", e.target.value)}
+                                                            placeholder="Units"
+                                                            className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                        />
+                                                    </div>
+                                                    {allowedJoints.length > 0 && (
+                                                        <div>
+                                                            <label className="block text-xs font-semibold text-gray-700 mb-1">Joint</label>
+                                                            <select
+                                                                value={allowedJoints.includes(machineSpecForm.joint) ? machineSpecForm.joint : ""}
+                                                                onChange={(e) => handleSpecFormChange("joint", e.target.value)}
+                                                                className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                            >
+                                                                <option value="">Select Joint</option>
+                                                                {allowedJoints.map((opt) => (
+                                                                    <option key={opt} value={opt}>{opt}</option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+                                                    )}
+                                                    {allowedTyres.length > 0 && (
+                                                        <div>
+                                                            <label className="block text-xs font-semibold text-gray-700 mb-1">Tyre</label>
+                                                            <select
+                                                                value={allowedTyres.includes(machineSpecForm.tyre) ? machineSpecForm.tyre : ""}
+                                                                onChange={(e) => handleSpecFormChange("tyre", e.target.value)}
+                                                                className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                            >
+                                                                <option value="">Select Tyre</option>
+                                                                {allowedTyres.map((opt) => (
+                                                                    <option key={opt} value={opt}>{opt}</option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+                                                    )}
+                                                    {allowedConveyors.length > 0 && (
+                                                        <div>
+                                                            <label className="block text-xs font-semibold text-gray-700 mb-1">Conveyor Length</label>
+                                                            <select
+                                                                value={allowedConveyors.includes(machineSpecForm.conveyorLength) ? machineSpecForm.conveyorLength : ""}
+                                                                onChange={(e) => handleSpecFormChange("conveyorLength", e.target.value)}
+                                                                className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                            >
+                                                                <option value="">Select Conveyor</option>
+                                                                {allowedConveyors.map((opt) => (
+                                                                    <option key={opt} value={opt}>{opt}</option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+                                                    )}
+                                                    {allowedBooms.length > 0 && (
+                                                        <div>
+                                                            <label className="block text-xs font-semibold text-gray-700 mb-1">Boom Height</label>
+                                                            <select
+                                                                value={allowedBooms.includes(machineSpecForm.boomHeight) ? machineSpecForm.boomHeight : ""}
+                                                                onChange={(e) => handleSpecFormChange("boomHeight", e.target.value)}
+                                                                className="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                            >
+                                                                <option value="">Select Boom</option>
+                                                                {allowedBooms.map((opt) => (
+                                                                    <option key={opt} value={opt}>{opt}</option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })()}
+
+                                    {/* SECTION 3: CUSTOMIZATION & DEFAULT ACCESSORIES */}
                                     <div className="bg-purple-50 p-4 rounded-xl border border-purple-200">
                                         <h4 className="text-sm font-bold text-purple-800 mb-3 border-b border-purple-200 pb-2">
                                             3. Customization & Default Accessories
@@ -1062,57 +1120,61 @@ export default function ManufacturingSettingsPage() {
                                             />
                                         </div>
 
-                                        <div>
-                                            <div className="flex items-center justify-between mb-2">
-                                                <label className="block text-xs font-semibold text-gray-700">Default Accessories</label>
-                                                <button
-                                                    type="button"
-                                                    onClick={addSpecAccessory}
-                                                    className="text-xs bg-purple-600 text-white px-3 py-1 rounded-md hover:bg-purple-700 transition flex items-center gap-1"
-                                                >
-                                                    <FaPlus size={10} /> Add Accessory
-                                                </button>
-                                            </div>
+                                        {(() => {
+                                            const allowedAccs = machineSpecForm.allowedOptions?.accessories ?? settings.accessories;
+                                            if (allowedAccs.length === 0) return null;
 
-                                            {machineSpecForm.accessories.length === 0 ? (
-                                                <p className="text-xs text-gray-500 italic">No default accessories added.</p>
-                                            ) : (
-                                                <div className="space-y-2">
-                                                    {machineSpecForm.accessories.map((acc, accIdx) => (
-                                                        <div key={accIdx} className="flex items-center gap-2">
-                                                            <select
-                                                                value={acc.name}
-                                                                onChange={(e) => handleSpecAccessoryChange(accIdx, "name", e.target.value)}
-                                                                className="flex-1 p-2 border border-gray-300 rounded-lg text-xs bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                            >
-                                                                <option value="">Select Accessory</option>
-                                                                {(machineSpecForm.allowedOptions.accessories.length > 0
-                                                                    ? machineSpecForm.allowedOptions.accessories
-                                                                    : settings.accessories
-                                                                ).map((accOpt) => (
-                                                                    <option key={accOpt} value={accOpt}>{accOpt}</option>
-                                                                ))}
-                                                            </select>
-                                                            <input
-                                                                type="number"
-                                                                min="1"
-                                                                value={acc.quantity}
-                                                                onChange={(e) => handleSpecAccessoryChange(accIdx, "quantity", Number(e.target.value))}
-                                                                className="w-20 p-2 border border-gray-300 rounded-lg text-xs bg-white outline-none focus:ring-2 focus:ring-purple-500"
-                                                                placeholder="Qty"
-                                                            />
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => removeSpecAccessory(accIdx)}
-                                                                className="p-2 text-red-600 hover:bg-red-100 rounded-lg transition"
-                                                            >
-                                                                <FaTimes size={14} />
-                                                            </button>
+                                            return (
+                                                <div>
+                                                    <div className="flex items-center justify-between mb-2">
+                                                        <label className="block text-xs font-semibold text-gray-700">Default Accessories</label>
+                                                        <button
+                                                            type="button"
+                                                            onClick={addSpecAccessory}
+                                                            className="text-xs bg-purple-600 text-white px-3 py-1 rounded-md hover:bg-purple-700 transition flex items-center gap-1"
+                                                        >
+                                                            <FaPlus size={10} /> Add Accessory
+                                                        </button>
+                                                    </div>
+
+                                                    {machineSpecForm.accessories.length === 0 ? (
+                                                        <p className="text-xs text-gray-500 italic">No default accessories added.</p>
+                                                    ) : (
+                                                        <div className="space-y-2">
+                                                            {machineSpecForm.accessories.map((acc, accIdx) => (
+                                                                <div key={accIdx} className="flex items-center gap-2">
+                                                                    <select
+                                                                        value={allowedAccs.includes(acc.name) ? acc.name : ""}
+                                                                        onChange={(e) => handleSpecAccessoryChange(accIdx, "name", e.target.value)}
+                                                                        className="flex-1 p-2 border border-gray-300 rounded-lg text-xs bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                                    >
+                                                                        <option value="">Select Accessory</option>
+                                                                        {allowedAccs.map((accOpt) => (
+                                                                            <option key={accOpt} value={accOpt}>{accOpt}</option>
+                                                                        ))}
+                                                                    </select>
+                                                                    <input
+                                                                        type="number"
+                                                                        min="1"
+                                                                        value={acc.quantity}
+                                                                        onChange={(e) => handleSpecAccessoryChange(accIdx, "quantity", Number(e.target.value))}
+                                                                        className="w-20 p-2 border border-gray-300 rounded-lg text-xs bg-white outline-none focus:ring-2 focus:ring-purple-500"
+                                                                        placeholder="Qty"
+                                                                    />
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => removeSpecAccessory(accIdx)}
+                                                                        className="p-2 text-red-600 hover:bg-red-100 rounded-lg transition"
+                                                                    >
+                                                                        <FaTimes size={14} />
+                                                                    </button>
+                                                                </div>
+                                                            ))}
                                                         </div>
-                                                    ))}
+                                                    )}
                                                 </div>
-                                            )}
-                                        </div>
+                                            );
+                                        })()}
                                     </div>
                                 </div>
                             )}
@@ -1131,7 +1193,7 @@ export default function ManufacturingSettingsPage() {
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         {optionCategoriesForAllowed.map((cat) => {
-                                            const allowedForCat = machineSpecForm.allowedOptions[cat.key] || [];
+                                            const allowedForCat = (machineSpecForm.allowedOptions[cat.key] || []).filter((opt) => cat.items.includes(opt));
 
                                             return (
                                                 <div key={cat.key} className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">

@@ -73,9 +73,9 @@ export default function CreateManufacturingOrderPage() {
                     }
                 });
 
-                // Merge DB machine list with standard product names list to ensure all 20 are available
+                // Merge DB machine list with standard product names list prioritizing DB machines
                 const combinedMachines = Array.from(
-                    new Set([...ALL_PRODUCT_NAMES, ...(settingsMap.machines || [])])
+                    new Set([...(settingsMap.machines || []), ...ALL_PRODUCT_NAMES])
                 );
 
                 setSettings({
@@ -160,20 +160,18 @@ export default function CreateManufacturingOrderPage() {
         if (
             preset &&
             preset.allowedOptions &&
-            Array.isArray(preset.allowedOptions[categoryKey]) &&
-            preset.allowedOptions[categoryKey].length > 0
+            Array.isArray(preset.allowedOptions[categoryKey])
         ) {
-            return preset.allowedOptions[categoryKey];
+            return preset.allowedOptions[categoryKey].filter((opt) => globalOptions.includes(opt));
         }
 
         const fallback = getMachinePresetDetails(machineName);
         if (
             fallback &&
             fallback.allowedOptions &&
-            Array.isArray(fallback.allowedOptions[categoryKey]) &&
-            fallback.allowedOptions[categoryKey].length > 0
+            Array.isArray(fallback.allowedOptions[categoryKey])
         ) {
-            return fallback.allowedOptions[categoryKey];
+            return fallback.allowedOptions[categoryKey].filter((opt) => globalOptions.includes(opt));
         }
 
         return globalOptions;
@@ -467,71 +465,86 @@ export default function CreateManufacturingOrderPage() {
                                     </div>
 
                                     {/* DYNAMIC PRODUCT-SPECIFIC OPTIONS SECTION */}
-                                    <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-lg border border-blue-300 mb-4">
-                                        <h5 className="text-sm font-bold text-blue-800 mb-3 border-b border-blue-300 pb-2 flex items-center gap-2">
-                                            <FaList className="text-blue-600" />
-                                            {machine.machineName
-                                                ? `${machine.machineName} Specific Options`
-                                                : "Product Specific Options"}
-                                        </h5>
-
-                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                            {dynamicFields.map((field) => {
-                                                const value = machine[field.key] !== undefined ? machine[field.key] : "";
-
-                                                if (field.type === "select") {
-                                                    const allowedOpts = getAllowedOptionsForMachine(
-                                                        machine.machineName,
-                                                        field.categoryKey
-                                                    );
-
-                                                    const opts = [...allowedOpts];
-                                                    if (value && !opts.includes(value)) {
-                                                        opts.push(value);
-                                                    }
-
-                                                    return (
-                                                        <div key={field.key}>
-                                                            <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                                                {field.label}
-                                                            </label>
-                                                            <select
-                                                                value={value}
-                                                                onChange={(e) =>
-                                                                    handleMachineChange(machineIndex, field.key, e.target.value)
-                                                                }
-                                                                className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white text-sm font-medium"
-                                                            >
-                                                                <option value="">Select {field.label}</option>
-                                                                {opts.map((opt) => (
-                                                                    <option key={opt} value={opt}>
-                                                                        {opt}
-                                                                    </option>
-                                                                ))}
-                                                            </select>
-                                                        </div>
-                                                    );
-                                                }
-
-                                                return (
-                                                    <div key={field.key}>
-                                                        <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                                            {field.label}
-                                                        </label>
-                                                        <input
-                                                            type={field.type || "text"}
-                                                            value={value}
-                                                            onChange={(e) =>
-                                                                handleMachineChange(machineIndex, field.key, e.target.value)
-                                                            }
-                                                            placeholder={field.placeholder || `Enter ${field.label}`}
-                                                            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white text-sm font-medium"
-                                                        />
-                                                    </div>
+                                    {(() => {
+                                        const visibleFields = dynamicFields.filter((field) => {
+                                            if (field.type === "select") {
+                                                const allowedOpts = getAllowedOptionsForMachine(
+                                                    machine.machineName,
+                                                    field.categoryKey
                                                 );
-                                            })}
-                                        </div>
-                                    </div>
+                                                return Array.isArray(allowedOpts) && allowedOpts.length > 0;
+                                            }
+                                            return true;
+                                        });
+
+                                        if (visibleFields.length === 0) return null;
+
+                                        return (
+                                            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-lg border border-blue-300 mb-4">
+                                                <h5 className="text-sm font-bold text-blue-800 mb-3 border-b border-blue-300 pb-2 flex items-center gap-2">
+                                                    <FaList className="text-blue-600" />
+                                                    {machine.machineName
+                                                        ? `${machine.machineName} Specific Options`
+                                                        : "Product Specific Options"}
+                                                </h5>
+
+                                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                                    {visibleFields.map((field) => {
+                                                        if (field.type === "select") {
+                                                            const allowedOpts = getAllowedOptionsForMachine(
+                                                                machine.machineName,
+                                                                field.categoryKey
+                                                            );
+                                                            const value =
+                                                                machine[field.key] && allowedOpts.includes(machine[field.key])
+                                                                    ? machine[field.key]
+                                                                    : "";
+
+                                                            return (
+                                                                <div key={field.key}>
+                                                                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                                                                        {field.label}
+                                                                    </label>
+                                                                    <select
+                                                                        value={value}
+                                                                        onChange={(e) =>
+                                                                            handleMachineChange(machineIndex, field.key, e.target.value)
+                                                                        }
+                                                                        className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white text-sm font-medium"
+                                                                    >
+                                                                        <option value="">Select {field.label}</option>
+                                                                        {allowedOpts.map((opt) => (
+                                                                            <option key={opt} value={opt}>
+                                                                                {opt}
+                                                                            </option>
+                                                                        ))}
+                                                                    </select>
+                                                                </div>
+                                                            );
+                                                        }
+
+                                                        const value = machine[field.key] !== undefined ? machine[field.key] : "";
+                                                        return (
+                                                            <div key={field.key}>
+                                                                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                                                                    {field.label}
+                                                                </label>
+                                                                <input
+                                                                    type={field.type || "text"}
+                                                                    value={value}
+                                                                    onChange={(e) =>
+                                                                        handleMachineChange(machineIndex, field.key, e.target.value)
+                                                                    }
+                                                                    placeholder={field.placeholder || `Enter ${field.label}`}
+                                                                    className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white text-sm font-medium"
+                                                                />
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        );
+                                    })()}
 
                                     {/* COMMON SPECIFICATIONS (Drive Type, Power HP) */}
                                     <div className="bg-gradient-to-r from-orange-50 to-orange-100 p-4 rounded-lg border border-orange-300 mb-4">
@@ -540,27 +553,39 @@ export default function CreateManufacturingOrderPage() {
                                         </h5>
 
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <div>
-                                                <label className="block text-sm font-semibold text-gray-700 mb-2">Drive Type</label>
-                                                <select
-                                                    value={machine.driveType || ""}
-                                                    onChange={(e) => handleMachineChange(machineIndex, "driveType", e.target.value)}
-                                                    className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none bg-white font-medium"
-                                                >
-                                                    <option value="">Select Drive Type</option>
-                                                    {(() => {
-                                                        const opts = [...getAllowedOptionsForMachine(machine.machineName, "driveTypes")];
-                                                        if (machine.driveType && !opts.includes(machine.driveType)) {
-                                                            opts.push(machine.driveType);
-                                                        }
-                                                        return opts.map((type) => (
-                                                            <option key={type} value={type}>
-                                                                {type}
-                                                            </option>
-                                                        ));
-                                                    })()}
-                                                </select>
-                                            </div>
+                                            {(() => {
+                                                const allowedDriveTypes = getAllowedOptionsForMachine(
+                                                    machine.machineName,
+                                                    "driveTypes"
+                                                );
+
+                                                if (Array.isArray(allowedDriveTypes) && allowedDriveTypes.length === 0) {
+                                                    return null;
+                                                }
+
+                                                const driveValue =
+                                                    machine.driveType && allowedDriveTypes.includes(machine.driveType)
+                                                        ? machine.driveType
+                                                        : "";
+
+                                                return (
+                                                    <div>
+                                                        <label className="block text-sm font-semibold text-gray-700 mb-2">Drive Type</label>
+                                                        <select
+                                                            value={driveValue}
+                                                            onChange={(e) => handleMachineChange(machineIndex, "driveType", e.target.value)}
+                                                            className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none bg-white font-medium"
+                                                        >
+                                                            <option value="">Select Drive Type</option>
+                                                            {allowedDriveTypes.map((type) => (
+                                                                <option key={type} value={type}>
+                                                                    {type}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    </div>
+                                                );
+                                            })()}
 
                                             <div>
                                                 <label className="block text-sm font-semibold text-gray-700 mb-2">Power (HP)</label>
@@ -589,78 +614,87 @@ export default function CreateManufacturingOrderPage() {
                                     </div>
 
                                     {/* Accessories */}
-                                    <div>
-                                        <label className="block text-sm font-semibold text-gray-700 mb-2">Accessories</label>
-                                        <div className="space-y-2">
-                                            {machine.accessories &&
-                                                machine.accessories.map((accessory, accessoryIndex) => (
-                                                    <div key={accessoryIndex} className="flex gap-2 items-center">
-                                                        <select
-                                                            value={accessory.name}
-                                                            onChange={(e) =>
-                                                                handleMachineAccessoryChange(
-                                                                    machineIndex,
-                                                                    accessoryIndex,
-                                                                    "name",
-                                                                    e.target.value
-                                                                )
-                                                            }
-                                                            className="flex-1 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none font-medium"
-                                                        >
-                                                            <option value="">Select Accessory</option>
-                                                            {(() => {
-                                                                const opts = [
-                                                                    ...getAllowedOptionsForMachine(
-                                                                        machine.machineName,
-                                                                        "accessories"
-                                                                    ),
-                                                                ];
-                                                                if (accessory.name && !opts.includes(accessory.name)) {
-                                                                    opts.push(accessory.name);
-                                                                }
-                                                                return opts.map((acc) => (
-                                                                    <option key={acc} value={acc}>
-                                                                        {acc}
-                                                                    </option>
-                                                                ));
-                                                            })()}
-                                                        </select>
-                                                        <input
-                                                            type="number"
-                                                            value={accessory.quantity}
-                                                            onChange={(e) =>
-                                                                handleMachineAccessoryChange(
-                                                                    machineIndex,
-                                                                    accessoryIndex,
-                                                                    "quantity",
-                                                                    Number(e.target.value)
-                                                                )
-                                                            }
-                                                            min="1"
-                                                            placeholder="Qty"
-                                                            className="w-24 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none font-medium"
-                                                        />
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                removeAccessoryFromMachine(machineIndex, accessoryIndex)
-                                                            }
-                                                            className="p-2 text-red-600 hover:bg-red-100 rounded-lg transition"
-                                                        >
-                                                            <FaMinus />
-                                                        </button>
-                                                    </div>
-                                                ))}
-                                        </div>
+                                    {(() => {
+                                        const allowedAccs = getAllowedOptionsForMachine(
+                                            machine.machineName,
+                                            "accessories"
+                                        );
 
-                                        <button
-                                            type="button"
-                                            onClick={() => addAccessoryToMachine(machineIndex)}
-                                            className="mt-2 px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition text-sm font-semibold flex items-center gap-1"
-                                        >
-                                            <FaPlus size={12} /> Add Accessory
-                                        </button>
-                                    </div>
+                                        if (Array.isArray(allowedAccs) && allowedAccs.length === 0) {
+                                            return null;
+                                        }
+
+                                        return (
+                                            <div>
+                                                <label className="block text-sm font-semibold text-gray-700 mb-2">Accessories</label>
+                                                <div className="space-y-2">
+                                                    {machine.accessories &&
+                                                        machine.accessories.map((accessory, accessoryIndex) => {
+                                                            const currentAccName =
+                                                                accessory.name && allowedAccs.includes(accessory.name)
+                                                                    ? accessory.name
+                                                                    : "";
+
+                                                            return (
+                                                                <div key={accessoryIndex} className="flex gap-2 items-center">
+                                                                    <select
+                                                                        value={currentAccName}
+                                                                        onChange={(e) =>
+                                                                            handleMachineAccessoryChange(
+                                                                                machineIndex,
+                                                                                accessoryIndex,
+                                                                                "name",
+                                                                                e.target.value
+                                                                            )
+                                                                        }
+                                                                        className="flex-1 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none font-medium"
+                                                                    >
+                                                                        <option value="">Select Accessory</option>
+                                                                        {allowedAccs.map((acc) => (
+                                                                            <option key={acc} value={acc}>
+                                                                                {acc}
+                                                                            </option>
+                                                                        ))}
+                                                                    </select>
+                                                                    <input
+                                                                        type="number"
+                                                                        value={accessory.quantity}
+                                                                        onChange={(e) =>
+                                                                            handleMachineAccessoryChange(
+                                                                                machineIndex,
+                                                                                accessoryIndex,
+                                                                                "quantity",
+                                                                                Number(e.target.value)
+                                                                            )
+                                                                        }
+                                                                        min="1"
+                                                                        placeholder="Qty"
+                                                                        className="w-24 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none font-medium"
+                                                                    />
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            removeAccessoryFromMachine(machineIndex, accessoryIndex)
+                                                                        }
+                                                                        className="p-2 text-red-600 hover:bg-red-100 rounded-lg transition"
+                                                                    >
+                                                                        <FaMinus />
+                                                                    </button>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                </div>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => addAccessoryToMachine(machineIndex)}
+                                                    className="mt-2 px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition text-sm font-semibold flex items-center gap-1"
+                                                >
+                                                    <FaPlus size={12} /> Add Accessory
+                                                </button>
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
                             );
                         })}
