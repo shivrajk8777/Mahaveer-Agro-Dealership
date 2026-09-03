@@ -229,7 +229,12 @@ export async function GET(request) {
         const id = url.searchParams.get("id");
         const search = url.searchParams.get("search") || "";
         const page = parseInt(url.searchParams.get("page")) || 1;
-        const limit = parseInt(url.searchParams.get("limit")) || 10;
+        const limitParam = url.searchParams.get("limit");
+
+        let limit = limitParam ? parseInt(limitParam) : 10000;
+        if (isNaN(limit) || limit <= 0 || limitParam === "all") {
+            limit = 10000;
+        }
         const skip = (page - 1) * limit;
 
         if (id) {

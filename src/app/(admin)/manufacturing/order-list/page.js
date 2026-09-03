@@ -10,6 +10,8 @@ export default function ManufacturingOrderListPage() {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(10);
     const [showDetailsModal, setShowDetailsModal] = useState(false);
     const [selectedOrder, setSelectedOrder] = useState(null);
     
@@ -126,6 +128,7 @@ export default function ManufacturingOrderListPage() {
     const fetchOrders = async () => {
         try {
             setLoading(true);
+            setCurrentPage(1);
             const token = localStorage.getItem("adminToken");
             const response = await fetch(`/api/manufacturing/orders?search=${searchTerm}`, {
                 headers: { Authorization: `Bearer ${token}` },
@@ -293,6 +296,18 @@ export default function ManufacturingOrderListPage() {
         userPermissions.includes("Manufacturing.AcceptOrder") ||
         userPermissions.includes("Manufacturing.Settings");
 
+    const totalItems = orders.length;
+    const totalPages = Math.ceil(
+        totalItems / (itemsPerPage === "all" ? totalItems || 1 : Number(itemsPerPage))
+    );
+    const paginatedOrders =
+        itemsPerPage === "all"
+            ? orders
+            : orders.slice(
+                  (currentPage - 1) * Number(itemsPerPage),
+                  currentPage * Number(itemsPerPage)
+              );
+
     return (
         <div className="p-6 bg-gray-50 min-h-screen">
             <div className="max-w-7xl mx-auto">
@@ -342,134 +357,217 @@ export default function ManufacturingOrderListPage() {
                         <p className="text-gray-500 text-lg">No orders found</p>
                     </div>
                 ) : (
-                    <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full">
-                                <thead className="bg-gradient-to-r from-purple-100 to-blue-100">
-                                    <tr>
-                                        <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Order Date</th>
-                                        <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Agent/Sales Person</th>
-                                        <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Machines</th>
-                                        <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Total Qty</th>
-                                        <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Target Completion</th>
-                                        <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Status</th>
-                                        <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-gray-200">
-                                    {orders.map((order) => (
-                                        <tr key={order._id} className="hover:bg-gray-50 transition">
-                                            <td className="px-4 py-4 text-sm text-gray-800 font-medium">
-                                                {new Date(order.date).toLocaleDateString('en-IN')}
-                                            </td>
-                                            <td className="px-4 py-4 text-sm font-semibold text-gray-800">
-                                                {order.salesPersonName || order.agentName}
-                                            </td>
-                                            <td className="px-4 py-4 text-sm text-gray-800">
-                                                <div className="flex flex-col gap-2">
-                                                    {(() => {
-                                                        const grouped = getGroupedMachines(order);
-                                                        if (grouped.length === 0) return <span>-</span>;
-                                                        return grouped.map((machine, idx) => {
-                                                            const img = getMachineImage(machine);
-                                                            return (
-                                                                <div key={idx} className="flex items-center gap-2">
-                                                                    {img ? (
-                                                                        <img
-                                                                            src={img}
-                                                                            alt={machine.machineName}
-                                                                            className="w-9 h-9 rounded-lg border border-purple-200 object-cover shadow-sm flex-shrink-0"
-                                                                        />
-                                                                    ) : (
-                                                                        <div className="w-9 h-9 rounded-lg border border-gray-200 bg-gray-100 flex items-center justify-center text-[10px] text-gray-400 font-medium flex-shrink-0">
-                                                                            No Img
-                                                                        </div>
-                                                                    )}
-                                                                    <div>
-                                                                        <span className="font-semibold text-gray-800 text-xs block">
-                                                                            {machine.machineName || "Machine"}
-                                                                        </span>
-                                                                        <span className="text-[11px] text-gray-500 font-medium">
-                                                                            Qty: {machine.quantity}
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
-                                                            );
-                                                        });
-                                                    })()}
-                                                </div>
-                                            </td>
-                                            <td className="px-4 py-4 text-sm text-gray-800 font-bold">
-                                                {getTotalQuantity(order)}
-                                            </td>
-                                            <td className="px-4 py-4 text-sm">
-                                                {order.expectedCompletionDate ? (
-                                                    <div>
-                                                        <span className="text-xs font-bold text-green-700 flex items-center gap-1">
-                                                            <FaCalendarAlt className="text-green-600" />
-                                                            {new Date(order.expectedCompletionDate).toLocaleDateString('en-IN')}
-                                                        </span>
-                                                        <span className="text-[10px] text-gray-500 font-medium block">
-                                                            Target Completion
-                                                        </span>
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-gray-400 text-xs italic">Not Set (Pending)</span>
-                                                )}
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <span className={`px-3 py-1 rounded-full text-xs font-bold ${getStatusColor(order.status)}`}>
-                                                    {order.status}
-                                                </span>
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <div className="flex flex-wrap gap-2">
-                                                    {/* View Details - Always visible */}
-                                                    <button
-                                                        onClick={() => handleViewDetails(order)}
-                                                        className="px-3 py-1.5 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition font-semibold flex items-center gap-1"
-                                                    >
-                                                        <FaEye /> View
-                                                    </button>
-
-                                                    {/* Accept Order & Update Status - ONLY for Manufacturing Users & Admin */}
-                                                    {isManufacturingUser && (
-                                                        <>
-                                                            {!order.isOrderAccepted ? (
-                                                                <button
-                                                                    onClick={() => handleOpenAcceptModal(order)}
-                                                                    className="px-3 py-1.5 bg-green-600 text-white text-xs rounded-lg hover:bg-green-700 transition font-semibold flex items-center gap-1 shadow"
-                                                                >
-                                                                    <FaCheck /> Accept Order
-                                                                </button>
-                                                            ) : (
-                                                                <button
-                                                                    onClick={() => handleUpdateStatus(order)}
-                                                                    className="px-3 py-1.5 bg-purple-600 text-white text-xs rounded-lg hover:bg-purple-700 transition font-semibold"
-                                                                >
-                                                                    Update Status
-                                                                </button>
-                                                            )}
-                                                        </>
-                                                    )}
-
-                                                    {/* Edit Button - ONLY for Non-Manufacturing Creator/Sales/Admin (Manufacturing users cannot edit) */}
-                                                    {(canCreate || userRole === 'admin') && (userRole === 'admin' || !isManufacturingUser) && !order.isOrderAccepted && (
-                                                        <button
-                                                            onClick={() => handleEditOrder(order)}
-                                                            className="px-3 py-1.5 bg-orange-500 text-white text-xs rounded-lg hover:bg-orange-600 transition font-semibold flex items-center gap-1"
-                                                        >
-                                                            <FaEdit /> Edit
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </td>
+                    <>
+                        <div className="bg-white rounded-xl shadow-lg overflow-hidden">
+                            <div className="overflow-x-auto">
+                                <table className="w-full">
+                                    <thead className="bg-gradient-to-r from-purple-100 to-blue-100">
+                                        <tr>
+                                            <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Order Date</th>
+                                            <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Agent/Sales Person</th>
+                                            <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Machines</th>
+                                            <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Total Qty</th>
+                                            <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Target Completion</th>
+                                            <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Status</th>
+                                            <th className="px-4 py-3 text-left text-sm font-bold text-gray-700">Actions</th>
                                         </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody className="divide-y divide-gray-200">
+                                        {paginatedOrders.map((order) => (
+                                            <tr key={order._id} className="hover:bg-gray-50 transition">
+                                                <td className="px-4 py-4 text-sm text-gray-800 font-medium">
+                                                    {new Date(order.date).toLocaleDateString('en-IN')}
+                                                </td>
+                                                <td className="px-4 py-4 text-sm font-semibold text-gray-800">
+                                                    {order.salesPersonName || order.agentName}
+                                                </td>
+                                                <td className="px-4 py-4 text-sm text-gray-800">
+                                                    <div className="flex flex-col gap-2">
+                                                        {(() => {
+                                                            const grouped = getGroupedMachines(order);
+                                                            if (grouped.length === 0) return <span>-</span>;
+                                                            return grouped.map((machine, idx) => {
+                                                                const img = getMachineImage(machine);
+                                                                return (
+                                                                    <div key={idx} className="flex items-center gap-2">
+                                                                        {img ? (
+                                                                            <img
+                                                                                src={img}
+                                                                                alt={machine.machineName}
+                                                                                className="w-9 h-9 rounded-lg border border-purple-200 object-cover shadow-sm flex-shrink-0"
+                                                                            />
+                                                                        ) : (
+                                                                            <div className="w-9 h-9 rounded-lg border border-gray-200 bg-gray-100 flex items-center justify-center text-[10px] text-gray-400 font-medium flex-shrink-0">
+                                                                                No Img
+                                                                            </div>
+                                                                        )}
+                                                                        <div>
+                                                                            <span className="font-semibold text-gray-800 text-xs block">
+                                                                                {machine.machineName || "Machine"}
+                                                                            </span>
+                                                                            <span className="text-[11px] text-gray-500 font-medium">
+                                                                                Qty: {machine.quantity}
+                                                                            </span>
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            });
+                                                        })()}
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-4 text-sm text-gray-800 font-bold">
+                                                    {getTotalQuantity(order)}
+                                                </td>
+                                                <td className="px-4 py-4 text-sm">
+                                                    {order.expectedCompletionDate ? (
+                                                        <div>
+                                                            <span className="text-xs font-bold text-green-700 flex items-center gap-1">
+                                                                <FaCalendarAlt className="text-green-600" />
+                                                                {new Date(order.expectedCompletionDate).toLocaleDateString('en-IN')}
+                                                            </span>
+                                                            <span className="text-[10px] text-gray-500 font-medium block">
+                                                                Target Completion
+                                                            </span>
+                                                        </div>
+                                                    ) : (
+                                                        <span className="text-gray-400 text-xs italic">Not Set (Pending)</span>
+                                                    )}
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <span className={`px-3 py-1 rounded-full text-xs font-bold ${getStatusColor(order.status)}`}>
+                                                        {order.status}
+                                                    </span>
+                                                </td>
+                                                <td className="px-4 py-4">
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {/* View Details - Always visible */}
+                                                        <button
+                                                            onClick={() => handleViewDetails(order)}
+                                                            className="px-3 py-1.5 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition font-semibold flex items-center gap-1"
+                                                        >
+                                                            <FaEye /> View
+                                                        </button>
+
+                                                        {/* Accept Order & Update Status - ONLY for Manufacturing Users & Admin */}
+                                                        {isManufacturingUser && (
+                                                            <>
+                                                                {!order.isOrderAccepted ? (
+                                                                    <button
+                                                                        onClick={() => handleOpenAcceptModal(order)}
+                                                                        className="px-3 py-1.5 bg-green-600 text-white text-xs rounded-lg hover:bg-green-700 transition font-semibold flex items-center gap-1 shadow"
+                                                                    >
+                                                                        <FaCheck /> Accept Order
+                                                                    </button>
+                                                                ) : (
+                                                                    <button
+                                                                        onClick={() => handleUpdateStatus(order)}
+                                                                        className="px-3 py-1.5 bg-purple-600 text-white text-xs rounded-lg hover:bg-purple-700 transition font-semibold"
+                                                                    >
+                                                                        Update Status
+                                                                    </button>
+                                                                )}
+                                                            </>
+                                                        )}
+
+                                                        {/* Edit Button - ONLY for Non-Manufacturing Creator/Sales/Admin (Manufacturing users cannot edit) */}
+                                                        {(canCreate || userRole === 'admin') && (userRole === 'admin' || !isManufacturingUser) && !order.isOrderAccepted && (
+                                                            <button
+                                                                onClick={() => handleEditOrder(order)}
+                                                                className="px-3 py-1.5 bg-orange-500 text-white text-xs rounded-lg hover:bg-orange-600 transition font-semibold flex items-center gap-1"
+                                                            >
+                                                                <FaEdit /> Edit
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
-                    </div>
+
+                        {/* Pagination Bar */}
+                        {totalItems > 0 && (
+                            <div className="mt-4 flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-4 rounded-xl shadow-lg border border-gray-200">
+                                <div className="flex items-center gap-3">
+                                    <span className="text-sm font-semibold text-gray-600">Items per page:</span>
+                                    <select
+                                        value={itemsPerPage}
+                                        onChange={(e) => {
+                                            setItemsPerPage(e.target.value === "all" ? "all" : Number(e.target.value));
+                                            setCurrentPage(1);
+                                        }}
+                                        className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm font-semibold text-gray-700 focus:ring-2 focus:ring-purple-500 outline-none"
+                                    >
+                                        <option value="10">10</option>
+                                        <option value="25">25</option>
+                                        <option value="50">50</option>
+                                        <option value="100">100</option>
+                                    </select>
+                                    <span className="text-sm font-medium text-gray-600">
+                                        Showing {itemsPerPage === "all" ? (totalItems > 0 ? 1 : 0) : Math.min((currentPage - 1) * Number(itemsPerPage) + 1, totalItems)} - {itemsPerPage === "all" ? totalItems : Math.min(currentPage * Number(itemsPerPage), totalItems)} of {totalItems} orders
+                                    </span>
+                                </div>
+
+                                {itemsPerPage !== "all" && (
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                                            disabled={currentPage === 1}
+                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                                                currentPage === 1
+                                                    ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                                                    : "bg-purple-600 text-white hover:bg-purple-700 shadow"
+                                            }`}
+                                        >
+                                            Previous
+                                        </button>
+
+                                        <div className="flex gap-1">
+                                            {[...Array(Math.max(1, totalPages))].map((_, i) => {
+                                                const page = i + 1;
+                                                if (
+                                                    page === 1 ||
+                                                    page === totalPages ||
+                                                    (page >= currentPage - 1 && page <= currentPage + 1)
+                                                ) {
+                                                    return (
+                                                        <button
+                                                            key={page}
+                                                            onClick={() => setCurrentPage(page)}
+                                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                                                                currentPage === page
+                                                                    ? "bg-purple-600 text-white shadow"
+                                                                    : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                                                            }`}
+                                                        >
+                                                            {page}
+                                                        </button>
+                                                    );
+                                                } else if (page === currentPage - 2 || page === currentPage + 2) {
+                                                    return <span key={page} className="px-1 text-gray-400">...</span>;
+                                                }
+                                                return null;
+                                            })}
+                                        </div>
+
+                                        <button
+                                            onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages || 1))}
+                                            disabled={currentPage >= totalPages || totalPages <= 1}
+                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                                                currentPage >= totalPages || totalPages <= 1
+                                                    ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                                                    : "bg-purple-600 text-white hover:bg-purple-700 shadow"
+                                            }`}
+                                        >
+                                            Next
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </>
                 )}
             </div>
 
