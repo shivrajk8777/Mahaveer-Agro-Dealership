@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { FaPlus, FaMinus, FaTimes, FaList, FaImage } from "react-icons/fa";
 
 import { getMachinePresetDetails } from "@/utils/machinePresets";
-import { getProductFieldsConfig, ALL_PRODUCT_NAMES } from "@/utils/productOptionsMapping";
+import { getProductFieldsConfig, ALL_PRODUCT_NAMES, DEFAULT_CATEGORY_OPTIONS } from "@/utils/productOptionsMapping";
 
 export default function CreateManufacturingOrderPage() {
     const router = useRouter();
@@ -52,6 +52,13 @@ export default function CreateManufacturingOrderPage() {
 
     useEffect(() => {
         fetchSettings();
+
+        const handleFocus = () => {
+            fetchSettings();
+        };
+
+        window.addEventListener("focus", handleFocus);
+        return () => window.removeEventListener("focus", handleFocus);
     }, []);
 
     const fetchSettings = async () => {
@@ -78,20 +85,16 @@ export default function CreateManufacturingOrderPage() {
                     new Set([...(settingsMap.machines || []), ...ALL_PRODUCT_NAMES])
                 );
 
-                setSettings({
-                    machines: combinedMachines,
-                    accessories: settingsMap.accessories || [],
-                    inputTypes: settingsMap.inputTypes || [],
-                    driveTypes: settingsMap.driveTypes || [],
-                    bucketSizes: settingsMap.bucketSizes || [],
-                    cuttingWheelThickness: settingsMap.cuttingWheelThickness || [],
-                    blades: settingsMap.blades || [],
-                    joints: settingsMap.joints || [],
-                    tyres: settingsMap.tyres || [],
-                    conveyorLengths: settingsMap.conveyorLengths || [],
-                    boomHeights: settingsMap.boomHeights || [],
-                    machinePresets: presetsFromDB,
+                const mergedSettings = { ...DEFAULT_CATEGORY_OPTIONS };
+                Object.keys(settingsMap).forEach((key) => {
+                    if (Array.isArray(settingsMap[key]) && settingsMap[key].length > 0) {
+                        mergedSettings[key] = settingsMap[key];
+                    }
                 });
+                mergedSettings.machines = combinedMachines;
+                mergedSettings.machinePresets = presetsFromDB;
+
+                setSettings(mergedSettings);
             }
         } catch (error) {
             console.error("Error fetching settings:", error);
@@ -146,7 +149,11 @@ export default function CreateManufacturingOrderPage() {
     };
 
     const getAllowedOptionsForMachine = (machineName, categoryKey) => {
-        const globalOptions = settings[categoryKey] || [];
+        const globalOptions =
+            settings[categoryKey] && settings[categoryKey].length > 0
+                ? settings[categoryKey]
+                : (DEFAULT_CATEGORY_OPTIONS[categoryKey] || []);
+
         if (!machineName) return globalOptions;
 
         let preset = settings.machinePresets && settings.machinePresets[machineName];
@@ -162,7 +169,8 @@ export default function CreateManufacturingOrderPage() {
             preset.allowedOptions &&
             Array.isArray(preset.allowedOptions[categoryKey])
         ) {
-            return preset.allowedOptions[categoryKey].filter((opt) => globalOptions.includes(opt));
+            const filtered = preset.allowedOptions[categoryKey].filter((opt) => globalOptions.includes(opt));
+            return filtered;
         }
 
         const fallback = getMachinePresetDetails(machineName);
@@ -171,7 +179,8 @@ export default function CreateManufacturingOrderPage() {
             fallback.allowedOptions &&
             Array.isArray(fallback.allowedOptions[categoryKey])
         ) {
-            return fallback.allowedOptions[categoryKey].filter((opt) => globalOptions.includes(opt));
+            const filtered = fallback.allowedOptions[categoryKey].filter((opt) => globalOptions.includes(opt));
+            return filtered;
         }
 
         return globalOptions;
@@ -491,14 +500,15 @@ export default function CreateManufacturingOrderPage() {
                                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                                     {visibleFields.map((field) => {
                                                         if (field.type === "select") {
-                                                            const allowedOpts = getAllowedOptionsForMachine(
+                                                            let allowedOpts = getAllowedOptionsForMachine(
                                                                 machine.machineName,
                                                                 field.categoryKey
                                                             );
-                                                            const value =
-                                                                machine[field.key] && allowedOpts.includes(machine[field.key])
-                                                                    ? machine[field.key]
-                                                                    : "";
+                                                            const rawVal = machine[field.key] !== undefined ? machine[field.key] : "";
+                                                            const value = rawVal ? String(rawVal) : "";
+                                                            if (value && !allowedOpts.includes(value)) {
+                                                                allowedOpts = [...allowedOpts, value];
+                                                            }
 
                                                             return (
                                                                 <div key={field.key}>

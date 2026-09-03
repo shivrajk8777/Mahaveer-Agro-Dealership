@@ -4,7 +4,7 @@ import Swal from "sweetalert2";
 import { useRouter } from "next/navigation";
 import { FaPlus, FaTrash, FaSave, FaCog, FaSlidersH, FaTimes, FaCheckSquare, FaListUl, FaCamera, FaImage } from "react-icons/fa";
 import { getMachinePresetDetails } from "@/utils/machinePresets";
-import { getProductFieldsConfig } from "@/utils/productOptionsMapping";
+import { getProductFieldsConfig, DEFAULT_CATEGORY_OPTIONS } from "@/utils/productOptionsMapping";
 import { compressImageFile } from "@/utils/imageCompressor";
 
 export default function ManufacturingSettingsPage() {
@@ -12,7 +12,7 @@ export default function ManufacturingSettingsPage() {
     const [loading, setLoading] = useState(false);
     const [savingSpecs, setSavingSpecs] = useState(false);
     const [activeTab, setActiveTab] = useState("defaults"); // "defaults" | "allowed"
-
+    const [searchQuery, setSearchQuery] = useState("");
     const [settings, setSettings] = useState({
         machines: [],
         accessories: [],
@@ -76,72 +76,46 @@ export default function ManufacturingSettingsPage() {
     });
 
     const settingSections = [
-        {
-            key: "machines",
-            title: "Machine Names",
-            description: "Manage machine models and configure individual product details, images & allowed options for each machine",
-            color: "purple",
-        },
-        {
-            key: "accessories",
-            title: "Accessories",
-            description: "Manage accessory options",
-            color: "blue",
-        },
-        {
-            key: "inputTypes",
-            title: "Input Types",
-            description: "Manage input type options (e.g., Dry, Moist, Both)",
-            color: "green",
-        },
-        {
-            key: "driveTypes",
-            title: "Drive Types",
-            description: "Manage drive type options (e.g., Tractor, Motor, Engine)",
-            color: "orange",
-        },
-        {
-            key: "bucketSizes",
-            title: "Bucket Sizes",
-            description: "Manage bucket size options",
-            color: "pink",
-        },
-        {
-            key: "cuttingWheelThickness",
-            title: "Cutting Wheel Thickness",
-            description: "Manage cutting wheel thickness options",
-            color: "indigo",
-        },
-        {
-            key: "blades",
-            title: "Blade Sizes",
-            description: "Manage blade size options",
-            color: "teal",
-        },
-        {
-            key: "joints",
-            title: "No. of Joints",
-            description: "Manage joint options",
-            color: "cyan",
-        },
-        {
-            key: "tyres",
-            title: "Tyres",
-            description: "Manage tyre options",
-            color: "emerald",
-        },
-        {
-            key: "conveyorLengths",
-            title: "Conveyor Lengths",
-            description: "Manage conveyor length options",
-            color: "amber",
-        },
-        {
-            key: "boomHeights",
-            title: "Boom Heights",
-            description: "Manage boom height options",
-            color: "rose",
-        },
+        { key: "machines", title: "Machine Names", description: "Manage machine models and configure individual product details, images & allowed options for each machine", color: "purple" },
+        { key: "accessories", title: "Accessories", description: "Manage accessory options", color: "blue" },
+        { key: "driveTypes", title: "Drive Types", description: "Manage drive type options (e.g., Tractor, Motor, Engine)", color: "orange" },
+        { key: "inputTypes", title: "Input Types", description: "Manage input type options (e.g., Dry, Moist, Both)", color: "green" },
+        { key: "cuttingWheelThickness", title: "Wheel Sizes / Cutting Wheel Thickness", description: "Manage cutting wheel thickness options", color: "indigo" },
+        { key: "blades", title: "Blade Sizes", description: "Manage blade size options", color: "teal" },
+        { key: "bladeUnits", title: "Blade Units", description: "Manage blade unit options", color: "sky" },
+        { key: "joints", title: "No. of Joints", description: "Manage joint options", color: "cyan" },
+        { key: "tyres", title: "Tyres", description: "Manage tyre options", color: "emerald" },
+        { key: "conveyorLengths", title: "Conveyor Lengths", description: "Manage conveyor length options", color: "amber" },
+        { key: "boomHeights", title: "Boom Heights", description: "Manage boom height options", color: "rose" },
+        { key: "noOfFans", title: "No. of Fans", description: "Manage fan count options (e.g., 2 Fans, 3 Fans)", color: "violet" },
+        { key: "drumSizes", title: "Drum Sizes", description: "Manage drum size options (e.g., 30 Inch, 36 Inch)", color: "purple" },
+        { key: "noOfDiscs", title: "No. of Discs", description: "Manage disc count options (e.g., 2 Discs, 16 Discs)", color: "fuchsia" },
+        { key: "discSizes", title: "Disc Sizes", description: "Manage disc size options (e.g., 20 Inch, 22 Inch)", color: "pink" },
+        { key: "discTypes", title: "Disc Types", description: "Manage disc type options (e.g., Plain, Notched, Curved)", color: "rose" },
+        { key: "colors", title: "Colors", description: "Manage color options (e.g., Red, Green, Blue)", color: "red" },
+        { key: "discThicknesses", title: "Disc Thicknesses", description: "Manage disc thickness options (e.g., 8mm, 10mm)", color: "orange" },
+        { key: "pipeLengths", title: "Pipe Lengths", description: "Manage pipe length options (e.g., 50 Meter, 100 Meter)", color: "amber" },
+        { key: "tankCapacities", title: "Tank Capacities", description: "Manage tank capacity options (e.g., 300 Litres, 500 Litres)", color: "yellow" },
+        { key: "noOfGuns", title: "No. of Guns", description: "Manage gun count options (e.g., 1 Gun, 2 Guns)", color: "lime" },
+        { key: "bitLengths", title: "Bit Lengths", description: "Manage bit length options (e.g., 3 Feet, 4 Feet)", color: "green" },
+        { key: "bitWidths", title: "Bit Widths", description: "Manage bit width options (e.g., 9 Inch, 12 Inch)", color: "emerald" },
+        { key: "noOfJacks", title: "No. of Jacks", description: "Manage jack count options (e.g., 1 Jack, 2 Jacks)", color: "teal" },
+        { key: "jackTypes", title: "Jack Types", description: "Manage jack type options (e.g., Single Jack, Double Jack)", color: "cyan" },
+        { key: "bucketSizes", title: "Bucket Sizes", description: "Manage bucket size options (e.g., Small, Medium, Large)", color: "sky" },
+        { key: "widths", title: "Widths", description: "Manage width options (e.g., 5 Feet, 6 Feet, 7 Feet)", color: "blue" },
+        { key: "noOfBlades", title: "No. of Blades", description: "Manage blade count options (e.g., 36 Blades, 42 Blades)", color: "indigo" },
+        { key: "sideDiscs", title: "Side Discs", description: "Manage side disc options (e.g., Single, Double, Yes, No)", color: "violet" },
+        { key: "noOfHoles", title: "No. of Holes", description: "Manage hole count options (e.g., 9 Holes, 11 Holes)", color: "purple" },
+        { key: "typeOfHoles", title: "Type of Holes", description: "Manage hole type options (e.g., Round, Oval, Square)", color: "fuchsia" },
+        { key: "seedBoxTypes", title: "Seed Box Types", description: "Manage seed box type options (e.g., Single Box, Double Box)", color: "pink" },
+        { key: "noOfTynes", title: "No. of Tynes", description: "Manage tyne count options (e.g., 7 Tynes, 9 Tynes)", color: "rose" },
+        { key: "frameSizes", title: "Frame Sizes", description: "Manage frame size options (e.g., 3x3 Inch, 4x4 Inch)", color: "slate" },
+        { key: "seedBoxes", title: "Seed Boxes", description: "Manage seed box options", color: "gray" },
+        { key: "badMakerTypes", title: "Bed Maker Types", description: "Manage bed maker type options (e.g., Single Bed, Ridge Maker)", color: "zinc" },
+        { key: "mountedTypes", title: "Mounted Types", description: "Manage mounted type options (e.g., Front Mounted, Rear Mounted)", color: "neutral" },
+        { key: "models", title: "Models", description: "Manage model options (e.g., Standard Model, Pro Model)", color: "stone" },
+        { key: "craneSystems", title: "Crane Systems", description: "Manage crane system options (e.g., Hydraulic, Manual)", color: "emerald" },
+        { key: "bladeTypes", title: "Blade Types", description: "Manage blade type options (e.g., High Carbon Steel, Carbide)", color: "teal" },
     ];
 
     useEffect(() => {
@@ -202,20 +176,16 @@ export default function ManufacturingSettingsPage() {
                     }
                 });
 
-                setSettings({
-                    machines: settingsMap.machines || [],
-                    accessories: settingsMap.accessories || [],
-                    inputTypes: settingsMap.inputTypes || [],
-                    driveTypes: settingsMap.driveTypes || [],
-                    bucketSizes: settingsMap.bucketSizes || [],
-                    cuttingWheelThickness: settingsMap.cuttingWheelThickness || [],
-                    blades: settingsMap.blades || [],
-                    joints: settingsMap.joints || [],
-                    tyres: settingsMap.tyres || [],
-                    conveyorLengths: settingsMap.conveyorLengths || [],
-                    boomHeights: settingsMap.boomHeights || [],
-                    machinePresets: presetsFromDB,
+                const mergedSettings = { ...DEFAULT_CATEGORY_OPTIONS };
+                Object.keys(settingsMap).forEach((key) => {
+                    if (settingsMap[key] && settingsMap[key].length > 0) {
+                        mergedSettings[key] = settingsMap[key];
+                    }
                 });
+                mergedSettings.machines = settingsMap.machines || [];
+                mergedSettings.machinePresets = presetsFromDB;
+
+                setSettings(mergedSettings);
             }
         } catch (error) {
             console.error("Error fetching settings:", error);
@@ -231,7 +201,8 @@ export default function ManufacturingSettingsPage() {
             return;
         }
 
-        if (settings[settingType].includes(value)) {
+        const currentOpts = settings[settingType] || DEFAULT_CATEGORY_OPTIONS[settingType] || [];
+        if (currentOpts.includes(value)) {
             Swal.fire("Error", "This option already exists", "error");
             return;
         }
@@ -367,18 +338,15 @@ export default function ManufacturingSettingsPage() {
 
         const existingAllowed = existingSpecs.allowedOptions || {};
 
-        const initialAllowedOptions = {
-            inputTypes: existingAllowed.inputTypes !== undefined ? existingAllowed.inputTypes.filter(opt => settings.inputTypes.includes(opt)) : [...settings.inputTypes],
-            driveTypes: existingAllowed.driveTypes !== undefined ? existingAllowed.driveTypes.filter(opt => settings.driveTypes.includes(opt)) : [...settings.driveTypes],
-            bucketSizes: existingAllowed.bucketSizes !== undefined ? existingAllowed.bucketSizes.filter(opt => settings.bucketSizes.includes(opt)) : [...settings.bucketSizes],
-            cuttingWheelThickness: existingAllowed.cuttingWheelThickness !== undefined ? existingAllowed.cuttingWheelThickness.filter(opt => settings.cuttingWheelThickness.includes(opt)) : [...settings.cuttingWheelThickness],
-            blades: existingAllowed.blades !== undefined ? existingAllowed.blades.filter(opt => settings.blades.includes(opt)) : [...settings.blades],
-            joints: existingAllowed.joints !== undefined ? existingAllowed.joints.filter(opt => settings.joints.includes(opt)) : [...settings.joints],
-            tyres: existingAllowed.tyres !== undefined ? existingAllowed.tyres.filter(opt => settings.tyres.includes(opt)) : [...settings.tyres],
-            conveyorLengths: existingAllowed.conveyorLengths !== undefined ? existingAllowed.conveyorLengths.filter(opt => settings.conveyorLengths.includes(opt)) : [...settings.conveyorLengths],
-            boomHeights: existingAllowed.boomHeights !== undefined ? existingAllowed.boomHeights.filter(opt => settings.boomHeights.includes(opt)) : [...settings.boomHeights],
-            accessories: existingAllowed.accessories !== undefined ? existingAllowed.accessories.filter(opt => settings.accessories.includes(opt)) : [...settings.accessories],
-        };
+        const initialAllowedOptions = {};
+        Object.keys(DEFAULT_CATEGORY_OPTIONS).forEach((catKey) => {
+            const globalOpts = settings[catKey] || DEFAULT_CATEGORY_OPTIONS[catKey] || [];
+            if (existingAllowed[catKey] !== undefined && Array.isArray(existingAllowed[catKey])) {
+                initialAllowedOptions[catKey] = existingAllowed[catKey].filter(opt => globalOpts.includes(opt));
+            } else {
+                initialAllowedOptions[catKey] = [...globalOpts];
+            }
+        });
 
         const rawForm = {
             ...existingSpecs,
@@ -415,48 +383,109 @@ export default function ManufacturingSettingsPage() {
         setMachineSpecForm(prev => ({ ...prev, image: "" }));
     };
 
-    const handleToggleAllowedOption = (categoryKey, optionValue) => {
-        setMachineSpecForm(prev => {
-            const currentList = prev.allowedOptions[categoryKey] || [];
-            const exists = currentList.includes(optionValue);
-            const newList = exists
-                ? currentList.filter(item => item !== optionValue)
-                : [...currentList, optionValue];
-            const updatedForm = {
-                ...prev,
-                allowedOptions: {
-                    ...prev.allowedOptions,
-                    [categoryKey]: newList,
-                },
+    const autoSaveAllowedOptions = async (updatedAllowedOptions) => {
+        if (!activeMachineModal) return;
+        try {
+            const token = localStorage.getItem("adminToken");
+            const existingSpecs = (settings.machinePresets && settings.machinePresets[activeMachineModal]) ||
+                getMachinePresetDetails(activeMachineModal) || {};
+
+            const { allowedOptions, image, accessories, customization, driveType, powerHP, ...specificSpecs } = {
+                ...existingSpecs,
+                ...machineSpecForm,
+                allowedOptions: updatedAllowedOptions,
             };
-            return sanitizeSpecFormDefaults(updatedForm, settings);
-        });
+
+            const specsPayload = {
+                ...specificSpecs,
+                driveType: driveType || "",
+                powerHP: powerHP ? Number(powerHP) : undefined,
+                customization: customization || "",
+                image: image || "",
+                accessories: (accessories || []).filter(a => a.name && a.quantity > 0),
+                allowedOptions: updatedAllowedOptions || {},
+            };
+
+            await fetch("/api/manufacturing/settings", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                    settingType: "machinePresets",
+                    machineName: activeMachineModal,
+                    specs: specsPayload,
+                }),
+            });
+
+            setSettings(prev => ({
+                ...prev,
+                machinePresets: {
+                    ...prev.machinePresets,
+                    [activeMachineModal]: specsPayload,
+                },
+            }));
+        } catch (err) {
+            console.error("Error auto-saving allowed options:", err);
+        }
+    };
+
+    const handleToggleAllowedOption = (categoryKey, optionValue) => {
+        const currentList = machineSpecForm.allowedOptions[categoryKey] || [];
+        const exists = currentList.includes(optionValue);
+        const newList = exists
+            ? currentList.filter(item => item !== optionValue)
+            : [...currentList, optionValue];
+
+        const updatedAllowed = {
+            ...machineSpecForm.allowedOptions,
+            [categoryKey]: newList,
+        };
+
+        const updatedForm = {
+            ...machineSpecForm,
+            allowedOptions: updatedAllowed,
+        };
+
+        const sanitized = sanitizeSpecFormDefaults(updatedForm, settings);
+        setMachineSpecForm(sanitized);
+
+        autoSaveAllowedOptions(updatedAllowed);
     };
 
     const handleSelectAllAllowedOptions = (categoryKey, optionsList) => {
-        setMachineSpecForm(prev => {
-            const updatedForm = {
-                ...prev,
-                allowedOptions: {
-                    ...prev.allowedOptions,
-                    [categoryKey]: [...optionsList],
-                },
-            };
-            return sanitizeSpecFormDefaults(updatedForm, settings);
-        });
+        const updatedAllowed = {
+            ...machineSpecForm.allowedOptions,
+            [categoryKey]: [...optionsList],
+        };
+
+        const updatedForm = {
+            ...machineSpecForm,
+            allowedOptions: updatedAllowed,
+        };
+
+        const sanitized = sanitizeSpecFormDefaults(updatedForm, settings);
+        setMachineSpecForm(sanitized);
+
+        autoSaveAllowedOptions(updatedAllowed);
     };
 
     const handleDeselectAllAllowedOptions = (categoryKey) => {
-        setMachineSpecForm(prev => {
-            const updatedForm = {
-                ...prev,
-                allowedOptions: {
-                    ...prev.allowedOptions,
-                    [categoryKey]: [],
-                },
-            };
-            return sanitizeSpecFormDefaults(updatedForm, settings);
-        });
+        const updatedAllowed = {
+            ...machineSpecForm.allowedOptions,
+            [categoryKey]: [],
+        };
+
+        const updatedForm = {
+            ...machineSpecForm,
+            allowedOptions: updatedAllowed,
+        };
+
+        const sanitized = sanitizeSpecFormDefaults(updatedForm, settings);
+        setMachineSpecForm(sanitized);
+
+        autoSaveAllowedOptions(updatedAllowed);
     };
 
     const handleSpecAccessoryChange = (accIndex, field, value) => {
@@ -635,21 +664,20 @@ export default function ManufacturingSettingsPage() {
         relevantCategoryKeys.add("driveTypes");
         relevantCategoryKeys.add("accessories");
 
-        const categoryDefinitions = [
-            { key: "inputTypes", title: "Input Types", items: settings.inputTypes },
-            { key: "driveTypes", title: "Drive Types", items: settings.driveTypes },
-            { key: "bucketSizes", title: "Bucket Sizes", items: settings.bucketSizes },
-            { key: "cuttingWheelThickness", title: "Cutting Wheel Thickness / Wheel Size", items: settings.cuttingWheelThickness },
-            { key: "blades", title: "Blade Sizes", items: settings.blades },
-            { key: "joints", title: "No. of Joints", items: settings.joints },
-            { key: "tyres", title: "Tyres", items: settings.tyres },
-            { key: "conveyorLengths", title: "Conveyor Lengths", items: settings.conveyorLengths },
-            { key: "boomHeights", title: "Boom Heights", items: settings.boomHeights },
-            { key: "accessories", title: "Accessories", items: settings.accessories },
-        ];
-
-        return categoryDefinitions.filter((cat) => relevantCategoryKeys.has(cat.key));
+        return settingSections
+            .filter((sec) => sec.key !== "machines" && relevantCategoryKeys.has(sec.key))
+            .map((sec) => ({
+                key: sec.key,
+                title: sec.title,
+                items: settings[sec.key] || DEFAULT_CATEGORY_OPTIONS[sec.key] || [],
+            }));
     };
+
+    const filteredSections = settingSections.filter((section) =>
+        section.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        section.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        section.key.toLowerCase().includes(searchQuery.toLowerCase())
+    );
 
     return (
         <div className="p-6 bg-gray-50 min-h-screen">
@@ -667,9 +695,28 @@ export default function ManufacturingSettingsPage() {
                     </div>
                 </div>
 
+                {/* Search Bar */}
+                <div className="bg-white p-4 rounded-xl shadow-md mb-6 border border-purple-100 flex items-center gap-3">
+                    <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="🔍 Search settings category (e.g., Discs, Fans, Tyre, Blade, Pipe, Gun)..."
+                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-sm font-medium"
+                    />
+                    {searchQuery && (
+                        <button
+                            onClick={() => setSearchQuery("")}
+                            className="px-4 py-3 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-lg text-sm font-semibold transition"
+                        >
+                            Clear
+                        </button>
+                    )}
+                </div>
+
                 {/* Settings Sections */}
                 <div className="space-y-6">
-                    {settingSections.map((section) => {
+                    {filteredSections.map((section) => {
                         const colorClasses = getColorClasses(section.color);
                         const isMachinesSection = section.key === "machines";
 
@@ -711,13 +758,20 @@ export default function ManufacturingSettingsPage() {
                                     </div>
 
                                     {/* Options List */}
-                                    {settings[section.key].length === 0 ? (
-                                        <p className="text-center text-gray-500 py-8 bg-gray-50 rounded-lg border border-dashed border-gray-300">
-                                            No options available. Add one above.
-                                        </p>
-                                    ) : (
-                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                                            {settings[section.key].map((option, index) => {
+                                    {(() => {
+                                        const currentOptions = settings[section.key] || DEFAULT_CATEGORY_OPTIONS[section.key] || [];
+
+                                        if (currentOptions.length === 0) {
+                                            return (
+                                                <p className="text-center text-gray-500 py-8 bg-gray-50 rounded-lg border border-dashed border-gray-300">
+                                                    No options available. Add one above.
+                                                </p>
+                                            );
+                                        }
+
+                                        return (
+                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                                {currentOptions.map((option, index) => {
                                                 const machineData = (settings.machinePresets && settings.machinePresets[option]) || {};
                                                 const hasCustomSpecs = !!(settings.machinePresets && settings.machinePresets[option]);
                                                 const machineImg = machineData.image;
@@ -770,11 +824,12 @@ export default function ManufacturingSettingsPage() {
                                                 );
                                             })}
                                         </div>
-                                    )}
+                                    );
+                                })()}
 
                                     {/* Count */}
                                     <p className="text-sm text-gray-500 mt-4">
-                                        Total: <span className="font-semibold">{settings[section.key].length}</span> options
+                                        Total: <span className="font-semibold">{(settings[section.key] || DEFAULT_CATEGORY_OPTIONS[section.key] || []).length}</span> options
                                     </p>
                                 </div>
                             </div>

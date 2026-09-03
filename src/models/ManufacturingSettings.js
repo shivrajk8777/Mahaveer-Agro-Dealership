@@ -6,20 +6,6 @@ const ManufacturingSettingsSchema = new mongoose.Schema(
         settingType: {
             type: String,
             required: true,
-            enum: [
-                "machines",
-                "accessories",
-                "inputTypes",
-                "driveTypes",
-                "bucketSizes",
-                "cuttingWheelThickness",
-                "blades",
-                "joints",
-                "tyres",
-                "conveyorLengths",
-                "boomHeights",
-                "machinePresets"
-            ],
             unique: true,
         },
         options: {
