@@ -111,7 +111,7 @@ export default function EditManufacturingOrderPage() {
                 const order = data.order || (data.orders && data.orders[0]);
 
                 if (order) {
-                    if (order.isOrderAccepted) {
+                    if (order.isOrderAccepted || (order.status && order.status !== "Pending")) {
                         Swal.fire("Error", "This order has been accepted and cannot be edited.", "error");
                         router.push("/manufacturing/order-list");
                         return;

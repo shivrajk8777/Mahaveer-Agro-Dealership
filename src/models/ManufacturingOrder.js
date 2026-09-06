@@ -176,7 +176,7 @@ const ManufacturingOrderSchema = new mongoose.Schema(
         // ========== STATUS & DISPATCH ==========
         status: {
             type: String,
-            enum: ["Pending", "Accepted", "Processing", "Completed", "Dispatched"],
+            enum: ["Pending", "Accepted", "Processing", "Completed", "Dispatched", "Cancelled"],
             default: "Pending",
         },
         dispatchDate: {
@@ -193,6 +193,17 @@ const ManufacturingOrderSchema = new mongoose.Schema(
             ref: "User",
         },
         acceptanceRemarks: {
+            type: String,
+            trim: true,
+        },
+        cancelledAt: {
+            type: Date,
+        },
+        cancelledBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+        },
+        cancelReason: {
             type: String,
             trim: true,
         },
@@ -213,6 +224,10 @@ const ManufacturingOrderSchema = new mongoose.Schema(
 ManufacturingOrderSchema.virtual("isLegacyOrder").get(function () {
     return !this.machines || this.machines.length === 0;
 });
+
+if (mongoose.models.ManufacturingOrder) {
+    delete mongoose.models.ManufacturingOrder;
+}
 
 export default mongoose.models.ManufacturingOrder ||
     mongoose.model("ManufacturingOrder", ManufacturingOrderSchema);

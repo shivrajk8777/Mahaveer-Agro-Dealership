@@ -319,21 +319,27 @@ export async function PUT(request) {
                 return NextResponse.json({ success: false, message: "Expected completion date is required to accept order" }, { status: 400 });
             }
 
-            order.isOrderAccepted = true;
-            order.status = "Accepted";
-            order.expectedCompletionDate = expectedCompletionDate;
-            order.acceptedAt = new Date();
-            order.acceptedBy = decodedToken.id;
-            if (acceptanceRemarks) {
-                order.acceptanceRemarks = acceptanceRemarks;
-            }
-            await order.save();
-            return NextResponse.json({ success: true, message: "Order accepted successfully", order });
+            const updatedOrder = await ManufacturingOrder.findByIdAndUpdate(
+                id,
+                {
+                    $set: {
+                        isOrderAccepted: true,
+                        status: "Accepted",
+                        expectedCompletionDate,
+                        acceptedAt: new Date(),
+                        acceptedBy: decodedToken.id,
+                        ...(acceptanceRemarks ? { acceptanceRemarks } : {}),
+                    },
+                },
+                { new: true }
+            );
+
+            return NextResponse.json({ success: true, message: "Order accepted successfully", order: updatedOrder });
         }
 
         // Action: Update Details
         if (action === "update_details") {
-            if (order.isOrderAccepted) {
+            if (order.isOrderAccepted || (order.status && order.status !== "Pending")) {
                 return NextResponse.json({ success: false, message: "Cannot edit details of an accepted order" }, { status: 400 });
             }
 
@@ -342,30 +348,70 @@ export async function PUT(request) {
                 agentName, salesPersonName, contactNumber, customerDetail, date, machines
             } = updateFields;
 
-            if (agentName) order.agentName = agentName;
-            if (salesPersonName) order.salesPersonName = salesPersonName;
-            if (contactNumber) order.contactNumber = contactNumber;
-            if (customerDetail) order.customerDetail = customerDetail;
-            if (date) order.date = date;
-            if (machines) order.machines = machines;
+            const updateObj = {};
+            if (agentName) updateObj.agentName = agentName;
+            if (salesPersonName) updateObj.salesPersonName = salesPersonName;
+            if (contactNumber) updateObj.contactNumber = contactNumber;
+            if (customerDetail) updateObj.customerDetail = customerDetail;
+            if (date) updateObj.date = date;
+            if (machines) updateObj.machines = machines;
 
-            await order.save();
-            return NextResponse.json({ success: true, message: "Order details updated successfully", order });
+            const updatedOrder = await ManufacturingOrder.findByIdAndUpdate(
+                id,
+                { $set: updateObj },
+                { new: true }
+            );
+
+            return NextResponse.json({ success: true, message: "Order details updated successfully", order: updatedOrder });
+        }
+
+        // Action: Cancel Order
+        if (action === "cancel") {
+            if (order.status === "Cancelled") {
+                return NextResponse.json({ success: false, message: "Order is already cancelled" }, { status: 400 });
+            }
+            if (order.status === "Dispatched") {
+                return NextResponse.json({ success: false, message: "Cannot cancel a dispatched order" }, { status: 400 });
+            }
+
+            const { cancelReason } = updateFields;
+            const updatedOrder = await ManufacturingOrder.findByIdAndUpdate(
+                id,
+                {
+                    $set: {
+                        status: "Cancelled",
+                        cancelledAt: new Date(),
+                        cancelledBy: decodedToken.id,
+                        cancelReason: cancelReason || "",
+                    },
+                },
+                { new: true }
+            );
+
+            return NextResponse.json({ success: true, message: "Order cancelled successfully", order: updatedOrder });
         }
 
         // Action: Update Status
         const { status, dispatchDate, expectedCompletionDate } = updateFields;
 
         if (status) {
-            order.status = status;
+            const setObj = { status };
             if (status === "Dispatched" && dispatchDate) {
-                order.dispatchDate = dispatchDate;
+                setObj.dispatchDate = dispatchDate;
             }
             if (expectedCompletionDate) {
-                order.expectedCompletionDate = expectedCompletionDate;
+                setObj.expectedCompletionDate = expectedCompletionDate;
             }
-            await order.save();
-            return NextResponse.json({ success: true, message: "Status updated successfully", order });
+            if (status === "Cancelled") {
+                setObj.cancelledAt = new Date();
+                setObj.cancelledBy = decodedToken.id;
+            }
+            const updatedOrder = await ManufacturingOrder.findByIdAndUpdate(
+                id,
+                { $set: setObj },
+                { new: true }
+            );
+            return NextResponse.json({ success: true, message: "Status updated successfully", order: updatedOrder });
         }
 
         return NextResponse.json({ success: false, message: "Invalid action or missing fields" }, { status: 400 });

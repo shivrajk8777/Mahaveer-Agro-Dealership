@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import Swal from "sweetalert2";
 import { useRouter } from "next/navigation";
-import { FaPlus, FaEye, FaTimes, FaCheck, FaEdit, FaCalendarAlt } from "react-icons/fa";
+import { FaPlus, FaEye, FaTimes, FaCheck, FaEdit, FaCalendarAlt, FaBan } from "react-icons/fa";
 import { getProductFieldsConfig } from "@/utils/productOptionsMapping";
 
 export default function ManufacturingOrderListPage() {
@@ -209,6 +209,50 @@ export default function ManufacturingOrderListPage() {
         router.push(`/manufacturing/edit-order/${order._id}`);
     };
 
+    const handleCancelOrder = async (order) => {
+        const result = await Swal.fire({
+            title: "Cancel Order?",
+            text: `Are you sure you want to cancel this order (${order.salesPersonName || order.agentName})?`,
+            icon: "warning",
+            input: "text",
+            inputPlaceholder: "Reason for cancellation (optional)",
+            showCancelButton: true,
+            confirmButtonColor: "#dc2626",
+            cancelButtonColor: "#6b7280",
+            confirmButtonText: "Yes, Cancel Order",
+            cancelButtonText: "No, Keep Order",
+        });
+
+        if (!result.isConfirmed) return;
+
+        try {
+            const token = localStorage.getItem("adminToken");
+            const response = await fetch("/api/manufacturing/orders", {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                    id: order._id,
+                    action: "cancel",
+                    cancelReason: result.value || "",
+                }),
+            });
+
+            const data = await response.json();
+            if (response.ok && data.success) {
+                Swal.fire("Cancelled!", "Order has been cancelled.", "success");
+                fetchOrders();
+            } else {
+                Swal.fire("Error", data.error || data.message || "Failed to cancel order", "error");
+            }
+        } catch (error) {
+            console.error("Error cancelling order:", error);
+            Swal.fire("Error", "Something went wrong", "error");
+        }
+    };
+
     const submitStatusUpdate = async () => {
         if (!newStatus) {
             Swal.fire("Error", "Please select a status", "error");
@@ -262,6 +306,8 @@ export default function ManufacturingOrderListPage() {
                 return "bg-green-100 text-green-800";
             case "Dispatched":
                 return "bg-purple-100 text-purple-800";
+            case "Cancelled":
+                return "bg-red-100 text-red-800 border border-red-200";
             default:
                 return "bg-gray-100 text-gray-800";
         }
@@ -282,6 +328,10 @@ export default function ManufacturingOrderListPage() {
     };
 
     const canCreate = userRole === 'admin' || userPermissions.includes("Manufacturing.CreateOrder");
+    const isManager = 
+        userRole === 'manager' || 
+        userRole === 'subadmin' ||
+        (userRoleName && userRoleName.toLowerCase().includes('manager'));
 
     // Manufacturing User (Plant / Manager / Admin)
     const isManufacturingUser = 
@@ -448,8 +498,8 @@ export default function ManufacturingOrderListPage() {
                                                             <FaEye /> View
                                                         </button>
 
-                                                        {/* Accept Order & Update Status - ONLY for Manufacturing Users & Admin */}
-                                                        {isManufacturingUser && (
+                                                        {/* Accept Order & Update Status - ONLY for Manufacturing Users & Admin (if not Cancelled) */}
+                                                        {isManufacturingUser && order.status !== "Cancelled" && (
                                                             <>
                                                                 {!order.isOrderAccepted ? (
                                                                     <button
@@ -469,13 +519,24 @@ export default function ManufacturingOrderListPage() {
                                                             </>
                                                         )}
 
-                                                        {/* Edit Button - ONLY for Non-Manufacturing Creator/Sales/Admin (Manufacturing users cannot edit) */}
-                                                        {(canCreate || userRole === 'admin') && (userRole === 'admin' || !isManufacturingUser) && !order.isOrderAccepted && (
+                                                        {/* Edit Button - ONLY for Pending / Not Yet Accepted Orders. Accessible to Admin, Manager, and Order Creators/Sales */}
+                                                        {(canCreate || userRole === 'admin' || isManager) && !order.isOrderAccepted && (!order.status || order.status === "Pending") && (
                                                             <button
                                                                 onClick={() => handleEditOrder(order)}
                                                                 className="px-3 py-1.5 bg-orange-500 text-white text-xs rounded-lg hover:bg-orange-600 transition font-semibold flex items-center gap-1"
                                                             >
                                                                 <FaEdit /> Edit
+                                                            </button>
+                                                        )}
+
+                                                        {/* Cancel Order Button */}
+                                                        {(userRole === 'admin' || isManager || (canCreate && (!order.status || order.status === 'Pending'))) && order.status !== "Cancelled" && order.status !== "Dispatched" && (
+                                                            <button
+                                                                onClick={() => handleCancelOrder(order)}
+                                                                className="px-3 py-1.5 bg-red-600 text-white text-xs rounded-lg hover:bg-red-700 transition font-semibold flex items-center gap-1 shadow-sm"
+                                                                title="Cancel Order"
+                                                            >
+                                                                <FaBan /> Cancel
                                                             </button>
                                                         )}
                                                     </div>
@@ -705,7 +766,7 @@ export default function ManufacturingOrderListPage() {
                                         <div>
                                             <p className="text-xs text-gray-600 font-semibold">Dispatch Date</p>
                                             <p className="text-sm font-bold text-gray-800">
-                                                {new Date(selectedOrder.dispatchDate).toLocaleDateString('en-IN')}
+                                {new Date(selectedOrder.dispatchDate).toLocaleDateString('en-IN')}
                                             </p>
                                         </div>
                                     )}
@@ -725,6 +786,22 @@ export default function ManufacturingOrderListPage() {
                                         <p className="text-xs text-gray-800 italic bg-white p-2 rounded border border-purple-100 mt-0.5">
                                             {selectedOrder.acceptanceRemarks}
                                         </p>
+                                    </div>
+                                )}
+
+                                {selectedOrder.status === "Cancelled" && (
+                                    <div className="mt-3 pt-2 border-t border-red-200 bg-red-50 p-3 rounded-lg border">
+                                        <p className="text-xs text-red-600 font-bold uppercase tracking-wider">Order Cancelled</p>
+                                        {selectedOrder.cancelledAt && (
+                                            <p className="text-xs text-gray-600 mt-1">
+                                                Cancelled On: <span className="font-semibold text-gray-800">{new Date(selectedOrder.cancelledAt).toLocaleString('en-IN')}</span>
+                                            </p>
+                                        )}
+                                        {selectedOrder.cancelReason && (
+                                            <p className="text-xs text-red-700 italic mt-1 font-medium">
+                                                Reason: {selectedOrder.cancelReason}
+                                            </p>
+                                        )}
                                     </div>
                                 )}
                             </div>
@@ -879,6 +956,7 @@ export default function ManufacturingOrderListPage() {
                                 <option value="Processing">Processing</option>
                                 <option value="Completed">Completed</option>
                                 <option value="Dispatched">Dispatched</option>
+                                <option value="Cancelled">Cancelled</option>
                             </select>
                         </div>
 
