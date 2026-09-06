@@ -178,7 +178,7 @@ export default function ManufacturingSettingsPage() {
 
                 const mergedSettings = { ...DEFAULT_CATEGORY_OPTIONS };
                 Object.keys(settingsMap).forEach((key) => {
-                    if (settingsMap[key] && settingsMap[key].length > 0) {
+                    if (settingsMap[key] !== undefined) {
                         mergedSettings[key] = settingsMap[key];
                     }
                 });

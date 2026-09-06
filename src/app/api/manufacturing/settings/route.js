@@ -4,6 +4,7 @@ import ManufacturingSettings from "@/models/ManufacturingSettings";
 import { verifyJwt } from "@/lib/jwt";
 import User from "@/models/User";
 import EmployeeRole from "@/models/EmployeeRole";
+import { DEFAULT_CATEGORY_OPTIONS } from "@/utils/productOptionsMapping";
 
 // GET - Fetch all settings or specific type
 export async function GET(request) {
@@ -191,31 +192,49 @@ export async function PUT(request) {
             return NextResponse.json({ success: false, message: "Setting type, action, and option are required" }, { status: 400 });
         }
 
+        let existing = await ManufacturingSettings.findOne({ settingType });
         let updatedSettings;
+
         if (action === "add") {
-            updatedSettings = await ManufacturingSettings.findOneAndUpdate(
-                { settingType },
-                {
-                    $addToSet: { options: option },
+            if (!existing) {
+                const defaultOpts = DEFAULT_CATEGORY_OPTIONS[settingType] || [];
+                const newOpts = Array.from(new Set([...defaultOpts, option]));
+                updatedSettings = await ManufacturingSettings.create({
+                    settingType,
+                    options: newOpts,
                     updatedBy: decodedToken.id,
-                },
-                { new: true, upsert: true }
-            );
+                });
+            } else {
+                updatedSettings = await ManufacturingSettings.findOneAndUpdate(
+                    { settingType },
+                    {
+                        $addToSet: { options: option },
+                        updatedBy: decodedToken.id,
+                    },
+                    { new: true, upsert: true }
+                );
+            }
         } else if (action === "remove") {
-            updatedSettings = await ManufacturingSettings.findOneAndUpdate(
-                { settingType },
-                {
-                    $pull: { options: option },
+            if (!existing) {
+                const defaultOpts = DEFAULT_CATEGORY_OPTIONS[settingType] || [];
+                const remainingOpts = defaultOpts.filter((opt) => opt !== option);
+                updatedSettings = await ManufacturingSettings.create({
+                    settingType,
+                    options: remainingOpts,
                     updatedBy: decodedToken.id,
-                },
-                { new: true }
-            );
+                });
+            } else {
+                updatedSettings = await ManufacturingSettings.findOneAndUpdate(
+                    { settingType },
+                    {
+                        $pull: { options: option },
+                        updatedBy: decodedToken.id,
+                    },
+                    { new: true }
+                );
+            }
         } else {
             return NextResponse.json({ success: false, message: "Invalid action. Use 'add' or 'remove'" }, { status: 400 });
-        }
-
-        if (!updatedSettings) {
-            return NextResponse.json({ success: false, message: "Settings not found" }, { status: 404 });
         }
 
         return NextResponse.json({

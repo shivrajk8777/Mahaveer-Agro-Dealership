@@ -28,80 +28,40 @@ const ManufacturingSettingsSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+import { DEFAULT_CATEGORY_OPTIONS } from "../utils/productOptionsMapping.js";
+
 // Create default settings on first run
 ManufacturingSettingsSchema.statics.initializeDefaults = async function () {
+    const defaultMachines = [
+        "CHAMPION MODEL",
+        "CHAMPION MODEL PRO",
+        "SONA MODEL",
+        "SONA MODEL (WITH ELEVATOR)",
+        "SONA CUM CHAFF CUTTER MODEL",
+        "MINI SONA CUM CHAFF CUTTER MODEL",
+        "LITTLE TIGER MODEL",
+        "HYDRAULIC CHAFF CUTTER MODEL",
+        "BIG STRAW BLOWER TRACTOR (CATTLE FEEDER)",
+        "MULTI THRESHER CUM",
+        "MULTI THRESHER PADDY CUTTER",
+        "SUNFLOWER THRESHER",
+        "GROUNDNut THRESHER",
+        "MAIZE HULLER",
+        "WHEAT DE STONER GRADER VAC - BIG SIZE + MOTOR",
+        "WHEAT DE STONER GRADER VAC - BIG SIZE + TRACTOR",
+        "WHEAT DE STONER GRADER VAC - MEDIUM SIZE + MOTOR",
+        "CHAFF CUTTER",
+    ];
+
     const defaultSettings = [
         {
             settingType: "machines",
-            options: [
-                "CHAMPION MODEL",
-                "CHAMPION MODEL PRO",
-                "SONA MODEL",
-                "SONA MODEL (WITH ELEVATOR)",
-                "SONA CUM CHAFF CUTTER MODEL",
-                "MINI SONA CUM CHAFF CUTTER MODEL",
-                "LITTLE TIGER MODEL",
-                "HYDRAULIC CHAFF CUTTER MODEL",
-                "BIG STRAW BLOWER TRACTOR (CATTLE FEEDER)",
-                "MULTI THRESHER CUM",
-                "MULTI THRESHER PADDY CUTTER",
-                "SUNFLOWER THRESHER",
-                "GROUNDNut THRESHER",
-                "MAIZE HULLER",
-                "WHEAT DE STONER GRADER VAC - BIG SIZE + MOTOR",
-                "WHEAT DE STONER GRADER VAC - BIG SIZE + TRACTOR",
-                "WHEAT DE STONER GRADER VAC - MEDIUM SIZE + MOTOR",
-                "CHAFF CUTTER",
-            ],
+            options: defaultMachines,
         },
-        {
-            settingType: "accessories",
-            options: [
-                "Regular Tool kit",
-                "Blades",
-                "Mouthpiece",
-                "Grinding motor",
-                "Nut Bolt",
-                "Bit",
-                "Pipe 8 inch",
-            ],
-        },
-        {
-            settingType: "inputTypes",
-            options: ["Dry", "Moist", "Both"],
-        },
-        {
-            settingType: "driveTypes",
-            options: ["Tractor", "Motor", "Engine"],
-        },
-        {
-            settingType: "bucketSizes",
-            options: ["Small", "Medium", "Large"],
-        },
-        {
-            settingType: "cuttingWheelThickness",
-            options: ["8mm", "10mm", "12mm", "16mm", "20mm"],
-        },
-        {
-            settingType: "blades",
-            options: ["Standard Chaff Blade", "High-Carbon Chaff Blade", "Multi-Crop Blade"],
-        },
-        {
-            settingType: "joints",
-            options: ["2 Joints", "3 Joints", "4 Joints"],
-        },
-        {
-            settingType: "tyres",
-            options: ["6.00-16", "7.50-16", "9.00-16", "10.00-20"],
-        },
-        {
-            settingType: "conveyorLengths",
-            options: ["10 feet", "12 feet", "15 feet", "18 feet", "20 feet"],
-        },
-        {
-            settingType: "boomHeights",
-            options: ["8 feet", "10 feet", "12 feet", "14 feet"],
-        },
+        ...Object.entries(DEFAULT_CATEGORY_OPTIONS).map(([key, opts]) => ({
+            settingType: key,
+            options: opts,
+        })),
         {
             settingType: "machinePresets",
             options: [],

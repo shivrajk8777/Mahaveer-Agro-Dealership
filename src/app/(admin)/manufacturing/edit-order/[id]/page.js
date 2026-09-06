@@ -83,7 +83,7 @@ export default function EditManufacturingOrderPage() {
 
                 const mergedSettings = { ...DEFAULT_CATEGORY_OPTIONS };
                 Object.keys(settingsMap).forEach((key) => {
-                    if (Array.isArray(settingsMap[key]) && settingsMap[key].length > 0) {
+                    if (settingsMap[key] !== undefined) {
                         mergedSettings[key] = settingsMap[key];
                     }
                 });
