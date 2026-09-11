@@ -230,6 +230,10 @@ export async function GET(request) {
         const search = url.searchParams.get("search") || "";
         const page = parseInt(url.searchParams.get("page")) || 1;
         const limitParam = url.searchParams.get("limit");
+        const dateFilter = url.searchParams.get("dateFilter") || "all";
+        const startDateParam = url.searchParams.get("startDate");
+        const endDateParam = url.searchParams.get("endDate");
+        const statusParam = url.searchParams.get("status") || "all";
 
         let limit = limitParam ? parseInt(limitParam) : 10000;
         if (isNaN(limit) || limit <= 0 || limitParam === "all") {
@@ -247,15 +251,72 @@ export async function GET(request) {
 
         let query = {};
         if (search) {
-            query = {
-                $or: [
-                    { agentName: { $regex: search, $options: "i" } },
-                    { salesPersonName: { $regex: search, $options: "i" } },
-                    { "machines.machineName": { $regex: search, $options: "i" } },
-                    // Legacy fields for old orders
-                    { machineName: { $regex: search, $options: "i" } },
-                ],
-            };
+            query.$or = [
+                { agentName: { $regex: search, $options: "i" } },
+                { salesPersonName: { $regex: search, $options: "i" } },
+                { "machines.machineName": { $regex: search, $options: "i" } },
+                // Legacy fields for old orders
+                { machineName: { $regex: search, $options: "i" } },
+            ];
+        }
+
+        if (statusParam && statusParam !== "all") {
+            query.status = statusParam;
+        }
+
+        // Date Filter Logic
+        if (dateFilter && dateFilter !== "all") {
+            let start, end;
+            const now = new Date();
+
+            if (dateFilter === "today") {
+                start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+                end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+            } else if (dateFilter === "yesterday") {
+                start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 0, 0, 0, 0);
+                end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23, 59, 59, 999);
+            } else if (dateFilter === "last_7_days") {
+                start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0, 0);
+                end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+            } else if (dateFilter === "this_week") {
+                const dayOfWeek = now.getDay();
+                const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+                start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday, 0, 0, 0, 0);
+                end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+            } else if (dateFilter === "this_month") {
+                start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+                end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+            } else if (dateFilter === "last_30_days") {
+                start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29, 0, 0, 0, 0);
+                end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+            } else if (dateFilter === "custom") {
+                if (startDateParam) {
+                    start = new Date(startDateParam);
+                    start.setHours(0, 0, 0, 0);
+                }
+                if (endDateParam) {
+                    end = new Date(endDateParam);
+                    end.setHours(23, 59, 59, 999);
+                }
+            }
+
+            if (start || end) {
+                query.date = {};
+                if (start) query.date.$gte = start;
+                if (end) query.date.$lte = end;
+            }
+        } else if (startDateParam || endDateParam) {
+            query.date = {};
+            if (startDateParam) {
+                const start = new Date(startDateParam);
+                start.setHours(0, 0, 0, 0);
+                query.date.$gte = start;
+            }
+            if (endDateParam) {
+                const end = new Date(endDateParam);
+                end.setHours(23, 59, 59, 999);
+                query.date.$lte = end;
+            }
         }
 
         const orders = await ManufacturingOrder.find(query)

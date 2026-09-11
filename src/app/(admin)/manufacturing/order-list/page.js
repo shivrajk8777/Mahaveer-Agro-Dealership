@@ -2,7 +2,8 @@
 import React, { useState, useEffect } from "react";
 import Swal from "sweetalert2";
 import { useRouter } from "next/navigation";
-import { FaPlus, FaEye, FaTimes, FaCheck, FaEdit, FaCalendarAlt, FaBan } from "react-icons/fa";
+import { FaPlus, FaEye, FaTimes, FaCheck, FaEdit, FaCalendarAlt, FaBan, FaFileExcel, FaFilter, FaUndo, FaSearch } from "react-icons/fa";
+import * as XLSX from "xlsx";
 import { getProductFieldsConfig } from "@/utils/productOptionsMapping";
 
 export default function ManufacturingOrderListPage() {
@@ -10,11 +11,15 @@ export default function ManufacturingOrderListPage() {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
+    const [dateFilter, setDateFilter] = useState("all");
+    const [customStartDate, setCustomStartDate] = useState("");
+    const [customEndDate, setCustomEndDate] = useState("");
+    const [statusFilter, setStatusFilter] = useState("all");
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(10);
     const [showDetailsModal, setShowDetailsModal] = useState(false);
     const [selectedOrder, setSelectedOrder] = useState(null);
-    
+
     // Status Modal State
     const [showStatusModal, setShowStatusModal] = useState(false);
     const [newStatus, setNewStatus] = useState("");
@@ -125,12 +130,28 @@ export default function ManufacturingOrderListPage() {
         }
     };
 
-    const fetchOrders = async () => {
+    const fetchOrders = async (overrideParams = {}) => {
         try {
             setLoading(true);
             setCurrentPage(1);
             const token = localStorage.getItem("adminToken");
-            const response = await fetch(`/api/manufacturing/orders?search=${searchTerm}`, {
+
+            const activeSearch = overrideParams.search !== undefined ? overrideParams.search : searchTerm;
+            const activeDateFilter = overrideParams.dateFilter !== undefined ? overrideParams.dateFilter : dateFilter;
+            const activeStartDate = overrideParams.startDate !== undefined ? overrideParams.startDate : customStartDate;
+            const activeEndDate = overrideParams.endDate !== undefined ? overrideParams.endDate : customEndDate;
+            const activeStatusFilter = overrideParams.statusFilter !== undefined ? overrideParams.statusFilter : statusFilter;
+
+            const params = new URLSearchParams();
+            if (activeSearch) params.append("search", activeSearch);
+            if (activeDateFilter && activeDateFilter !== "all") params.append("dateFilter", activeDateFilter);
+            if (activeDateFilter === "custom") {
+                if (activeStartDate) params.append("startDate", activeStartDate);
+                if (activeEndDate) params.append("endDate", activeEndDate);
+            }
+            if (activeStatusFilter && activeStatusFilter !== "all") params.append("status", activeStatusFilter);
+
+            const response = await fetch(`/api/manufacturing/orders?${params.toString()}`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
 
@@ -143,6 +164,27 @@ export default function ManufacturingOrderListPage() {
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleDateFilterChange = (val) => {
+        setDateFilter(val);
+        if (val !== "custom") {
+            fetchOrders({ dateFilter: val });
+        }
+    };
+
+    const handleStatusFilterChange = (val) => {
+        setStatusFilter(val);
+        fetchOrders({ statusFilter: val });
+    };
+
+    const handleResetFilters = () => {
+        setSearchTerm("");
+        setDateFilter("all");
+        setCustomStartDate("");
+        setCustomEndDate("");
+        setStatusFilter("all");
+        fetchOrders({ search: "", dateFilter: "all", startDate: "", endDate: "", statusFilter: "all" });
     };
 
     const handleViewDetails = (order) => {
@@ -328,16 +370,16 @@ export default function ManufacturingOrderListPage() {
     };
 
     const canCreate = userRole === 'admin' || userPermissions.includes("Manufacturing.CreateOrder");
-    const isManager = 
-        userRole === 'manager' || 
+    const isManager =
+        userRole === 'manager' ||
         userRole === 'subadmin' ||
         (userRoleName && userRoleName.toLowerCase().includes('manager'));
 
     // Manufacturing User (Plant / Manager / Admin)
-    const isManufacturingUser = 
-        userRole === 'admin' || 
-        userRole === 'manufacturing_plant' || 
-        userRole === 'manager' || 
+    const isManufacturingUser =
+        userRole === 'admin' ||
+        userRole === 'manufacturing_plant' ||
+        userRole === 'manager' ||
         userRole === 'subadmin' ||
         (userRoleName && (
             userRoleName.toLowerCase().includes('manufacturing') ||
@@ -354,46 +396,209 @@ export default function ManufacturingOrderListPage() {
         itemsPerPage === "all"
             ? orders
             : orders.slice(
-                  (currentPage - 1) * Number(itemsPerPage),
-                  currentPage * Number(itemsPerPage)
-              );
+                (currentPage - 1) * Number(itemsPerPage),
+                currentPage * Number(itemsPerPage)
+            );
+
+    const exportToExcel = () => {
+        if (!orders || orders.length === 0) {
+            Swal.fire("Info", "No manufacturing orders available to export", "info");
+            return;
+        }
+
+        const exportData = orders.map((order, index) => {
+            const groupedMachines = getGroupedMachines(order);
+            let machinesStr = "";
+            if (order.machines && order.machines.length > 0) {
+                machinesStr = order.machines.map((m) => {
+                    const accStr = m.accessories && m.accessories.length > 0
+                        ? ` | Accessories: ${m.accessories.map(a => `${a.name}(x${a.quantity})`).join(", ")}`
+                        : "";
+                    const custStr = m.customization ? ` | Customization: ${m.customization}` : "";
+                    const driveStr = m.driveType ? ` | Drive: ${m.driveType}` : "";
+                    const powerStr = m.powerHP ? ` | Power: ${m.powerHP} HP` : "";
+                    return `${m.machineName || 'Machine'} (Qty: ${m.quantity || 1}${driveStr}${powerStr}${custStr}${accStr})`;
+                }).join("; ");
+            } else if (groupedMachines.length > 0) {
+                machinesStr = groupedMachines.map(m => `${m.machineName || 'Machine'} (Qty: ${m.quantity || 1})`).join("; ");
+            } else {
+                machinesStr = order.machineName ? `${order.machineName} (Qty: ${order.quantity || 1})` : "-";
+            }
+
+            return {
+                "S.No": index + 1,
+                "Order Date": order.date ? new Date(order.date).toLocaleDateString('en-IN') : "-",
+                "Agent Name": order.agentName || "-",
+                "Sales Person": order.salesPersonName || "-",
+                "Contact Number": order.contactNumber || "-",
+                "Customer Detail": order.customerDetail || "-",
+                "Machines": machinesStr,
+                "Total Quantity": getTotalQuantity(order),
+                "Status": order.status || "Pending",
+                "Target Completion Date": order.expectedCompletionDate ? new Date(order.expectedCompletionDate).toLocaleDateString('en-IN') : "-",
+                "Accepted On": order.acceptedAt ? new Date(order.acceptedAt).toLocaleDateString('en-IN') : "-",
+                "Acceptance Remarks": order.acceptanceRemarks || "-",
+                "Dispatch Date": order.dispatchDate ? new Date(order.dispatchDate).toLocaleDateString('en-IN') : "-",
+                "Cancelled On": order.cancelledAt ? new Date(order.cancelledAt).toLocaleDateString('en-IN') : "-",
+                "Cancel Reason": order.cancelReason || "-",
+            };
+        });
+
+        const worksheet = XLSX.utils.json_to_sheet(exportData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Manufacturing Orders");
+
+        // Auto column widths
+        if (exportData.length > 0) {
+            const headers = Object.keys(exportData[0]);
+            const max_widths = headers.map((header) => {
+                let maxLen = header.length;
+                exportData.forEach(row => {
+                    const val = row[header] ? String(row[header]) : "";
+                    if (val.length > maxLen) {
+                        maxLen = val.length;
+                    }
+                });
+                return { wch: Math.min(Math.max(maxLen + 3, 10), 60) };
+            });
+            worksheet["!cols"] = max_widths;
+        }
+
+        XLSX.writeFile(workbook, `Manufacturing_Orders_${new Date().toISOString().split('T')[0]}.xlsx`);
+    };
 
     return (
         <div className="p-6 bg-gray-50 min-h-screen">
             <div className="max-w-7xl mx-auto">
                 {/* Header */}
                 <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
-                    <div className="flex justify-between items-center">
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                         <div>
                             <h1 className="text-3xl font-bold text-gray-800">Manufacturing Orders</h1>
                             <p className="text-gray-600 mt-2">View, accept, and manage all manufacturing orders</p>
                         </div>
-                        {canCreate && (
+                        <div className="flex flex-wrap items-center gap-3">
                             <button
-                                onClick={() => router.push("/manufacturing/create-order")}
-                                className="px-6 py-3 bg-purple-600 text-white rounded-lg shadow-lg hover:bg-purple-700 transition flex items-center gap-2 font-semibold"
+                                onClick={exportToExcel}
+                                className="px-5 py-3 bg-emerald-600 text-white rounded-lg shadow-lg hover:bg-emerald-700 transition flex items-center gap-2 font-semibold"
+                                title="Export to Excel"
                             >
-                                <FaPlus /> Create New Order
+                                <FaFileExcel className="text-lg" /> Download Excel
                             </button>
-                        )}
+                            {canCreate && (
+                                <button
+                                    onClick={() => router.push("/manufacturing/create-order")}
+                                    className="px-6 py-3 bg-purple-600 text-white rounded-lg shadow-lg hover:bg-purple-700 transition flex items-center gap-2 font-semibold"
+                                >
+                                    <FaPlus /> Create New Order
+                                </button>
+                            )}
+                        </div>
                     </div>
 
-                    {/* Search Bar */}
-                    <div className="mt-4">
-                        <input
-                            type="text"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            onKeyPress={(e) => e.key === "Enter" && fetchOrders()}
-                            placeholder="Search by agent, sales person, or machine name..."
-                            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
-                        />
-                        <button
-                            onClick={fetchOrders}
-                            className="mt-2 px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition"
-                        >
-                            Search
-                        </button>
+                    {/* Search & Filters Section */}
+                    <div className="mt-6 pt-4 border-t border-gray-200">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            {/* Search Input */}
+                            <div className="md:col-span-2">
+                                <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1">
+                                    <FaSearch className="text-purple-600" /> Search Orders
+                                </label>
+                                <input
+                                    type="text"
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    onKeyPress={(e) => e.key === "Enter" && fetchOrders()}
+                                    placeholder="Search by agent, sales person, or machine name..."
+                                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-sm"
+                                />
+                            </div>
+
+                            {/* Date Filter (Preset Days & Custom) */}
+                            <div>
+                                <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1">
+                                    <FaCalendarAlt className="text-purple-600" /> Date Filter (Days)
+                                </label>
+                                <select
+                                    value={dateFilter}
+                                    onChange={(e) => handleDateFilterChange(e.target.value)}
+                                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-sm font-semibold text-gray-800 bg-white"
+                                >
+                                    <option value="all">All Time</option>
+                                    <option value="today">Today</option>
+                                    <option value="yesterday">Yesterday</option>
+                                    <option value="last_7_days">Last 7 Days</option>
+                                    <option value="this_week">This Week </option>
+                                    <option value="this_month">This Month</option>
+                                    <option value="last_30_days">Last 30 Days</option>
+                                    <option value="custom">Custom Date Range</option>
+                                </select>
+                            </div>
+
+                            {/* Status Filter */}
+                            <div>
+                                <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1">
+                                    <FaFilter className="text-purple-600" /> Status Filter
+                                </label>
+                                <select
+                                    value={statusFilter}
+                                    onChange={(e) => handleStatusFilterChange(e.target.value)}
+                                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-sm font-semibold text-gray-800 bg-white"
+                                >
+                                    <option value="all">All Status</option>
+                                    <option value="Pending">Pending</option>
+                                    <option value="Accepted">Accepted</option>
+                                    <option value="Processing">Processing</option>
+                                    <option value="Completed">Completed</option>
+                                    <option value="Dispatched">Dispatched</option>
+                                    <option value="Cancelled">Cancelled</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        {/* Custom Date Pickers */}
+                        {dateFilter === "custom" && (
+                            <div className="mt-3 p-3 bg-purple-50 rounded-lg border border-purple-200 grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-purple-900 mb-1">
+                                        From Date (Start Date)
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={customStartDate}
+                                        onChange={(e) => setCustomStartDate(e.target.value)}
+                                        className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-sm font-medium bg-white"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-purple-900 mb-1">
+                                        To Date (End Date)
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={customEndDate}
+                                        onChange={(e) => setCustomEndDate(e.target.value)}
+                                        className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-sm font-medium bg-white"
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Actions Row */}
+                        <div className="mt-4 flex items-center justify-end gap-3">
+                            <button
+                                onClick={handleResetFilters}
+                                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition font-semibold text-xs flex items-center gap-1.5"
+                            >
+                                <FaUndo className="text-xs" /> Reset Filters
+                            </button>
+                            <button
+                                onClick={() => fetchOrders()}
+                                className="px-5 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition font-bold text-xs flex items-center gap-1.5 shadow"
+                            >
+                                <FaFilter className="text-xs" /> Apply Filters
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -576,11 +781,10 @@ export default function ManufacturingOrderListPage() {
                                         <button
                                             onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
                                             disabled={currentPage === 1}
-                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                                                currentPage === 1
-                                                    ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                                                    : "bg-purple-600 text-white hover:bg-purple-700 shadow"
-                                            }`}
+                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${currentPage === 1
+                                                ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                                                : "bg-purple-600 text-white hover:bg-purple-700 shadow"
+                                                }`}
                                         >
                                             Previous
                                         </button>
@@ -597,11 +801,10 @@ export default function ManufacturingOrderListPage() {
                                                         <button
                                                             key={page}
                                                             onClick={() => setCurrentPage(page)}
-                                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                                                                currentPage === page
-                                                                    ? "bg-purple-600 text-white shadow"
-                                                                    : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                                                            }`}
+                                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${currentPage === page
+                                                                ? "bg-purple-600 text-white shadow"
+                                                                : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                                                                }`}
                                                         >
                                                             {page}
                                                         </button>
@@ -616,11 +819,10 @@ export default function ManufacturingOrderListPage() {
                                         <button
                                             onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages || 1))}
                                             disabled={currentPage >= totalPages || totalPages <= 1}
-                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                                                currentPage >= totalPages || totalPages <= 1
-                                                    ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                                                    : "bg-purple-600 text-white hover:bg-purple-700 shadow"
-                                            }`}
+                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${currentPage >= totalPages || totalPages <= 1
+                                                ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                                                : "bg-purple-600 text-white hover:bg-purple-700 shadow"
+                                                }`}
                                         >
                                             Next
                                         </button>
@@ -766,7 +968,7 @@ export default function ManufacturingOrderListPage() {
                                         <div>
                                             <p className="text-xs text-gray-600 font-semibold">Dispatch Date</p>
                                             <p className="text-sm font-bold text-gray-800">
-                                {new Date(selectedOrder.dispatchDate).toLocaleDateString('en-IN')}
+                                                {new Date(selectedOrder.dispatchDate).toLocaleDateString('en-IN')}
                                             </p>
                                         </div>
                                     )}
@@ -831,46 +1033,46 @@ export default function ManufacturingOrderListPage() {
                                                         )}
                                                     </div>
 
-                                                     {/* Machine Details & Specific Specs */}
-                                                     {(() => {
-                                                         const dynamicFields = getProductFieldsConfig(machine.machineName);
-                                                         return (
-                                                             <div className="bg-green-50 p-3 rounded-lg mb-3">
-                                                                 <p className="text-xs font-bold text-green-700 mb-2">Machine Specifications</p>
-                                                                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-                                                                     <div>
-                                                                         <p className="text-xs text-gray-600">Name</p>
-                                                                         <p className="font-semibold">{machine.machineName}</p>
-                                                                     </div>
-                                                                     <div>
-                                                                         <p className="text-xs text-gray-600">Quantity</p>
-                                                                         <p className="font-semibold">{machine.quantity}</p>
-                                                                     </div>
-                                                                     {dynamicFields.map((field) => (
-                                                                         <div key={field.key}>
-                                                                             <p className="text-xs text-gray-600">{field.label}</p>
-                                                                             <p className="font-semibold">{machine[field.key] || "-"}</p>
-                                                                         </div>
-                                                                     ))}
-                                                                 </div>
-                                                             </div>
-                                                         );
-                                                     })()}
+                                                    {/* Machine Details & Specific Specs */}
+                                                    {(() => {
+                                                        const dynamicFields = getProductFieldsConfig(machine.machineName);
+                                                        return (
+                                                            <div className="bg-green-50 p-3 rounded-lg mb-3">
+                                                                <p className="text-xs font-bold text-green-700 mb-2">Machine Specifications</p>
+                                                                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+                                                                    <div>
+                                                                        <p className="text-xs text-gray-600">Name</p>
+                                                                        <p className="font-semibold">{machine.machineName}</p>
+                                                                    </div>
+                                                                    <div>
+                                                                        <p className="text-xs text-gray-600">Quantity</p>
+                                                                        <p className="font-semibold">{machine.quantity}</p>
+                                                                    </div>
+                                                                    {dynamicFields.map((field) => (
+                                                                        <div key={field.key}>
+                                                                            <p className="text-xs text-gray-600">{field.label}</p>
+                                                                            <p className="font-semibold">{machine[field.key] || "-"}</p>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })()}
 
-                                                     {/* Technical Specs & Common Power */}
-                                                     <div className="bg-orange-50 p-3 rounded-lg mb-3">
-                                                         <p className="text-xs font-bold text-orange-700 mb-2">Technical Specs & Drive</p>
-                                                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
-                                                             <div>
-                                                                 <p className="text-gray-600">Drive Type</p>
-                                                                 <p className="font-semibold">{machine.driveType || "-"}</p>
-                                                             </div>
-                                                             <div>
-                                                                 <p className="text-gray-600">Power (HP)</p>
-                                                                 <p className="font-semibold">{machine.powerHP || "-"}</p>
-                                                             </div>
-                                                         </div>
-                                                     </div>
+                                                    {/* Technical Specs & Common Power */}
+                                                    <div className="bg-orange-50 p-3 rounded-lg mb-3">
+                                                        <p className="text-xs font-bold text-orange-700 mb-2">Technical Specs & Drive</p>
+                                                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                                                            <div>
+                                                                <p className="text-gray-600">Drive Type</p>
+                                                                <p className="font-semibold">{machine.driveType || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-gray-600">Power (HP)</p>
+                                                                <p className="font-semibold">{machine.powerHP || "-"}</p>
+                                                            </div>
+                                                        </div>
+                                                    </div>
 
                                                     {/* Customization */}
                                                     {machine.customization && (
