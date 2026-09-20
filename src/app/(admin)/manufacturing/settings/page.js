@@ -390,19 +390,22 @@ export default function ManufacturingSettingsPage() {
             const existingSpecs = (settings.machinePresets && settings.machinePresets[activeMachineModal]) ||
                 getMachinePresetDetails(activeMachineModal) || {};
 
-            const { allowedOptions, image, accessories, customization, driveType, powerHP, ...specificSpecs } = {
-                ...existingSpecs,
-                ...machineSpecForm,
-                allowedOptions: updatedAllowedOptions,
-            };
+            const dynamicFields = getProductFieldsConfig(activeMachineModal);
+            const sanitizedSpecificSpecs = {};
+            const combinedData = { ...existingSpecs, ...machineSpecForm };
+            dynamicFields.forEach(f => {
+                if (combinedData[f.key] !== undefined && combinedData[f.key] !== "") {
+                    sanitizedSpecificSpecs[f.key] = combinedData[f.key];
+                }
+            });
 
             const specsPayload = {
-                ...specificSpecs,
-                driveType: driveType || "",
-                powerHP: powerHP ? Number(powerHP) : undefined,
-                customization: customization || "",
-                image: image || "",
-                accessories: (accessories || []).filter(a => a.name && a.quantity > 0),
+                ...sanitizedSpecificSpecs,
+                driveType: machineSpecForm.driveType || existingSpecs.driveType || "",
+                powerHP: machineSpecForm.powerHP ? Number(machineSpecForm.powerHP) : (existingSpecs.powerHP !== undefined ? Number(existingSpecs.powerHP) : undefined),
+                customization: machineSpecForm.customization || existingSpecs.customization || "",
+                image: machineSpecForm.image || existingSpecs.image || "",
+                accessories: ((machineSpecForm.accessories || existingSpecs.accessories) || []).filter(a => a.name && a.quantity > 0),
                 allowedOptions: updatedAllowedOptions || {},
             };
 
@@ -516,10 +519,18 @@ export default function ManufacturingSettingsPage() {
             setSavingSpecs(true);
             const token = localStorage.getItem("adminToken");
 
-            const { allowedOptions, image, accessories, customization, driveType, powerHP, ...specificSpecs } = machineSpecForm;
+            const { allowedOptions, image, accessories, customization, driveType, powerHP } = machineSpecForm;
+
+            const dynamicFields = getProductFieldsConfig(activeMachineModal);
+            const sanitizedSpecificSpecs = {};
+            dynamicFields.forEach(f => {
+                if (machineSpecForm[f.key] !== undefined && machineSpecForm[f.key] !== "") {
+                    sanitizedSpecificSpecs[f.key] = machineSpecForm[f.key];
+                }
+            });
 
             const specsPayload = {
-                ...specificSpecs,
+                ...sanitizedSpecificSpecs,
                 driveType: driveType || "",
                 powerHP: powerHP ? Number(powerHP) : undefined,
                 customization: customization || "",

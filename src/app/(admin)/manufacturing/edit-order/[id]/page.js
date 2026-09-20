@@ -148,9 +148,10 @@ export default function EditManufacturingOrderPage() {
 
     const handleMachineChange = (index, field, value) => {
         const newMachines = [...formData.machines];
-        newMachines[index][field] = value;
 
-        if (field === "machineName" && value) {
+        if (field === "machineName") {
+            const dynamicFields = getProductFieldsConfig(value);
+
             // Case-insensitive lookup in DB presets
             let dbPreset = settings.machinePresets && settings.machinePresets[value];
             if (!dbPreset && settings.machinePresets) {
@@ -163,17 +164,28 @@ export default function EditManufacturingOrderPage() {
             // Fallback to default preset helper
             const preset = dbPreset || getMachinePresetDetails(value);
             const imageToUse = (dbPreset && dbPreset.image) || (preset && preset.image) || "";
+            const mergedPreset = preset || dbPreset || {};
 
-            if (preset || dbPreset) {
-                const mergedPreset = preset || dbPreset || {};
-                newMachines[index] = {
-                    ...newMachines[index],
-                    ...mergedPreset,
-                    machineName: value,
-                    image: imageToUse,
-                    quantity: newMachines[index].quantity || "1",
-                };
+            const freshMachine = {
+                machineName: value,
+                quantity: newMachines[index]?.quantity || "1",
+                driveType: mergedPreset.driveType || "",
+                powerHP: mergedPreset.powerHP !== undefined ? String(mergedPreset.powerHP) : "",
+                customization: mergedPreset.customization || "",
+                image: imageToUse,
+                accessories: mergedPreset.accessories ? mergedPreset.accessories.map(acc => ({ name: acc.name, quantity: acc.quantity })) : [],
+            };
 
+            // Populate only relevant dynamic fields for this machine
+            dynamicFields.forEach((df) => {
+                if (mergedPreset[df.key] !== undefined) {
+                    freshMachine[df.key] = mergedPreset[df.key];
+                }
+            });
+
+            newMachines[index] = freshMachine;
+
+            if (value && (preset || dbPreset)) {
                 Swal.fire({
                     toast: true,
                     position: "top-end",
@@ -183,6 +195,8 @@ export default function EditManufacturingOrderPage() {
                     timer: 2000,
                 });
             }
+        } else {
+            newMachines[index][field] = value;
         }
 
         setFormData((prev) => ({ ...prev, machines: newMachines }));
@@ -299,13 +313,24 @@ export default function EditManufacturingOrderPage() {
             contactNumber: formData.contactNumber,
             customerDetail: formData.customerDetail,
             date: formData.date,
-            machines: formData.machines.map((machine) => ({
-                ...machine,
-                quantity: Number(machine.quantity),
-                powerHP: machine.powerHP ? Number(machine.powerHP) : undefined,
-                bladeUnits: machine.bladeUnits ? Number(machine.bladeUnits) : undefined,
-                accessories: machine.accessories ? machine.accessories.filter((acc) => acc.name && acc.quantity > 0) : [],
-            })),
+            machines: formData.machines.map((machine) => {
+                const dynamicFields = getProductFieldsConfig(machine.machineName);
+                const machineObj = {
+                    machineName: machine.machineName,
+                    quantity: Number(machine.quantity),
+                    driveType: machine.driveType || undefined,
+                    powerHP: machine.powerHP ? Number(machine.powerHP) : undefined,
+                    customization: machine.customization || undefined,
+                    image: machine.image || undefined,
+                    accessories: machine.accessories ? machine.accessories.filter((acc) => acc.name && acc.quantity > 0) : [],
+                };
+                dynamicFields.forEach((df) => {
+                    if (machine[df.key] !== undefined && machine[df.key] !== null && String(machine[df.key]).trim() !== "") {
+                        machineObj[df.key] = df.type === "number" || df.key === "bladeUnits" ? Number(machine[df.key]) : machine[df.key];
+                    }
+                });
+                return machineObj;
+            }),
         };
 
         try {

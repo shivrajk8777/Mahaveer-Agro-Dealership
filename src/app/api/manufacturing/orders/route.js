@@ -5,6 +5,7 @@ import User from "@/models/User";
 import EmployeeRole from "@/models/EmployeeRole";
 import { verifyJwt } from "@/lib/jwt";
 import { transporter } from "@/lib/nodemailer";
+import { getProductFieldsConfig } from "@/utils/productOptionsMapping";
 
 export async function POST(request) {
     try {
@@ -75,25 +76,30 @@ export async function POST(request) {
             const senderEmail = process.env.EMAIL_USER || "info@mahaveeragroexports.com";
             const recipientEmail = process.env.MANUFACTURING_NOTIFICATION_EMAIL || "sales@mahaveeragro.in";
 
-            const machinesListHtml = (machines || []).map((m, idx) => `
+            const machinesListHtml = (machines || []).map((m, idx) => {
+                const dynamicFields = getProductFieldsConfig(m.machineName);
+
+                const dynamicFieldRows = dynamicFields
+                    .filter((field) => {
+                        const val = m[field.key];
+                        return val !== undefined && val !== null && String(val).trim() !== "" && String(val).trim() !== "-";
+                    })
+                    .map((field) => {
+                        const val = m[field.key];
+                        const displayVal = field.key === "bladeUnits" ? `${val} Units` : val;
+                        return `<tr><td style="padding: 4px 0; font-weight: 600; width: 40%;">${field.label}:</td><td>${displayVal}</td></tr>`;
+                    })
+                    .join("");
+
+                return `
                 <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin-bottom: 16px;">
                     <h4 style="margin: 0 0 10px 0; color: #1e3a8a; font-size: 15px; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px;">
                         Machine #${idx + 1}: ${m.machineName} (Qty: ${m.quantity})
                     </h4>
                     <table style="width: 100%; border-collapse: collapse; font-size: 13px; color: #374151;">
-                        ${m.inputType ? `<tr><td style="padding: 4px 0; font-weight: 600; width: 40%;">Input Type:</td><td>${m.inputType}</td></tr>` : ''}
-                        ${m.cropName ? `<tr><td style="padding: 4px 0; font-weight: 600;">Crop Name:</td><td>${m.cropName}</td></tr>` : ''}
-                        ${m.outputSize ? `<tr><td style="padding: 4px 0; font-weight: 600;">Output Size:</td><td>${m.outputSize}</td></tr>` : ''}
-                        ${m.driveType ? `<tr><td style="padding: 4px 0; font-weight: 600;">Drive Type:</td><td>${m.driveType}</td></tr>` : ''}
+                        ${m.driveType ? `<tr><td style="padding: 4px 0; font-weight: 600; width: 40%;">Drive Type:</td><td>${m.driveType}</td></tr>` : ''}
                         ${m.powerHP ? `<tr><td style="padding: 4px 0; font-weight: 600;">Power (HP):</td><td>${m.powerHP} HP</td></tr>` : ''}
-                        ${m.wheelSize ? `<tr><td style="padding: 4px 0; font-weight: 600;">Wheel Size:</td><td>${m.wheelSize}</td></tr>` : ''}
-                        ${m.bladeSize ? `<tr><td style="padding: 4px 0; font-weight: 600;">Blade Size:</td><td>${m.bladeSize}</td></tr>` : ''}
-                        ${m.bladeUnits ? `<tr><td style="padding: 4px 0; font-weight: 600;">Blade Units:</td><td>${m.bladeUnits}</td></tr>` : ''}
-                        ${m.joint ? `<tr><td style="padding: 4px 0; font-weight: 600;">Joint:</td><td>${m.joint}</td></tr>` : ''}
-                        ${m.tyre ? `<tr><td style="padding: 4px 0; font-weight: 600;">Tyre:</td><td>${m.tyre}</td></tr>` : ''}
-                        ${m.conveyorLength ? `<tr><td style="padding: 4px 0; font-weight: 600;">Conveyor Length:</td><td>${m.conveyorLength}</td></tr>` : ''}
-                        ${m.boomHeight ? `<tr><td style="padding: 4px 0; font-weight: 600;">Boom Height:</td><td>${m.boomHeight}</td></tr>` : ''}
-                        ${m.bucketSize ? `<tr><td style="padding: 4px 0; font-weight: 600;">Bucket Size:</td><td>${m.bucketSize}</td></tr>` : ''}
+                        ${dynamicFieldRows}
                         ${m.customization ? `<tr><td style="padding: 4px 0; font-weight: 600;">Customization:</td><td>${m.customization}</td></tr>` : ''}
                     </table>
                     ${m.accessories && m.accessories.length > 0 ? `
@@ -105,7 +111,8 @@ export async function POST(request) {
                         </div>
                     ` : ''}
                 </div>
-            `).join('');
+            `;
+            }).join('');
 
             const formattedDate = date ? new Date(date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : new Date().toLocaleDateString('en-IN');
 
