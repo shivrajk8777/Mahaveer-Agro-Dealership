@@ -38,6 +38,8 @@ export default function BrochurePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isEditingTerms, setIsEditingTerms] = useState(false);
+  const [customDescriptions, setCustomDescriptions] = useState({});
+  const [editingItemIdx, setEditingItemIdx] = useState(null);
 
   const [validityDays, setValidityDays] = useState(15);
   const [termsAndConditions, setTermsAndConditions] = useState([
@@ -75,7 +77,41 @@ export default function BrochurePage() {
 
   useEffect(() => {
     fetchEnquiry();
+    if (params.id) {
+      try {
+        const saved = localStorage.getItem(`quotation_desc_${params.id}`);
+        if (saved) {
+          setCustomDescriptions(JSON.parse(saved));
+        }
+      } catch (e) {
+        console.error('Error reading saved quotation descriptions:', e);
+      }
+    }
   }, [params.id]);
+
+  const handleUpdateDescription = (itemKey, value) => {
+    setCustomDescriptions(prev => {
+      const updated = { ...prev, [itemKey]: value };
+      try {
+        localStorage.setItem(`quotation_desc_${params.id}`, JSON.stringify(updated));
+      } catch (e) {
+        console.error('Error saving quotation descriptions:', e);
+      }
+      return updated;
+    });
+  };
+
+  const handleResetDescription = (itemKey, defaultDesc) => {
+    setCustomDescriptions(prev => {
+      const updated = { ...prev, [itemKey]: defaultDesc };
+      try {
+        localStorage.setItem(`quotation_desc_${params.id}`, JSON.stringify(updated));
+      } catch (e) {
+        console.error('Error resetting quotation descriptions:', e);
+      }
+      return updated;
+    });
+  };
 
   const fetchEnquiry = async () => {
     try {
@@ -123,7 +159,7 @@ export default function BrochurePage() {
   };
 
   // Itemized Calculations - Dynamic GST Rate per Product/Spare
-  const getItemDetails = (item, isSpare = false) => {
+  const getItemDetails = (item, isSpare = false, idx = 0) => {
     const qty = Number(item.quantity) || 1;
     const gstRate = Number(
       item.gstPercent ??
@@ -152,12 +188,16 @@ export default function BrochurePage() {
     const sgstAmount = Math.round((totalTax - cgstAmount) * 100) / 100;
     const unitRate = Math.round((taxableValue / qty) * 100) / 100;
     const hsnCode = (isSpare ? (item.spare?.hsnCode || item.spare?.hsn) : (item.product?.hsnCode || item.product?.hsn)) || "84368090";
-    const description = (isSpare ? item.spare?.description : item.product?.description) || item.notes || "";
+    const defaultDescription = (isSpare ? item.spare?.description : item.product?.description) || item.notes || "";
+    const itemKey = `${isSpare ? 'spare' : 'prod'}_${idx}_${isSpare ? (item.spare?._id || idx) : (item.product?._id || idx)}`;
+    const description = customDescriptions[itemKey] !== undefined ? customDescriptions[itemKey] : defaultDescription;
 
     return {
+      itemKey,
       name: isSpare ? item.spare?.name : item.product?.name,
       image: isSpare ? item.spare?.image : item.product?.image,
       description,
+      defaultDescription,
       hsn: hsnCode,
       qty,
       basePrice,
@@ -176,8 +216,8 @@ export default function BrochurePage() {
   };
 
   const allItems = [
-    ...(enquiry?.products?.map(p => getItemDetails(p, false)) || []),
-    ...(enquiry?.spares?.map(s => getItemDetails(s, true)) || [])
+    ...(enquiry?.products?.map((p, idx) => getItemDetails(p, false, idx)) || []),
+    ...(enquiry?.spares?.map((s, idx) => getItemDetails(s, true, idx)) || [])
   ];
 
   const totalQty = allItems.reduce((sum, item) => sum + item.qty, 0);
@@ -252,6 +292,9 @@ export default function BrochurePage() {
         }
         .no-print {
           display: none !important;
+        }
+        .print-only {
+          display: block !important;
         }
         .print-content {
           box-shadow: none !important;
@@ -341,10 +384,22 @@ export default function BrochurePage() {
         </button>
         <div className="flex gap-3">
           <button
-            onClick={() => setIsEditingTerms(!isEditingTerms)}
+            onClick={() => {
+              if (isEditingTerms) {
+                Swal.fire({
+                  icon: "success",
+                  title: "Quotation details saved!",
+                  toast: true,
+                  position: "top-end",
+                  showConfirmButton: false,
+                  timer: 2000
+                });
+              }
+              setIsEditingTerms(!isEditingTerms);
+            }}
             className="flex items-center gap-2 bg-[#ea580c] hover:bg-[#c2410c] text-white px-5 py-2.5 rounded-xl transition font-bold text-xs uppercase tracking-wider shadow"
           >
-            {isEditingTerms ? <><FaSave /> Save Terms</> : <><FaEdit /> Edit Terms</>}
+            {isEditingTerms ? <><FaSave /> Save Changes</> : <><FaEdit /> Edit Quotation / Terms</>}
           </button>
           <button
             onClick={handleDownloadPDF}
@@ -363,7 +418,13 @@ export default function BrochurePage() {
         style={{ width: '210mm', minHeight: '297mm', backgroundColor: '#ffffff', color: '#0f172a' }}
       >
         <style jsx>{`
+          .print-only {
+            display: none;
+          }
           @media print {
+            .print-only {
+              display: block !important;
+            }
             .print-content {
               box-shadow: none !important;
               margin: 0 !important;
@@ -555,11 +616,70 @@ export default function BrochurePage() {
                     </td>
                     <td className="p-2 border-r border-gray-300">
                       <div className="font-extrabold text-slate-900 text-xs">{item.name?.toUpperCase() || 'N/A'}</div>
-                      {item.description && (
-                        <p className="text-[10px] text-gray-600 font-normal leading-tight mt-0.5 max-w-[280px] truncate">
+                      
+                      {/* Description View & Edit */}
+                      {(isEditingTerms || editingItemIdx === item.itemKey) ? (
+                        <div className="mt-1 space-y-1 no-print">
+                          <textarea
+                            value={item.description}
+                            onChange={(e) => handleUpdateDescription(item.itemKey, e.target.value)}
+                            placeholder="Enter product description / specifications..."
+                            rows={2}
+                            className="w-full text-[10px] p-1.5 border border-emerald-400 focus:border-[#0e6231] rounded bg-emerald-50/50 text-gray-800 leading-tight focus:outline-none focus:ring-1 focus:ring-[#0e6231]"
+                          />
+                          <div className="flex items-center justify-between text-[9px]">
+                            <button
+                              type="button"
+                              onClick={() => handleResetDescription(item.itemKey, item.defaultDescription)}
+                              className="text-gray-500 hover:text-red-600 underline font-medium"
+                              title="Restore original database description"
+                            >
+                              Reset to default
+                            </button>
+                            {editingItemIdx === item.itemKey && !isEditingTerms && (
+                              <button
+                                type="button"
+                                onClick={() => setEditingItemIdx(null)}
+                                className="px-2 py-0.5 bg-[#0e6231] hover:bg-[#0b4d27] text-white rounded text-[9px] font-bold"
+                              >
+                                Done
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        item.description ? (
+                          <div className="group relative">
+                            <p className="text-[10px] text-gray-600 font-normal leading-tight mt-0.5 max-w-[340px] whitespace-pre-wrap break-words">
+                              {item.description}
+                              <button
+                                type="button"
+                                onClick={() => setEditingItemIdx(item.itemKey)}
+                                className="no-print inline-flex items-center ml-1.5 text-gray-400 hover:text-[#0e6231] transition-colors"
+                                title="Click to edit description"
+                              >
+                                <FaEdit className="w-2.5 h-2.5 inline" />
+                              </button>
+                            </p>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setEditingItemIdx(item.itemKey)}
+                            className="no-print block text-[9px] text-[#0e6231] hover:underline mt-0.5 font-semibold"
+                          >
+                            + Add Description
+                          </button>
+                        )
+                      )}
+
+                      {/* Print only description: displayed cleanly in PDF/Print even if edit mode was open on screen */}
+                      {(isEditingTerms || editingItemIdx === item.itemKey) && item.description && (
+                        <p className="print-only text-[10px] text-gray-600 font-normal leading-tight mt-0.5 whitespace-pre-wrap break-words">
                           {item.description}
                         </p>
                       )}
+
                       <div className="text-[10px] font-semibold text-[#0e6231] mt-0.5">HSN Code: {item.hsn}</div>
                     </td>
                     <td className="p-2 text-center font-bold border-r border-gray-300">{item.qty.toFixed(2)} PCS</td>
