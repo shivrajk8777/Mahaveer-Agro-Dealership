@@ -78,13 +78,12 @@ export async function PUT(request, { params }) {
     }
 
     const product = await Product.findById(id);
-    if (!product || !product.isActive) {
+    if (!product) {
       return NextResponse.json(
         { success: false, message: 'Product not found' },
         { status: 404 }
       );
     }
-
 
     const formData = await request.formData();
     const name = formData.get('name');
@@ -101,60 +100,71 @@ export async function PUT(request, { params }) {
     const description = formData.get('description');
 
     // Validation
-    if (!name || !category || !dealershipPrice || !dealershipDiscount || !dealershipDiscountPrice ||
-      !customerPrice || !customerDiscount || !customerDiscountPrice ||
-      !gst || !hsnCode) {
+    if (!name || !category || !dealershipPrice || !customerPrice || !hsnCode) {
       return NextResponse.json(
-        { success: false, message: 'All fields are required' },
+        { success: false, message: 'Please fill all required fields: name, category, prices, and HSN code' },
         { status: 400 }
       );
     }
 
-    if (isNaN(dealershipPrice) || parseFloat(dealershipPrice) <= 0) {
+    const dPrice = parseFloat(dealershipPrice);
+    if (isNaN(dPrice) || dPrice <= 0) {
       return NextResponse.json(
         { success: false, message: 'Dealership price must be greater than 0' },
         { status: 400 }
       );
     }
 
-    if (isNaN(customerPrice) || parseFloat(customerPrice) <= 0) {
+    const cPrice = parseFloat(customerPrice);
+    if (isNaN(cPrice) || cPrice <= 0) {
       return NextResponse.json(
         { success: false, message: 'Customer price must be greater than 0' },
         { status: 400 }
       );
     }
 
-    if (isNaN(dealershipDiscount) || parseFloat(dealershipDiscount) < 0 || parseFloat(dealershipDiscount) > 100) {
+    const dDiscount = parseFloat(dealershipDiscount !== null && dealershipDiscount !== undefined && dealershipDiscount !== '' ? dealershipDiscount : 0);
+    if (isNaN(dDiscount) || dDiscount < 0 || dDiscount > 100) {
       return NextResponse.json(
         { success: false, message: 'Dealership discount must be between 0 and 100' },
         { status: 400 }
       );
     }
 
-    if (isNaN(customerDiscount) || parseFloat(customerDiscount) < 0 || parseFloat(customerDiscount) > 100) {
+    const cDiscount = parseFloat(customerDiscount !== null && customerDiscount !== undefined && customerDiscount !== '' ? customerDiscount : 0);
+    if (isNaN(cDiscount) || cDiscount < 0 || cDiscount > 100) {
       return NextResponse.json(
         { success: false, message: 'Customer discount must be between 0 and 100' },
         { status: 400 }
       );
     }
 
-    if (isNaN(gst) || parseFloat(gst) < 0 || parseFloat(gst) > 100) {
+    const gstVal = parseFloat(gst !== null && gst !== undefined && gst !== '' ? gst : 0);
+    if (isNaN(gstVal) || gstVal < 0 || gstVal > 100) {
       return NextResponse.json(
         { success: false, message: 'GST must be between 0 and 100' },
         { status: 400 }
       );
     }
 
+    const finalDDiscountPrice = dealershipDiscountPrice && !isNaN(parseFloat(dealershipDiscountPrice))
+      ? parseFloat(dealershipDiscountPrice)
+      : parseFloat((dPrice - (dPrice * dDiscount / 100)).toFixed(2));
+
+    const finalCDiscountPrice = customerDiscountPrice && !isNaN(parseFloat(customerDiscountPrice))
+      ? parseFloat(customerDiscountPrice)
+      : parseFloat((cPrice - (cPrice * cDiscount / 100)).toFixed(2));
+
     // Update fields
     product.name = name.trim();
     product.category = category;
-    product.dealershipPrice = parseFloat(dealershipPrice);
-    product.dealershipDiscount = parseFloat(dealershipDiscount);
-    product.dealershipDiscountPrice = parseFloat(dealershipDiscountPrice);
-    product.customerPrice = parseFloat(customerPrice);
-    product.customerDiscount = parseFloat(customerDiscount);
-    product.customerDiscountPrice = parseFloat(customerDiscountPrice);
-    product.gst = parseFloat(gst);
+    product.dealershipPrice = dPrice;
+    product.dealershipDiscount = dDiscount;
+    product.dealershipDiscountPrice = finalDDiscountPrice;
+    product.customerPrice = cPrice;
+    product.customerDiscount = cDiscount;
+    product.customerDiscountPrice = finalCDiscountPrice;
+    product.gst = gstVal;
     product.hsnCode = hsnCode.trim();
     product.updatedBy = decoded.id; // Set the user who is updating
 
@@ -319,15 +329,16 @@ export async function DELETE(request, { params }) {
     }
 
     const product = await Product.findById(id);
-    if (!product || !product.isActive) {
+    if (!product) {
       return NextResponse.json(
         { success: false, message: 'Product not found' },
         { status: 404 }
       );
     }
 
-    // Soft delete - just mark as inactive
+    // Soft delete - mark as inactive
     product.isActive = false;
+    product.updatedBy = decoded.id;
     await product.save();
 
     return NextResponse.json({

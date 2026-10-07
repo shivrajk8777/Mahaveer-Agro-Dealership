@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { FaUpload, FaTimes, FaImage } from "react-icons/fa";
@@ -8,8 +8,10 @@ export default function AddProductPage() {
   const router = useRouter();
   const fileInputRef = useRef(null);
   
+  const [categories, setCategories] = useState([]);
   const [formData, setFormData] = useState({
     name: "",
+    category: "",
     // Dealership pricing
     dealershipPrice: "",
     dealershipDiscount: "",
@@ -25,6 +27,30 @@ export default function AddProductPage() {
   const [selectedImage, setSelectedImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  const fetchCategories = async () => {
+    try {
+      const token = localStorage.getItem("adminToken");
+      if (!token) return;
+
+      const response = await fetch('/api/product-categories', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        setCategories(result.categories || []);
+      }
+    } catch (error) {
+      console.error('Error fetching categories:', error);
+    }
+  };
 
   // Function to calculate discounted price
   const calculateDiscountedPrice = (price, discount) => {
@@ -118,37 +144,44 @@ export default function AddProductPage() {
     e.preventDefault();
     
     // Validation
-    if (!formData.name || !formData.dealershipPrice || !formData.dealershipDiscount || !formData.dealershipDiscountPrice || 
-        !formData.customerPrice || !formData.customerDiscount || !formData.customerDiscountPrice || 
-        !formData.gst || !formData.hsnCode || !selectedImage) {
-      Swal.fire("Error", "Please fill all fields and select an image!", "error");
+    if (!formData.name?.trim() || !formData.category || !formData.dealershipPrice || 
+        !formData.customerPrice || !formData.hsnCode?.trim() || !selectedImage) {
+      Swal.fire("Error", "Please fill all required fields: Name, Category, Prices, HSN Code, and select an image!", "error");
       return;
     }
 
-    if (parseFloat(formData.dealershipPrice) <= 0) {
+    const dPrice = parseFloat(formData.dealershipPrice);
+    if (isNaN(dPrice) || dPrice <= 0) {
       Swal.fire("Error", "Dealership price must be greater than 0!", "error");
       return;
     }
 
-    if (parseFloat(formData.customerPrice) <= 0) {
+    const cPrice = parseFloat(formData.customerPrice);
+    if (isNaN(cPrice) || cPrice <= 0) {
       Swal.fire("Error", "Customer price must be greater than 0!", "error");
       return;
     }
 
-    if (parseFloat(formData.dealershipDiscount) < 0 || parseFloat(formData.dealershipDiscount) > 100) {
+    const dDiscount = parseFloat(formData.dealershipDiscount !== "" && formData.dealershipDiscount !== undefined ? formData.dealershipDiscount : 0);
+    if (isNaN(dDiscount) || dDiscount < 0 || dDiscount > 100) {
       Swal.fire("Error", "Dealership discount must be between 0 and 100!", "error");
       return;
     }
 
-    if (parseFloat(formData.customerDiscount) < 0 || parseFloat(formData.customerDiscount) > 100) {
+    const cDiscount = parseFloat(formData.customerDiscount !== "" && formData.customerDiscount !== undefined ? formData.customerDiscount : 0);
+    if (isNaN(cDiscount) || cDiscount < 0 || cDiscount > 100) {
       Swal.fire("Error", "Customer discount must be between 0 and 100!", "error");
       return;
     }
 
-    if (parseFloat(formData.gst) < 0 || parseFloat(formData.gst) > 100) {
+    const gst = parseFloat(formData.gst !== "" && formData.gst !== undefined ? formData.gst : 0);
+    if (isNaN(gst) || gst < 0 || gst > 100) {
       Swal.fire("Error", "GST must be between 0 and 100!", "error");
       return;
     }
+
+    const dDiscountPrice = formData.dealershipDiscountPrice || calculateDiscountedPrice(dPrice, dDiscount);
+    const cDiscountPrice = formData.customerDiscountPrice || calculateDiscountedPrice(cPrice, cDiscount);
 
     setIsLoading(true);
 
@@ -163,13 +196,14 @@ export default function AddProductPage() {
       // Create FormData for file upload
       const submitData = new FormData();
       submitData.append('name', formData.name.trim());
+      submitData.append('category', formData.category);
       submitData.append('dealershipPrice', formData.dealershipPrice);
-      submitData.append('dealershipDiscount', formData.dealershipDiscount);
-      submitData.append('dealershipDiscountPrice', formData.dealershipDiscountPrice);
+      submitData.append('dealershipDiscount', dDiscount.toString());
+      submitData.append('dealershipDiscountPrice', dDiscountPrice.toString());
       submitData.append('customerPrice', formData.customerPrice);
-      submitData.append('customerDiscount', formData.customerDiscount);
-      submitData.append('customerDiscountPrice', formData.customerDiscountPrice);
-      submitData.append('gst', formData.gst);
+      submitData.append('customerDiscount', cDiscount.toString());
+      submitData.append('customerDiscountPrice', cDiscountPrice.toString());
+      submitData.append('gst', gst.toString());
       submitData.append('hsnCode', formData.hsnCode.trim());
       submitData.append('image', selectedImage);
 
@@ -189,6 +223,7 @@ export default function AddProductPage() {
         // Reset form
         setFormData({
           name: "",
+          category: "",
           dealershipPrice: "",
           dealershipDiscount: "",
           dealershipDiscountPrice: "",
@@ -276,6 +311,26 @@ export default function AddProductPage() {
               required
               disabled={isLoading}
             />
+          </div>
+
+          {/* Product Category */}
+          <div>
+            <label className="block text-sm font-medium text-gray-600 mb-1">Product Category *</label>
+            <select
+              name="category"
+              className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+              value={formData.category}
+              onChange={handleInputChange}
+              required
+              disabled={isLoading}
+            >
+              <option value="">-- Select Category --</option>
+              {categories.map((cat) => (
+                <option key={cat._id} value={cat._id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Dealership Pricing Section */}

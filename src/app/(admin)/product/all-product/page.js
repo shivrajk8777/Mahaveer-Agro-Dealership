@@ -114,8 +114,9 @@ export default function AllProductsPage() {
   };
 
   const filteredProducts = (products || []).filter((p) => {
+    if (!p || p.isActive === false) return false;
     const matchesSearch = p?.name?.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = !selectedCategory || p?.category?._id === selectedCategory;
+    const matchesCategory = !selectedCategory || p?.category?._id === selectedCategory || p?.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
 
@@ -200,37 +201,44 @@ export default function AllProductsPage() {
     e.preventDefault();
     
     // Validation
-    if (!editFormData.name || !editFormData.category || !editFormData.dealershipPrice || !editFormData.dealershipDiscount || !editFormData.dealershipDiscountPrice || 
-        !editFormData.customerPrice || !editFormData.customerDiscount || !editFormData.customerDiscountPrice || 
-        !editFormData.gst || !editFormData.hsnCode) {
-      Swal.fire("Error", "Please fill all fields!", "error");
+    if (!editFormData.name?.trim() || !editFormData.category || !editFormData.dealershipPrice || 
+        !editFormData.customerPrice || !editFormData.hsnCode?.trim()) {
+      Swal.fire("Error", "Please fill all required fields: Name, Category, Prices, and HSN Code!", "error");
       return;
     }
 
-    if (parseFloat(editFormData.dealershipPrice) <= 0) {
+    const dPrice = parseFloat(editFormData.dealershipPrice);
+    if (isNaN(dPrice) || dPrice <= 0) {
       Swal.fire("Error", "Dealership price must be greater than 0!", "error");
       return;
     }
 
-    if (parseFloat(editFormData.customerPrice) <= 0) {
+    const cPrice = parseFloat(editFormData.customerPrice);
+    if (isNaN(cPrice) || cPrice <= 0) {
       Swal.fire("Error", "Customer price must be greater than 0!", "error");
       return;
     }
 
-    if (parseFloat(editFormData.dealershipDiscount) < 0 || parseFloat(editFormData.dealershipDiscount) > 100) {
+    const dDiscount = parseFloat(editFormData.dealershipDiscount !== "" && editFormData.dealershipDiscount !== undefined ? editFormData.dealershipDiscount : 0);
+    if (isNaN(dDiscount) || dDiscount < 0 || dDiscount > 100) {
       Swal.fire("Error", "Dealership discount must be between 0 and 100!", "error");
       return;
     }
 
-    if (parseFloat(editFormData.customerDiscount) < 0 || parseFloat(editFormData.customerDiscount) > 100) {
+    const cDiscount = parseFloat(editFormData.customerDiscount !== "" && editFormData.customerDiscount !== undefined ? editFormData.customerDiscount : 0);
+    if (isNaN(cDiscount) || cDiscount < 0 || cDiscount > 100) {
       Swal.fire("Error", "Customer discount must be between 0 and 100!", "error");
       return;
     }
 
-    if (parseFloat(editFormData.gst) < 0 || parseFloat(editFormData.gst) > 100) {
+    const gst = parseFloat(editFormData.gst !== "" && editFormData.gst !== undefined ? editFormData.gst : 0);
+    if (isNaN(gst) || gst < 0 || gst > 100) {
       Swal.fire("Error", "GST must be between 0 and 100!", "error");
       return;
     }
+
+    const dDiscountPrice = editFormData.dealershipDiscountPrice || calculateDiscountedPrice(dPrice, dDiscount);
+    const cDiscountPrice = editFormData.customerDiscountPrice || calculateDiscountedPrice(cPrice, cDiscount);
 
     setIsSubmitting(true);
 
@@ -240,14 +248,14 @@ export default function AllProductsPage() {
       formData.append('name', editFormData.name.trim());
       formData.append('category', editFormData.category);
       formData.append('dealershipPrice', editFormData.dealershipPrice);
-      formData.append('dealershipDiscount', editFormData.dealershipDiscount);
-      formData.append('dealershipDiscountPrice', editFormData.dealershipDiscountPrice);
+      formData.append('dealershipDiscount', dDiscount.toString());
+      formData.append('dealershipDiscountPrice', dDiscountPrice.toString());
       formData.append('customerPrice', editFormData.customerPrice);
-      formData.append('customerDiscount', editFormData.customerDiscount);
-      formData.append('customerDiscountPrice', editFormData.customerDiscountPrice);
-      formData.append('gst', editFormData.gst);
+      formData.append('customerDiscount', cDiscount.toString());
+      formData.append('customerDiscountPrice', cDiscountPrice.toString());
+      formData.append('gst', gst.toString());
       formData.append('hsnCode', editFormData.hsnCode.trim());
-      formData.append('description', editFormData.description.trim());
+      formData.append('description', (editFormData.description || '').trim());
       
       if (newImage) {
         formData.append('image', newImage);
@@ -302,6 +310,8 @@ export default function AllProductsPage() {
         const deleteResult = await response.json();
 
         if (deleteResult.success) {
+          // Optimistically remove from state immediately
+          setProducts(prev => prev.filter(p => p._id !== product._id));
           Swal.fire("Deleted!", "Product has been deleted.", "success");
           fetchProducts();
         } else {
@@ -323,6 +333,7 @@ export default function AllProductsPage() {
     setShowAddModal(false);
     setAddFormData({
       name: "",
+      category: "",
       dealershipPrice: "",
       dealershipDiscount: "",
       dealershipDiscountPrice: "",
@@ -415,37 +426,44 @@ export default function AllProductsPage() {
     e.preventDefault();
     
     // Validation
-    if (!addFormData.name || !addFormData.category || !addFormData.dealershipPrice || !addFormData.dealershipDiscount || !addFormData.dealershipDiscountPrice || 
-        !addFormData.customerPrice || !addFormData.customerDiscount || !addFormData.customerDiscountPrice || 
-        !addFormData.gst || !addFormData.hsnCode || !addImage) {
-      Swal.fire("Error", "Please fill all fields and select an image!", "error");
+    if (!addFormData.name?.trim() || !addFormData.category || !addFormData.dealershipPrice || 
+        !addFormData.customerPrice || !addFormData.hsnCode?.trim() || !addImage) {
+      Swal.fire("Error", "Please fill all required fields: Name, Category, Prices, HSN Code, and select an image!", "error");
       return;
     }
 
-    if (parseFloat(addFormData.dealershipPrice) <= 0) {
+    const dPrice = parseFloat(addFormData.dealershipPrice);
+    if (isNaN(dPrice) || dPrice <= 0) {
       Swal.fire("Error", "Dealership price must be greater than 0!", "error");
       return;
     }
 
-    if (parseFloat(addFormData.customerPrice) <= 0) {
+    const cPrice = parseFloat(addFormData.customerPrice);
+    if (isNaN(cPrice) || cPrice <= 0) {
       Swal.fire("Error", "Customer price must be greater than 0!", "error");
       return;
     }
 
-    if (parseFloat(addFormData.dealershipDiscount) < 0 || parseFloat(addFormData.dealershipDiscount) > 100) {
+    const dDiscount = parseFloat(addFormData.dealershipDiscount !== "" && addFormData.dealershipDiscount !== undefined ? addFormData.dealershipDiscount : 0);
+    if (isNaN(dDiscount) || dDiscount < 0 || dDiscount > 100) {
       Swal.fire("Error", "Dealership discount must be between 0 and 100!", "error");
       return;
     }
 
-    if (parseFloat(addFormData.customerDiscount) < 0 || parseFloat(addFormData.customerDiscount) > 100) {
+    const cDiscount = parseFloat(addFormData.customerDiscount !== "" && addFormData.customerDiscount !== undefined ? addFormData.customerDiscount : 0);
+    if (isNaN(cDiscount) || cDiscount < 0 || cDiscount > 100) {
       Swal.fire("Error", "Customer discount must be between 0 and 100!", "error");
       return;
     }
 
-    if (parseFloat(addFormData.gst) < 0 || parseFloat(addFormData.gst) > 100) {
+    const gst = parseFloat(addFormData.gst !== "" && addFormData.gst !== undefined ? addFormData.gst : 0);
+    if (isNaN(gst) || gst < 0 || gst > 100) {
       Swal.fire("Error", "GST must be between 0 and 100!", "error");
       return;
     }
+
+    const dDiscountPrice = addFormData.dealershipDiscountPrice || calculateDiscountedPrice(dPrice, dDiscount);
+    const cDiscountPrice = addFormData.customerDiscountPrice || calculateDiscountedPrice(cPrice, cDiscount);
 
     setIsSubmitting(true);
 
@@ -461,12 +479,12 @@ export default function AllProductsPage() {
       submitData.append('name', addFormData.name.trim());
       submitData.append('category', addFormData.category);
       submitData.append('dealershipPrice', addFormData.dealershipPrice);
-      submitData.append('dealershipDiscount', addFormData.dealershipDiscount);
-      submitData.append('dealershipDiscountPrice', addFormData.dealershipDiscountPrice);
+      submitData.append('dealershipDiscount', dDiscount.toString());
+      submitData.append('dealershipDiscountPrice', dDiscountPrice.toString());
       submitData.append('customerPrice', addFormData.customerPrice);
-      submitData.append('customerDiscount', addFormData.customerDiscount);
-      submitData.append('customerDiscountPrice', addFormData.customerDiscountPrice);
-      submitData.append('gst', addFormData.gst);
+      submitData.append('customerDiscount', cDiscount.toString());
+      submitData.append('customerDiscountPrice', cDiscountPrice.toString());
+      submitData.append('gst', gst.toString());
       submitData.append('hsnCode', addFormData.hsnCode.trim());
       submitData.append('description', (addFormData.description || '').trim());
       submitData.append('image', addImage);

@@ -81,7 +81,7 @@ export async function GET(request) {
 
     // Fetch all products with proper population using dynamic refs
     const Product = await getProductModel();
-    const allProducts = await Product.find({})
+    const allProducts = await Product.find({ isActive: { $ne: false } })
       .populate({
         path: 'category',
         select: 'name description'
@@ -113,12 +113,6 @@ export async function GET(request) {
       products: productsWithUsers,
       message: productsWithUsers.length === 0 ? 'No products found' : 'Products fetched successfully'
     });
-    // }
-
-    // return NextResponse.json({
-    //   success: true,
-    //   products: products
-    // });
 
   } catch (err) {
     console.error('Fetch products error:', err);
@@ -172,49 +166,60 @@ export async function POST(request) {
     const description = formData.get('description');
 
     // Validation
-    if (!name || !category || !dealershipPrice || !dealershipDiscount || !dealershipDiscountPrice ||
-      !customerPrice || !customerDiscount || !customerDiscountPrice ||
-      !gst || !hsnCode || !image) {
+    if (!name || !category || !dealershipPrice || !customerPrice || !hsnCode || !image) {
       return NextResponse.json(
-        { success: false, message: 'All fields are required' },
+        { success: false, message: 'Please fill all required fields: name, category, prices, HSN code, and image' },
         { status: 400 }
       );
     }
 
-    if (isNaN(dealershipPrice) || parseFloat(dealershipPrice) <= 0) {
+    const dPrice = parseFloat(dealershipPrice);
+    if (isNaN(dPrice) || dPrice <= 0) {
       return NextResponse.json(
         { success: false, message: 'Dealership price must be greater than 0' },
         { status: 400 }
       );
     }
 
-    if (isNaN(customerPrice) || parseFloat(customerPrice) <= 0) {
+    const cPrice = parseFloat(customerPrice);
+    if (isNaN(cPrice) || cPrice <= 0) {
       return NextResponse.json(
         { success: false, message: 'Customer price must be greater than 0' },
         { status: 400 }
       );
     }
 
-    if (isNaN(dealershipDiscount) || parseFloat(dealershipDiscount) < 0 || parseFloat(dealershipDiscount) > 100) {
+    const dDiscount = parseFloat(dealershipDiscount !== null && dealershipDiscount !== undefined && dealershipDiscount !== '' ? dealershipDiscount : 0);
+    if (isNaN(dDiscount) || dDiscount < 0 || dDiscount > 100) {
       return NextResponse.json(
         { success: false, message: 'Dealership discount must be between 0 and 100' },
         { status: 400 }
       );
     }
 
-    if (isNaN(customerDiscount) || parseFloat(customerDiscount) < 0 || parseFloat(customerDiscount) > 100) {
+    const cDiscount = parseFloat(customerDiscount !== null && customerDiscount !== undefined && customerDiscount !== '' ? customerDiscount : 0);
+    if (isNaN(cDiscount) || cDiscount < 0 || cDiscount > 100) {
       return NextResponse.json(
         { success: false, message: 'Customer discount must be between 0 and 100' },
         { status: 400 }
       );
     }
 
-    if (isNaN(gst) || parseFloat(gst) < 0 || parseFloat(gst) > 100) {
+    const gstVal = parseFloat(gst !== null && gst !== undefined && gst !== '' ? gst : 0);
+    if (isNaN(gstVal) || gstVal < 0 || gstVal > 100) {
       return NextResponse.json(
         { success: false, message: 'GST must be between 0 and 100' },
         { status: 400 }
       );
     }
+
+    const finalDDiscountPrice = dealershipDiscountPrice && !isNaN(parseFloat(dealershipDiscountPrice))
+      ? parseFloat(dealershipDiscountPrice)
+      : parseFloat((dPrice - (dPrice * dDiscount / 100)).toFixed(2));
+
+    const finalCDiscountPrice = customerDiscountPrice && !isNaN(parseFloat(customerDiscountPrice))
+      ? parseFloat(customerDiscountPrice)
+      : parseFloat((cPrice - (cPrice * cDiscount / 100)).toFixed(2));
 
     // Upload image to Cloudinary
     const bytes = await image.arrayBuffer();
@@ -241,16 +246,17 @@ export async function POST(request) {
     const productData = {
       name: name.trim(),
       category: category,
-      dealershipPrice: parseFloat(dealershipPrice),
-      dealershipDiscount: parseFloat(dealershipDiscount),
-      dealershipDiscountPrice: parseFloat(dealershipDiscountPrice),
-      customerPrice: parseFloat(customerPrice),
-      customerDiscount: parseFloat(customerDiscount),
-      customerDiscountPrice: parseFloat(customerDiscountPrice),
-      gst: parseFloat(gst),
+      dealershipPrice: dPrice,
+      dealershipDiscount: dDiscount,
+      dealershipDiscountPrice: finalDDiscountPrice,
+      customerPrice: cPrice,
+      customerDiscount: cDiscount,
+      customerDiscountPrice: finalCDiscountPrice,
+      gst: gstVal,
       hsnCode: hsnCode.trim(),
       image: uploadResponse.secure_url,
       createdBy: decoded.id,
+      isActive: true,
       description: typeof description === 'string' ? description.trim() : ''
     };
 
