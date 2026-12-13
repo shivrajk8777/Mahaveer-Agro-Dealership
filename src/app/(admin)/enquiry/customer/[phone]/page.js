@@ -528,6 +528,21 @@ export default function CustomerDetailPage() {
     setSelectedProducts(updatedProducts);
   };
 
+  const handleProductBasePriceChange = (index, newBasePrice) => {
+    const updatedProducts = [...selectedProducts];
+    const basePriceValue = newBasePrice === '' ? 0 : parseFloat(newBasePrice);
+    if (isNaN(basePriceValue) || basePriceValue < 0) {
+      Swal.fire("Error", "Base price cannot be negative", "error");
+      return;
+    }
+    updatedProducts[index].basePrice = basePriceValue;
+    const discountPercent = parseFloat(updatedProducts[index].discountPercent) || 0;
+    const discountAmount = parseFloat(((basePriceValue * discountPercent) / 100).toFixed(2));
+    updatedProducts[index].discountAmount = discountAmount;
+    updatedProducts[index].finalPrice = parseFloat((basePriceValue - discountAmount).toFixed(2));
+    setSelectedProducts(updatedProducts);
+  };
+
   const handleProductDiscountChange = (index, discount) => {
     const updatedProducts = [...selectedProducts];
     const discountValue = parseFloat(discount) || 0;
@@ -555,6 +570,28 @@ export default function CustomerDetailPage() {
     updatedProducts[index].discountPercent = parseFloat(discountPercent.toFixed(2));
     updatedProducts[index].discountAmount = discountAmountValue;
     updatedProducts[index].finalPrice = basePrice - discountAmountValue;
+    setSelectedProducts(updatedProducts);
+  };
+
+  const handleProductPriceChange = (index, newPrice) => {
+    const updatedProducts = [...selectedProducts];
+    const priceValue = parseFloat(newPrice) || 0;
+    const basePrice = updatedProducts[index].basePrice;
+    if (priceValue < 0) {
+      Swal.fire("Error", "Price cannot be negative", "error");
+      return;
+    }
+    updatedProducts[index].finalPrice = priceValue;
+    if (basePrice > 0) {
+      if (priceValue < basePrice) {
+        const discountAmount = basePrice - priceValue;
+        updatedProducts[index].discountAmount = discountAmount;
+        updatedProducts[index].discountPercent = parseFloat(((discountAmount / basePrice) * 100).toFixed(2));
+      } else {
+        updatedProducts[index].discountAmount = 0;
+        updatedProducts[index].discountPercent = 0;
+      }
+    }
     setSelectedProducts(updatedProducts);
   };
 
@@ -600,6 +637,21 @@ export default function CustomerDetailPage() {
     setSelectedSpares(updatedSpares);
   };
 
+  const handleSpareBasePriceChange = (index, newBasePrice) => {
+    const updatedSpares = [...selectedSpares];
+    const basePriceValue = newBasePrice === '' ? 0 : parseFloat(newBasePrice);
+    if (isNaN(basePriceValue) || basePriceValue < 0) {
+      Swal.fire("Error", "Base price cannot be negative", "error");
+      return;
+    }
+    updatedSpares[index].basePrice = basePriceValue;
+    const discountPercent = parseFloat(updatedSpares[index].discountPercent) || 0;
+    const discountAmount = parseFloat(((basePriceValue * discountPercent) / 100).toFixed(2));
+    updatedSpares[index].discountAmount = discountAmount;
+    updatedSpares[index].finalPrice = parseFloat((basePriceValue - discountAmount).toFixed(2));
+    setSelectedSpares(updatedSpares);
+  };
+
   const handleSpareDiscountChange = (index, discount) => {
     const updatedSpares = [...selectedSpares];
     const discountValue = parseFloat(discount) || 0;
@@ -627,6 +679,28 @@ export default function CustomerDetailPage() {
     updatedSpares[index].discountPercent = parseFloat(discountPercent.toFixed(2));
     updatedSpares[index].discountAmount = discountAmountValue;
     updatedSpares[index].finalPrice = basePrice - discountAmountValue;
+    setSelectedSpares(updatedSpares);
+  };
+
+  const handleSparePriceChange = (index, newPrice) => {
+    const updatedSpares = [...selectedSpares];
+    const priceValue = parseFloat(newPrice) || 0;
+    const basePrice = updatedSpares[index].basePrice;
+    if (priceValue < 0) {
+      Swal.fire("Error", "Price cannot be negative", "error");
+      return;
+    }
+    updatedSpares[index].finalPrice = priceValue;
+    if (basePrice > 0) {
+      if (priceValue < basePrice) {
+        const discountAmount = basePrice - priceValue;
+        updatedSpares[index].discountAmount = discountAmount;
+        updatedSpares[index].discountPercent = parseFloat(((discountAmount / basePrice) * 100).toFixed(2));
+      } else {
+        updatedSpares[index].discountAmount = 0;
+        updatedSpares[index].discountPercent = 0;
+      }
+    }
     setSelectedSpares(updatedSpares);
   };
 
@@ -658,6 +732,7 @@ export default function CustomerDetailPage() {
         quantity: p.quantity || 1,
         basePrice: p.basePrice,
         discountPercent: p.discountPercent,
+        discountAmount: p.discountAmount || 0,
         finalPrice: p.finalPrice,
       }));
 
@@ -666,6 +741,7 @@ export default function CustomerDetailPage() {
         quantity: s.quantity || 1,
         basePrice: s.basePrice,
         discountPercent: s.discountPercent,
+        discountAmount: s.discountAmount || 0,
         finalPrice: s.finalPrice,
       }));
 
@@ -983,8 +1059,10 @@ export default function CustomerDetailPage() {
         handleAddProduct={handleAddProduct}
         handleRemoveProduct={handleRemoveProduct}
         handleProductQuantityChange={handleProductQuantityChange}
+        handleProductBasePriceChange={handleProductBasePriceChange}
         handleProductDiscountChange={handleProductDiscountChange}
         handleProductDiscountAmountChange={handleProductDiscountAmountChange}
+        handleProductPriceChange={handleProductPriceChange}
         spares={spares}
         selectedSpares={selectedSpares}
         selectedSpareProduct={selectedSpareProduct}
@@ -992,8 +1070,10 @@ export default function CustomerDetailPage() {
         handleAddSpare={handleAddSpare}
         handleRemoveSpare={handleRemoveSpare}
         handleSpareQuantityChange={handleSpareQuantityChange}
+        handleSpareBasePriceChange={handleSpareBasePriceChange}
         handleSpareDiscountChange={handleSpareDiscountChange}
         handleSpareDiscountAmountChange={handleSpareDiscountAmountChange}
+        handleSparePriceChange={handleSparePriceChange}
         phoneValidation={phoneValidation}
         calculateTotal={calculateTotal}
         hideCustomerDetails={!viewMode && !editingEnquiry} // Hide only when adding new

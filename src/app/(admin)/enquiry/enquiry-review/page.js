@@ -477,6 +477,24 @@ export default function EnquiryReviewPage() {
     setSelectedProducts(updatedProducts);
   };
 
+  const handleProductBasePriceChange = (index, newBasePrice) => {
+    const updatedProducts = [...selectedProducts];
+    const basePriceValue = newBasePrice === '' ? 0 : parseFloat(newBasePrice);
+
+    if (isNaN(basePriceValue) || basePriceValue < 0) {
+      Swal.fire("Error", "Base price cannot be negative", "error");
+      return;
+    }
+
+    updatedProducts[index].basePrice = basePriceValue;
+    const discountPercent = parseFloat(updatedProducts[index].discountPercent) || 0;
+    const discountAmount = parseFloat(((basePriceValue * discountPercent) / 100).toFixed(2));
+    updatedProducts[index].discountAmount = discountAmount;
+    updatedProducts[index].finalPrice = parseFloat((basePriceValue - discountAmount).toFixed(2));
+
+    setSelectedProducts(updatedProducts);
+  };
+
   const handleProductDiscountChange = (index, discount) => {
     const updatedProducts = [...selectedProducts];
     const discountValue = parseFloat(discount) || 0;
@@ -554,6 +572,24 @@ export default function EnquiryReviewPage() {
     }
 
     updatedSpares[index].quantity = quantityValue;
+    setSelectedSpares(updatedSpares);
+  };
+
+  const handleSpareBasePriceChange = (index, newBasePrice) => {
+    const updatedSpares = [...selectedSpares];
+    const basePriceValue = newBasePrice === '' ? 0 : parseFloat(newBasePrice);
+
+    if (isNaN(basePriceValue) || basePriceValue < 0) {
+      Swal.fire("Error", "Base price cannot be negative", "error");
+      return;
+    }
+
+    updatedSpares[index].basePrice = basePriceValue;
+    const discountPercent = parseFloat(updatedSpares[index].discountPercent) || 0;
+    const discountAmount = parseFloat(((basePriceValue * discountPercent) / 100).toFixed(2));
+    updatedSpares[index].discountAmount = discountAmount;
+    updatedSpares[index].finalPrice = parseFloat((basePriceValue - discountAmount).toFixed(2));
+
     setSelectedSpares(updatedSpares);
   };
 
@@ -1419,7 +1455,20 @@ export default function EnquiryReviewPage() {
                           </div>
                           <div>
                             <label className="text-gray-600">Base Price</label>
-                            <p className="font-semibold text-green-600">₹{item.basePrice.toLocaleString()}</p>
+                            {viewMode ? (
+                              <p className="font-semibold text-green-600">₹{(item.basePrice || 0).toLocaleString()}</p>
+                            ) : (
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
+                                value={item.basePrice || ''}
+                                onChange={(e) => handleProductBasePriceChange(index, e.target.value)}
+                                disabled={isSubmitting}
+                                placeholder="0"
+                              />
+                            )}
                           </div>
                           <div>
                             <label className="text-gray-600">Discount %</label>
@@ -1574,7 +1623,20 @@ export default function EnquiryReviewPage() {
                           </div>
                           <div>
                             <label className="text-gray-600">Base Price</label>
-                            <p className="font-semibold text-green-600">₹{item.basePrice.toLocaleString()}</p>
+                            {viewMode ? (
+                              <p className="font-semibold text-green-600">₹{(item.basePrice || 0).toLocaleString()}</p>
+                            ) : (
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
+                                value={item.basePrice || ''}
+                                onChange={(e) => handleSpareBasePriceChange(index, e.target.value)}
+                                disabled={isSubmitting}
+                                placeholder="0"
+                              />
+                            )}
                           </div>
                           <div>
                             <label className="text-gray-600">Discount %</label>

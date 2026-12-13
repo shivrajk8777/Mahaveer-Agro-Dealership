@@ -17,6 +17,7 @@ export default function EnquiryFormModal({
     handleAddProduct,
     handleRemoveProduct,
     handleProductQuantityChange,
+    handleProductBasePriceChange,
     handleProductDiscountChange,
     handleProductDiscountAmountChange,
     handleProductPriceChange,
@@ -27,6 +28,7 @@ export default function EnquiryFormModal({
     handleAddSpare,
     handleRemoveSpare,
     handleSpareQuantityChange,
+    handleSpareBasePriceChange,
     handleSpareDiscountChange,
     handleSpareDiscountAmountChange,
     handleSparePriceChange,
@@ -316,7 +318,20 @@ export default function EnquiryFormModal({
                                             </div>
                                             <div>
                                                 <label className="text-gray-600">Base Price</label>
-                                                <p className="font-semibold text-green-600">₹{item.basePrice.toLocaleString()}</p>
+                                                {viewMode ? (
+                                                    <p className="font-semibold text-green-600">₹{(item.basePrice || 0).toLocaleString()}</p>
+                                                ) : (
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        step="0.01"
+                                                        className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
+                                                        value={item.basePrice || ''}
+                                                        onChange={(e) => handleProductBasePriceChange && handleProductBasePriceChange(index, e.target.value)}
+                                                        disabled={isSubmitting}
+                                                        placeholder="0"
+                                                    />
+                                                )}
                                             </div>
                                             <div>
                                                 <label className="text-gray-600">Discount %</label>
@@ -482,7 +497,20 @@ export default function EnquiryFormModal({
                                             </div>
                                             <div>
                                                 <label className="text-gray-600">Base Price</label>
-                                                <p className="font-semibold text-green-600">₹{item.basePrice.toLocaleString()}</p>
+                                                {viewMode ? (
+                                                    <p className="font-semibold text-green-600">₹{(item.basePrice || 0).toLocaleString()}</p>
+                                                ) : (
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        step="0.01"
+                                                        className="w-full border border-gray-300 rounded px-2 py-1 mt-1"
+                                                        value={item.basePrice || ''}
+                                                        onChange={(e) => handleSpareBasePriceChange && handleSpareBasePriceChange(index, e.target.value)}
+                                                        disabled={isSubmitting}
+                                                        placeholder="0"
+                                                    />
+                                                )}
                                             </div>
                                             <div>
                                                 <label className="text-gray-600">Discount %</label>

@@ -52,11 +52,11 @@ export async function GET(request, { params }) {
       })
       .populate({
         path: 'createdBy',
-        select: 'name email firstName lastName phone mobile'
+        select: 'name email firstName lastName phoneNumber phone mobile'
       })
       .populate({
         path: 'assignedTo',
-        select: 'name email firstName lastName phone mobile'
+        select: 'name email firstName lastName phoneNumber phone mobile'
       })
       .lean();
 
@@ -230,8 +230,8 @@ export async function PUT(request, { params }) {
           select: 'name'
         }
       },
-      { path: 'createdBy', select: 'name email firstName lastName' },
-      { path: 'updatedBy', select: 'name email firstName lastName' }
+      { path: 'createdBy', select: 'name email firstName lastName phoneNumber phone mobile' },
+      { path: 'updatedBy', select: 'name email firstName lastName phoneNumber phone mobile' }
     ]);
 
     return NextResponse.json({

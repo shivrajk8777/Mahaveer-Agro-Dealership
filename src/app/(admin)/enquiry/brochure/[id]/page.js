@@ -488,9 +488,9 @@ export default function BrochurePage() {
                         onChange={(e) => {
                           const val = e.target.value;
                           setValidityDays(val);
-                          setTermsAndConditions(prev => prev.map(t => 
-                            t.toLowerCase().includes("quotation validity") 
-                              ? `Quotation validity: ${val || 0} Days from the date of issue.` 
+                          setTermsAndConditions(prev => prev.map(t =>
+                            t.toLowerCase().includes("quotation validity")
+                              ? `Quotation validity: ${val || 0} Days from the date of issue.`
                               : t
                           ));
                         }}
@@ -575,7 +575,7 @@ export default function BrochurePage() {
                   <span className="col-span-5 font-semibold text-gray-700">Mobile No.</span>
                   <span className="col-span-1 text-center font-bold">:</span>
                   <span className="col-span-6 font-black text-[#ea580c]">
-                    {enquiry.assignedTo?.phone || enquiry.assignedTo?.mobile || enquiry.createdBy?.phone || enquiry.createdBy?.mobile || companyInfo.phone}
+                    {enquiry.assignedTo?.phoneNumber || enquiry.assignedTo?.phone || enquiry.assignedTo?.mobile || enquiry.createdBy?.phoneNumber || enquiry.createdBy?.phone || enquiry.createdBy?.mobile || companyInfo.phone}
                   </span>
                 </div>
               </div>
@@ -616,7 +616,7 @@ export default function BrochurePage() {
                     </td>
                     <td className="p-2 border-r border-gray-300">
                       <div className="font-extrabold text-slate-900 text-xs">{item.name?.toUpperCase() || 'N/A'}</div>
-                      
+
                       {/* Description View & Edit */}
                       {(isEditingTerms || editingItemIdx === item.itemKey) ? (
                         <div className="mt-1 space-y-1 no-print">
@@ -950,10 +950,16 @@ export default function BrochurePage() {
 
             <div className="col-span-4 flex flex-col justify-between items-end text-right">
               <p className="font-bold text-gray-900">For {companyInfo.name}</p>
-              <div className="h-10"></div>
-              <p className="font-bold text-gray-900 border-t border-gray-400 pt-0.5 px-4">
-                Authorised Signatory
-              </p>
+              <div className="flex flex-col items-center">
+                <img
+                  src="/images/authorised-seal.png"
+                  alt="Authorised Seal"
+                  className="h-24 w-auto object-contain my-1"
+                />
+                <p className="font-bold text-gray-900 border-t border-gray-400 pt-0.5 px-4">
+                  Authorised Signatory
+                </p>
+              </div>
             </div>
           </div>
         </div>

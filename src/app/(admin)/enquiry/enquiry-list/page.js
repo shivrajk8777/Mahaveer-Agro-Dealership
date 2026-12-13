@@ -535,6 +535,24 @@ export default function EnquiryListPage() {
     setSelectedProducts(updatedProducts);
   };
 
+  const handleProductBasePriceChange = (index, newBasePrice) => {
+    const updatedProducts = [...selectedProducts];
+    const basePriceValue = newBasePrice === '' ? 0 : parseFloat(newBasePrice);
+
+    if (isNaN(basePriceValue) || basePriceValue < 0) {
+      Swal.fire("Error", "Base price cannot be negative", "error");
+      return;
+    }
+
+    updatedProducts[index].basePrice = basePriceValue;
+    const discountPercent = parseFloat(updatedProducts[index].discountPercent) || 0;
+    const discountAmount = parseFloat(((basePriceValue * discountPercent) / 100).toFixed(2));
+    updatedProducts[index].discountAmount = discountAmount;
+    updatedProducts[index].finalPrice = parseFloat((basePriceValue - discountAmount).toFixed(2));
+
+    setSelectedProducts(updatedProducts);
+  };
+
   const handleProductDiscountChange = (index, discount) => {
     const updatedProducts = [...selectedProducts];
     const discountValue = parseFloat(discount) || 0;
@@ -644,6 +662,24 @@ export default function EnquiryListPage() {
     }
 
     updatedSpares[index].quantity = quantityValue;
+    setSelectedSpares(updatedSpares);
+  };
+
+  const handleSpareBasePriceChange = (index, newBasePrice) => {
+    const updatedSpares = [...selectedSpares];
+    const basePriceValue = newBasePrice === '' ? 0 : parseFloat(newBasePrice);
+
+    if (isNaN(basePriceValue) || basePriceValue < 0) {
+      Swal.fire("Error", "Base price cannot be negative", "error");
+      return;
+    }
+
+    updatedSpares[index].basePrice = basePriceValue;
+    const discountPercent = parseFloat(updatedSpares[index].discountPercent) || 0;
+    const discountAmount = parseFloat(((basePriceValue * discountPercent) / 100).toFixed(2));
+    updatedSpares[index].discountAmount = discountAmount;
+    updatedSpares[index].finalPrice = parseFloat((basePriceValue - discountAmount).toFixed(2));
+
     setSelectedSpares(updatedSpares);
   };
 
@@ -1052,6 +1088,7 @@ export default function EnquiryListPage() {
         handleAddProduct={handleAddProduct}
         handleRemoveProduct={handleRemoveProduct}
         handleProductQuantityChange={handleProductQuantityChange}
+        handleProductBasePriceChange={handleProductBasePriceChange}
         handleProductDiscountChange={handleProductDiscountChange}
         handleProductDiscountAmountChange={handleProductDiscountAmountChange}
         handleProductPriceChange={handleProductPriceChange}
@@ -1062,6 +1099,7 @@ export default function EnquiryListPage() {
         handleAddSpare={handleAddSpare}
         handleRemoveSpare={handleRemoveSpare}
         handleSpareQuantityChange={handleSpareQuantityChange}
+        handleSpareBasePriceChange={handleSpareBasePriceChange}
         handleSpareDiscountChange={handleSpareDiscountChange}
         handleSpareDiscountAmountChange={handleSpareDiscountAmountChange}
         handleSparePriceChange={handleSparePriceChange}
