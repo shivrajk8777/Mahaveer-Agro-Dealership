@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Enquiry from '@/models/Enquiry';
+import EnquiryCustomer from '@/models/EnquiryCustomer';
 import User from '@/models/User';
 import Product from '@/models/Product';
 import Spare from '@/models/Spare';
@@ -65,6 +66,24 @@ export async function GET(request, { params }) {
         { success: false, message: 'Enquiry not found' },
         { status: 404 }
       );
+    }
+
+    // Ensure latest customer details from EnquiryCustomer are reflected
+    if (enquiry.phone) {
+      const customer = await EnquiryCustomer.findOne({
+        phone: enquiry.phone,
+        isActive: true
+      }).lean();
+
+      if (customer) {
+        if (customer.name) enquiry.name = customer.name;
+        if (customer.email !== undefined) enquiry.email = customer.email;
+        if (customer.alternativePhone !== undefined) enquiry.alternativePhone = customer.alternativePhone;
+        if (customer.address !== undefined) enquiry.address = customer.address;
+        if (customer.city !== undefined) enquiry.city = customer.city;
+        if (customer.state !== undefined) enquiry.state = customer.state;
+        if (customer.pincode !== undefined) enquiry.pincode = customer.pincode;
+      }
     }
 
     // Transform creator and assigned user names for employees

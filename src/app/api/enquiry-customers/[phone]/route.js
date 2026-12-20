@@ -158,6 +158,23 @@ export async function PUT(request, { params }) {
 
     await customer.save();
 
+    // Sync updated customer details to all active enquiries for this phone
+    await Enquiry.updateMany(
+      { phone: phone, isActive: true },
+      {
+        $set: {
+          name: customer.name,
+          email: customer.email || '',
+          alternativePhone: customer.alternativePhone || '',
+          address: customer.address || '',
+          city: customer.city || '',
+          state: customer.state || '',
+          pincode: customer.pincode || '',
+          updatedBy: decoded.id,
+        }
+      }
+    );
+
     // Populate the updated customer
     const updatedCustomer = await EnquiryCustomer.findById(customer._id)
       .populate('assignedEmployee', 'firstName lastName email phoneNumber')
